@@ -16,11 +16,11 @@ import { Prisma } from "../generated/prisma/client.js";
 import { sellingOf } from "../network/routers/router-journey.js";
 import { businessFeeTerms } from "../platform/billing/billing-settings.js";
 import { feeOnSales } from "../platform/billing/fee.js";
+import { DEVICE, onlineHours, PEAK_HOURS } from "./online-hours.js";
 import { instantsOf, type PeriodQuery, periodOf } from "./period.js";
 import { centsOf, money, REVENUE_EVENTS, shareOf, venueFilter } from "./revenue-events.js";
 
 /** The hours Peak hours shows, 06:00 to 21:00, as the prototype's heatmap does. */
-const PEAK_HOURS = Array.from({ length: 16 }, (_, i) => i + 6);
 
 /** `occurred_at`-style column as a bucket key: the business day, or day and hour. */
 const keySql = (column: Prisma.Sql, period: AnalyticsPeriod) =>
@@ -237,7 +237,7 @@ export class AnalyticsReports {
     );
     const { from, to } = instantsOf(period);
     const started = Prisma.sql`started_at >= ${from} AND started_at < ${to} AND ${inScope}`;
-    const who = Prisma.sql`COALESCE(device_id::text, mac_address)`;
+    const who = DEVICE;
     const [series, [found], byVenue, online, peak] = await Promise.all([
       this.db.$queryRaw<{ key: string; n: number }[]>`
         SELECT ${keySql(Prisma.sql`started_at`, period)} AS key, count(*)::int AS n
@@ -273,16 +273,7 @@ export class AnalyticsReports {
       // Each hour a session was online in, by device; then the most devices in one hour, by
       // weekday and hour of day.
       this.db.$queryRaw<{ dow: number; hour: number; peak: number }[]>`
-        WITH s AS (
-          SELECT ${who} AS who,
-                 (GREATEST(started_at, ${from}) AT TIME ZONE ${BUSINESS_TIME_ZONE}) AS a,
-                 (LEAST(COALESCE(ended_at, ${now}), ${to}) AT TIME ZONE ${BUSINESS_TIME_ZONE}) AS b
-          FROM wifi_sessions
-          WHERE started_at < ${to} AND COALESCE(ended_at, ${now}) > ${from} AND ${inScope}),
-        h AS (
-          SELECT who, gs AS at FROM s,
-                 generate_series(date_trunc('hour', s.a), s.b, interval '1 hour') gs
-          WHERE s.b > s.a),
+        WITH ${onlineHours(from, to, now, inScope)},
         n AS (SELECT at, count(DISTINCT who) AS devices FROM h GROUP BY at)
         SELECT extract(isodow FROM at)::int AS dow, extract(hour FROM at)::int AS hour,
                max(devices)::int AS peak

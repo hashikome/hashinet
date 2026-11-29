@@ -16,8 +16,10 @@ import {
   businessDayOf,
   businessDaySql,
   businessDayStart,
+  businessHourOf,
 } from "../core/time/business-day.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { onlineHours, PEAK_HOURS } from "./online-hours.js";
 import {
   businessMonthSql,
   moneySum,
@@ -108,13 +110,14 @@ export class AnalyticsService {
     const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
     const lastWeekDay = businessDayOf(weekAgo);
     const inScope = venueFilter(Prisma.sql`venue_id`, venues);
-    const [[online], rows, [before], [refunds], [cash]] = await Promise.all([
-      this.db.$queryRaw<{ n: number }[]>`
+    const [[online], rows, [before], [refunds], [cash], hoursToday, hoursLastWeek] =
+      await Promise.all([
+        this.db.$queryRaw<{ n: number }[]>`
       SELECT count(DISTINCT device_id)::int AS n FROM wifi_sessions
       WHERE status = 'connected' AND ${inScope}`,
-      this.db.$queryRaw<
-        { package_id: string | null; name: string | null; sold: number; takings: string }[]
-      >`
+        this.db.$queryRaw<
+          { package_id: string | null; name: string | null; sold: number; takings: string }[]
+        >`
       WITH ${REVENUE_EVENTS}
       SELECT e.package_id, p.name, (count(*) FILTER (WHERE e.kind = 'sale'))::int AS sold,
              ${moneySum(Prisma.sql`e.amount`)} AS takings
@@ -123,19 +126,19 @@ export class AnalyticsService {
         AND ${venueFilter(Prisma.sql`e.venue_id`, venues)}
       GROUP BY e.package_id, p.name
       ORDER BY sold DESC, p.name`,
-      this.db.$queryRaw<{ takings: string }[]>`
+        this.db.$queryRaw<{ takings: string }[]>`
       WITH ${REVENUE_EVENTS}
       SELECT ${moneySum(Prisma.sql`amount`)} AS takings FROM revenue_events
       WHERE ${businessDaySql(Prisma.sql`occurred_at`)} = ${lastWeekDay}::date
         AND occurred_at <= ${weekAgo} AND ${inScope}`,
-      this.db.$queryRaw<{ amount: string }[]>`
+        this.db.$queryRaw<{ amount: string }[]>`
       WITH ${REVENUE_EVENTS}
       SELECT ${moneySum(Prisma.sql`-amount`)} AS amount FROM revenue_events
       WHERE kind = 'refund' AND ${businessDaySql(Prisma.sql`occurred_at`)} = ${day}::date
         AND ${inScope}`,
-      // The reader's own cash to hand over: what they sold for cash today, less the cash they gave
-      // back today (ADR-0017, 8).
-      this.db.$queryRaw<{ amount: string }[]>`
+        // The reader's own cash to hand over: what they sold for cash today, less the cash they gave
+        // back today (ADR-0017, 8).
+        this.db.$queryRaw<{ amount: string }[]>`
       SELECT ${moneySum(Prisma.sql`amount`)} AS amount FROM (
         SELECT p.amount_tsh AS amount FROM payments p
         WHERE p.recorded_by_id = ${staff.membershipId}::uuid AND p.status = 'paid'
@@ -148,7 +151,15 @@ export class AnalyticsService {
           AND ${businessDaySql(Prisma.sql`r.created_at`)} = ${day}::date
           AND ${venueFilter(Prisma.sql`r.venue_id`, venues)}
       ) mine`,
-    ]);
+        this.devicesByHour(businessDayStart(day), now, now, inScope),
+        this.devicesByHour(
+          businessDayStart(lastWeekDay),
+          businessDayStart(addDays(lastWeekDay, 1)),
+          now,
+          inScope,
+        ),
+      ]);
+    const hourNow = businessHourOf(now);
     return {
       day,
       onlineNow: online?.n ?? 0,
@@ -157,6 +168,11 @@ export class AnalyticsService {
       refundsTsh: refunds?.amount ?? "0.00",
       yourCashTsh: cash?.amount ?? "0.00",
       lastWeekTakingsTsh: before?.takings ?? "0.00",
+      devicesByHour: {
+        hours: PEAK_HOURS,
+        today: PEAK_HOURS.map((h) => (h <= hourNow ? (hoursToday.get(h) ?? 0) : null)),
+        lastWeek: PEAK_HOURS.map((h) => hoursLastWeek.get(h) ?? 0),
+      },
       byPackage: rows.map((r) => ({
         packageId: r.package_id,
         name: r.name,
@@ -164,6 +180,22 @@ export class AnalyticsService {
         takingsTsh: r.takings,
       })),
     };
+  }
+
+  /**
+   * The distinct devices online at any time in each hour from `from` to `to`, by the business's
+   * hour of day: Peak hours' count, over one day.
+   */
+  private async devicesByHour(
+    from: Date,
+    to: Date,
+    now: Date,
+    inScope: Prisma.Sql,
+  ): Promise<Map<number, number>> {
+    const rows = await this.db.$queryRaw<{ hour: number; n: number }[]>`
+      WITH ${onlineHours(from, to, now, inScope)}
+      SELECT extract(hour FROM at)::int AS hour, count(DISTINCT who)::int AS n FROM h GROUP BY 1`;
+    return new Map(rows.map((r) => [r.hour, r.n]));
   }
 
   /** What guests paid a business in a month, newest first, 100 at a time (`PaymentsReceived`). */

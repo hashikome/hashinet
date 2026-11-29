@@ -863,6 +863,14 @@ fieldset.segs {
   stroke: var(--card);
   stroke-width: 2;
 }
+.chart .hover.ghost {
+  fill: var(--muted-fg);
+}
+.readout .ki i.ghost {
+  height: 0;
+  border-top: 2px dashed var(--muted-fg);
+  background: none;
+}
 .legend {
   display: flex;
   gap: 8px;

@@ -44,6 +44,12 @@ export interface TodaySummary {
   yourCashTsh: DecimalString;
   /** The same weekday a week ago, up to this time of day, to compare with. */
   lastWeekTakingsTsh: DecimalString;
+  /**
+   * Devices online in each hour of the day (`hours`, 06:00 to 21:00, as Peak hours counts them: the
+   * distinct devices online at any time in that hour), today so far (null after the current hour)
+   * and the same weekday a week ago, whole.
+   */
+  devicesByHour: { hours: number[]; today: Series; lastWeek: number[] };
   /** Every package sold today, the most sold first. */
   byPackage: {
     packageId: string | null;

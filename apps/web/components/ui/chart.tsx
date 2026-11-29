@@ -83,6 +83,7 @@ export function LineChart({
   label,
   name,
   format = String,
+  compare = null,
   unit,
   height = 260,
 }: {
@@ -95,6 +96,8 @@ export function LineChart({
   name: string;
   /** A value as the readout writes it in full ("TSh 44,400"); the axis keeps its short form. */
   format?: (v: number) => string;
+  /** A line to compare with, dashed and quieter, named in the readout first: last week's. */
+  compare?: { name: string; values: number[] } | null;
   /** What a bucket is, for the legend under a line that runs into a part of one: "week". */
   unit: string;
   height?: number;
@@ -107,28 +110,39 @@ export function LineChart({
   const ih = height - top - bottom;
   const iw = w - left - right;
   const shown = values.filter((v): v is number => v !== null);
-  const { max, ticks } = niceMax(Math.max(...shown, 4));
+  const { max, ticks } = niceMax(Math.max(...shown, ...(compare?.values ?? []), 4));
   const x = (i: number) => left + (iw * i) / Math.max(axis.length - 1, 1);
   const y = (v: number) => top + ih - (ih * v) / max;
   const last = shown.length - 1;
+  // The pointer reads every point drawn: today's line, or a compared line that runs further (before
+  // today's first hour, only last week's has points).
+  const reach = Math.max(last, (compare?.values.length ?? 0) - 1);
   const step = Math.max(1, Math.floor(axis.length / (narrow ? 4 : 6)));
   const lines = runs(shown, axis);
   // The point under the pointer, in the drawing's own units, never past the last value.
   const point = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - r.left) * w) / r.width;
-    setAt(Math.max(0, Math.min(last, Math.round(((px - left) / iw) * (axis.length - 1)))));
+    setAt(Math.max(0, Math.min(reach, Math.round(((px - left) / iw) * (axis.length - 1)))));
   };
-  const i = at ?? last;
+  const i = at ?? (last >= 0 ? last : reach);
+  const value = shown[i] ?? null;
   const hovered = at === null ? null : (shown[at] ?? null);
+  const before = at === null ? null : (compare?.values[at] ?? null);
   return (
     <div ref={box} className="chartframe">
-      {last >= 0 ? (
+      {i >= 0 ? (
         <div className="readout">
           <span className="when">{axis[i]?.label}</span>
+          {compare ? (
+            <span className="ki">
+              <i className="ghost" />
+              {compare.name} <b className="num">{format(compare.values[i] ?? 0)}</b>
+            </span>
+          ) : null}
           <span className="ki">
             <i />
-            {name} <b className="num">{format(shown[i] ?? 0)}</b>
+            {name} <b className="num">{value === null ? "—" : format(value)}</b>
           </span>
         </div>
       ) : null}
@@ -149,6 +163,12 @@ export function LineChart({
             </text>
           </g>
         ))}
+        {compare ? (
+          <polyline
+            className="ghost"
+            points={compare.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}
+          />
+        ) : null}
         {lines.map((run) => (
           <polyline
             key={`${run.from}-${run.part}`}
@@ -162,10 +182,15 @@ export function LineChart({
         {last >= 0 ? (
           <circle cx={x(last)} cy={y(shown[last] ?? 0)} r={4.5} className="dot" />
         ) : null}
-        {at !== null && hovered !== null ? (
+        {at !== null ? (
           <>
             <line className="cross" x1={x(at)} x2={x(at)} y1={top} y2={top + ih} />
-            <circle className="hover" cx={x(at)} cy={y(hovered)} r={4} />
+            {before !== null ? (
+              <circle className="hover ghost" cx={x(at)} cy={y(before)} r={4} />
+            ) : null}
+            {hovered !== null ? (
+              <circle className="hover" cx={x(at)} cy={y(hovered)} r={4} />
+            ) : null}
           </>
         ) : null}
         {axis.map((a, i) =>

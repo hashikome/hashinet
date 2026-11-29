@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A business's Overview shows devices online today by hour, 06:00 to 21:00, against the same weekday
+  last week (as the prototype's), counted as Peak hours counts them. `GET /api/analytics/today` gives
+  `devicesByHour`; Peak hours and this chart share one definition of a device online in an hour.
+
 - The deploy and rebuild runbooks describe today's release path (a GitHub release the platform's
   deploy agent applies, no longer Dokploy) and HashiNet's side only: the server, its firewall and
   addresses, and the platform's own procedures are kept privately, since this repository is public.

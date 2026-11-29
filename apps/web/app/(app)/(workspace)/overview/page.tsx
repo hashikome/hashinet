@@ -13,6 +13,7 @@ import Link from "next/link";
 import { ProtectNotice } from "@/components/people/protect";
 import { GettingStarted } from "@/components/platform/onboarding";
 import { SellButton } from "@/components/sales/sell";
+import { LineChart } from "@/components/ui/chart";
 import {
   Attention,
   ButtonLink,
@@ -130,7 +131,41 @@ export default function OverviewPage() {
           <p className="muted empty">Nothing sold yet today. Each sale counts as it is made.</p>
         )}
       </Panel>
+      <DevicesToday hours={t.devicesByHour} />
     </>
+  );
+}
+
+/**
+ * Devices online in each hour today against the same weekday last week (prototype `devicesChart`):
+ * the hour now is part of an hour, so its line is "so far".
+ */
+function DevicesToday({ hours }: { hours: TodaySummary["devicesByHour"] }) {
+  const now = hours.today.filter((n) => n !== null).length - 1;
+  const lastWeek = weekday(new Date(Date.now() - 7 * 86_400_000));
+  return (
+    <Panel title="Devices online today">
+      <LineChart
+        values={hours.today}
+        axis={hours.hours.map((h, i) => ({
+          key: String(h),
+          label: `${String(h).padStart(2, "0")}:00`,
+          complete: i < now,
+        }))}
+        name="Today"
+        format={(n) => `${n} online`}
+        compare={{ name: `Last ${lastWeek}`, values: hours.lastWeek }}
+        unit="hour"
+        label={`Devices online today by hour, against last ${lastWeek}`}
+      />
+      <Link
+        className="link"
+        href="/analytics/usage"
+        style={{ display: "inline-block", marginTop: 8 }}
+      >
+        Trends and busiest hours in Analytics
+      </Link>
+    </Panel>
   );
 }
 

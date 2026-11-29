@@ -423,13 +423,44 @@ describe("a business's day", () => {
       data: { venueId: home.id, deviceId: device.id, macAddress: "AA:BB", status: "connected" },
     });
 
-    expect((await owner.request("GET", "/api/analytics/today")).body).toMatchObject({
+    // The same weekday a week ago, 10:10 to 11:20 in Dar es Salaam (UTC+3 all year): one device in
+    // the 10:00 and 11:00 hours.
+    const weekAgo = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam" }).format(
+      new Date(now.getTime() - 7 * 86_400_000),
+    );
+    await t.db.wifiSession.create({
+      data: {
+        venueId: home.id,
+        macAddress: "AA:BB:CC:00:00:10",
+        status: "disconnected",
+        startedAt: new Date(`${weekAgo}T10:10:00+03:00`),
+        endedAt: new Date(`${weekAgo}T11:20:00+03:00`),
+      },
+    });
+
+    const day = (await owner.request("GET", "/api/analytics/today")).body as Body & {
+      devicesByHour: { hours: number[]; today: (number | null)[]; lastWeek: number[] };
+    };
+    expect(day).toMatchObject({
       onlineNow: 1,
       sold: 4,
       takingsTsh: "2000.00",
       lastWeekTakingsTsh: "0.00",
       byPackage: [{ name: "1 hour", sold: 4, takingsTsh: "2000.00" }],
     });
+    // Devices online by hour, 06:00 to 21:00: last week's whole day, today's up to this hour (the
+    // connected device in this hour), nothing after it.
+    const { hours, today, lastWeek } = day.devicesByHour;
+    expect(hours).toEqual(Array.from({ length: 16 }, (_, i) => i + 6));
+    expect(lastWeek).toEqual(hours.map((h) => (h === 10 || h === 11 ? 1 : 0)));
+    const hourNow = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Dar_es_Salaam",
+        hour: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date()),
+    );
+    expect(today).toEqual(hours.map((h) => (h > hourNow ? null : h === hourNow ? 1 : 0)));
     expect(
       (await owner.request("GET", `/api/analytics/today?venueId=${cafe.id}`)).body,
     ).toMatchObject({ onlineNow: 0, sold: 1, takingsTsh: "500.00" });
