@@ -87,6 +87,8 @@ function BusinessSales() {
               values={r.series}
               axis={axisOf(r.period)}
               unit={SHOW_PER[r.period.show]}
+              name="Takings"
+              format={tsh}
               label={`Takings per ${SHOW_PER[r.period.show]}, ${tsh(r.takingsTsh)} in this period`}
             />
           </Panel>
@@ -197,6 +199,8 @@ function PlatformSales() {
                   values={r.series}
                   axis={axisOf(r.period)}
                   unit={SHOW_PER[r.period.show]}
+                  name="Sales"
+                  format={tsh}
                   label={`Sales per ${SHOW_PER[r.period.show]}, ${tsh(r.salesTsh)} in this period`}
                 />
               </Panel>

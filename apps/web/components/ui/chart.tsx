@@ -73,12 +73,16 @@ function runs(
 /**
  * The one line chart (prototype `lineChart`): Analytics' Sales and Usage and a venue's page. The
  * axis runs the whole period; the line stops at the last value, marked with a dot, as a series
- * holds null after today.
+ * holds null after today. The house chart (as Soko's and Pigfarm's): the value axis on the right,
+ * horizontal gridlines only, and a readout above that names the series with its latest value at
+ * rest and the value under the pointer (or a tap) as it moves, with a dashed crosshair.
  */
 export function LineChart({
   values,
   axis,
   label,
+  name,
+  format = String,
   unit,
   height = 260,
 }: {
@@ -87,14 +91,19 @@ export function LineChart({
   axis: { key: string; label: string; complete: boolean }[];
   /** What it shows, for screen readers: "Takings per day, TSh 412,000". */
   label: string;
+  /** The series' name in the readout: "Takings", "Sessions". */
+  name: string;
+  /** A value as the readout writes it in full ("TSh 44,400"); the axis keeps its short form. */
+  format?: (v: number) => string;
   /** What a bucket is, for the legend under a line that runs into a part of one: "week". */
   unit: string;
   height?: number;
 }) {
   const [box, measured] = useWidth();
+  const [at, setAt] = useState<number | null>(null);
   const w = measured ?? 1100;
   const narrow = w < 560;
-  const [top, left, bottom, right] = [12, 44, 28, 26];
+  const [top, left, bottom, right] = [12, 10, 28, 52];
   const ih = height - top - bottom;
   const iw = w - left - right;
   const shown = values.filter((v): v is number => v !== null);
@@ -104,13 +113,38 @@ export function LineChart({
   const last = shown.length - 1;
   const step = Math.max(1, Math.floor(axis.length / (narrow ? 4 : 6)));
   const lines = runs(shown, axis);
+  // The point under the pointer, in the drawing's own units, never past the last value.
+  const point = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - r.left) * w) / r.width;
+    setAt(Math.max(0, Math.min(last, Math.round(((px - left) / iw) * (axis.length - 1)))));
+  };
+  const i = at ?? last;
+  const hovered = at === null ? null : (shown[at] ?? null);
   return (
-    <div ref={box}>
-      <svg className="chart" viewBox={`0 0 ${w} ${height}`} role="img" aria-label={label}>
+    <div ref={box} className="chartframe">
+      {last >= 0 ? (
+        <div className="readout">
+          <span className="when">{axis[i]?.label}</span>
+          <span className="ki">
+            <i />
+            {name} <b className="num">{format(shown[i] ?? 0)}</b>
+          </span>
+        </div>
+      ) : null}
+      <svg
+        className="chart"
+        viewBox={`0 0 ${w} ${height}`}
+        role="img"
+        aria-label={label}
+        onPointerMove={point}
+        onPointerDown={point}
+        onPointerLeave={() => setAt(null)}
+      >
         {ticks.map((t) => (
           <g key={t}>
             <line x1={left} x2={w - right} y1={y(t)} y2={y(t)} className="grid" />
-            <text x={left - 8} y={y(t) + 4.5} className="axis" textAnchor="end">
+            <text x={w - right + 10} y={y(t) + 4.5} className="axis" textAnchor="start">
               {shortNumber(t)}
             </text>
           </g>
@@ -128,9 +162,21 @@ export function LineChart({
         {last >= 0 ? (
           <circle cx={x(last)} cy={y(shown[last] ?? 0)} r={4.5} className="dot" />
         ) : null}
+        {at !== null && hovered !== null ? (
+          <>
+            <line className="cross" x1={x(at)} x2={x(at)} y1={top} y2={top + ih} />
+            <circle className="hover" cx={x(at)} cy={y(hovered)} r={4} />
+          </>
+        ) : null}
         {axis.map((a, i) =>
           i % step === 0 ? (
-            <text key={a.key} x={x(i)} y={height - 6} className="axis" textAnchor="middle">
+            <text
+              key={a.key}
+              x={x(i)}
+              y={height - 6}
+              className="axis"
+              textAnchor={i === 0 ? "start" : i === axis.length - 1 ? "end" : "middle"}
+            >
               {a.label}
             </text>
           ) : null,

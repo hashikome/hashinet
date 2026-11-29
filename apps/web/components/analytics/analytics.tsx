@@ -8,7 +8,7 @@ import type {
   UsageReport,
 } from "@hashinet/types";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 import { Button, Panel } from "../ui/ui";
@@ -275,6 +275,7 @@ export function NothingHere({ title }: { title: string }) {
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS_ONE = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const WEEKDAYS_LONG = [
   "Mondays",
   "Tuesdays",
@@ -291,18 +292,56 @@ export function peakNote(peak: UsageReport["peak"]): string {
   return `Up to ${peak.max} ${peak.max === 1 ? "device" : "devices"} at once · ${WEEKDAYS_LONG[peak.at.weekday]} around ${String(peak.at.hour).padStart(2, "0")}:00`;
 }
 
-/** Peak hours (prototype `heatmap`): weekdays down, hours across, darker for more devices. */
+/**
+ * Peak hours (prototype `heatmap`): weekdays down, hours across, darker for more devices. Read the
+ * house chart's way: the readout above names the hour pointed at (or tapped) and its devices, and
+ * the busiest hour at rest, the one the panel's note names.
+ */
 export function Heatmap({ peak }: { peak: UsageReport["peak"] }) {
   const top = Math.max(peak.max, 1);
+  const [at, setAt] = useState<[number, number] | null>(null);
+  const [d, i] =
+    at ?? (peak.at ? [peak.at.weekday, peak.hours.indexOf(peak.at.hour)] : [null, null]);
+  const n = d === null || i === null ? null : (peak.days[d]?.[i] ?? null);
   return (
-    <div className="heat" role="img" aria-label={`Busiest hours by weekday. ${peakNote(peak)}`}>
-      <div />
-      {peak.hours.map((h) => (
-        <div key={h}>{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</div>
-      ))}
-      {peak.days.map((row, d) => (
-        <HeatRow key={WEEKDAYS[d]} day={WEEKDAYS[d] ?? ""} row={row} hours={peak.hours} top={top} />
-      ))}
+    <div className="heatframe">
+      <div className="readout">
+        {d !== null && i !== null && n !== null ? (
+          <>
+            <span className="when">
+              {WEEKDAYS_ONE[d]}, {String(peak.hours[i]).padStart(2, "0")}:00
+            </span>
+            <span className="ki">
+              <i />
+              Devices <b className="num">{n}</b>
+            </span>
+          </>
+        ) : (
+          <span className="when">{peakNote(peak)}</span>
+        )}
+      </div>
+      <div
+        className="heat"
+        role="img"
+        aria-label={`Busiest hours by weekday. ${peakNote(peak)}`}
+        onPointerLeave={() => setAt(null)}
+      >
+        <div />
+        {peak.hours.map((h) => (
+          <div key={h}>{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</div>
+        ))}
+        {peak.days.map((row, day) => (
+          <HeatRow
+            key={WEEKDAYS[day]}
+            day={WEEKDAYS[day] ?? ""}
+            row={row}
+            hours={peak.hours}
+            top={top}
+            on={at?.[0] === day ? at[1] : null}
+            point={(hour) => setAt([day, hour])}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -312,11 +351,16 @@ function HeatRow({
   row,
   hours,
   top,
+  on,
+  point,
 }: {
   day: string;
   row: number[];
   hours: number[];
   top: number;
+  /** The hour pointed at in this row, if any. */
+  on: number | null;
+  point: (hour: number) => void;
 }) {
   return (
     <>
@@ -324,8 +368,10 @@ function HeatRow({
       {row.map((n, i) => (
         <i
           key={hours[i]}
+          className={on === i ? "on" : ""}
           style={{ "--a": (0.06 + (n / top) * 0.94).toFixed(2) } as React.CSSProperties}
-          title={`${day} ${hours[i]}:00, ${n} ${n === 1 ? "device" : "devices"}`}
+          onPointerEnter={() => point(i)}
+          onPointerDown={() => point(i)}
         />
       ))}
     </>

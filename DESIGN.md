@@ -1,6 +1,6 @@
 ---
 name: HashiNet
-description: Hearth, a quiet, flat working tool on a mist ground with midnight ink and ember only in the mark, the charts and the sign-in button; the guest portal is one small page in the venue's own colours.
+description: Hearth, a quiet, flat working tool on a mist ground with midnight ink and ember in the mark, the charts and the main button; the guest portal is one small page in the venue's own colours.
 # The colour roles every Hashikome DESIGN.md defines (the Material roles Google's DESIGN.md spec uses),
 # mapped from hearth.css; the app's own role names follow, as hearth.css reads them.
 colors:
@@ -74,14 +74,10 @@ spacing:
   touch: 44px
 components:
   button-primary:
-    backgroundColor: "{colors.foreground}"
-    textColor: "{colors.background}"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
     rounded: "{rounded.control}"
     height: "{spacing.control-height}"
-  button-sign-in:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.primary-foreground}"
-    rounded: "{rounded.control}"
   panel:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.panel}"
@@ -107,12 +103,12 @@ before the guest has internet: one job, one large field and one button.
 
 The direction is **Hearth**, from Hashikome's bonfire. Hashikome is the Sukuma bonfire: presence,
 gathering, conversation. HashiNet is the WiFi by that fire, and connecting is joining the circle. Mist
-ground, white panels and midnight ink; ember only in the mark, the charts and the sign-in button.
+ground, white panels and midnight ink; ember in the mark, the charts and the main button.
 
 **Key Characteristics:**
 
 - Flat: a panel is a 1px edge on the ground, and only what floats casts a shadow.
-- Ember only in the mark, the charts and the sign-in button; links, figures and counts are plain ink.
+- Ember in the mark, the charts and the main button; links, figures and counts are plain ink.
 - Figtree everywhere, with tabular figures; never a system font by design.
 - A midnight dark theme, the brand's night, not a neutral dark.
 - Operators' and managers' screens designed at phone width first.
@@ -130,7 +126,7 @@ Role names are the tokens `hearth.css` defines (`--muted-foreground` is `--muted
 | `foreground` | `#0d1b2a` | `#eef1f4` | Primary text |
 | `muted-foreground` | `#4a5868` | `#a3b3c4` | Secondary text; reaches 4.5:1 on every surface |
 | `muted`, `secondary` | `#e3e8ee` | `#1f3650` | Tone steps, neutral fills |
-| `primary` | `#f59e2a` | `#f59e2a` | The filled button on the midnight sign-in screens, with `primary-foreground` midnight text (8.1:1). In the app the filled button is `foreground` with `background` text, so it inverts in dark mode |
+| `primary` | `#f59e2a` | `#f59e2a` | The main (filled) button everywhere, with `on-primary` midnight text (8.1:1) in both themes |
 | `ember` | `#a9530a` | `#f6ae52` | Ember as a small mark in charts and the logo. Ember itself is 2.1:1 on white, so never text |
 | `accent` | `#d0d8e2` | `#284565` | The selected fill and hover, visible against the ground (1.2:1 light, 1.86:1 dark) |
 | `destructive` | `#c4242a` | `#f2707a` | Failed or destructive: problems are red, never ember |
@@ -159,7 +155,7 @@ on a midnight field. Text colours are computed from them, so any choice stays re
 background photo sits under a 55% black scrim.
 
 Themes are a page colour and a button colour. There are three: Midnight and ember (the default), White
-(a white page with the app's midnight button), and Your colours, which starts at wine `#7A1F2B` and gold
+(a white page with a midnight button), and Your colours, which starts at wine `#7A1F2B` and gold
 `#F2C14E` for a business to change to its own. Everything else is worked out from the two: text is midnight or off-white, whichever reads
 on the page (black or white on a mid-tone page where neither reaches 4.5:1), secondary text is the
 softest grey that still reads at 4.5:1, field edges and the chosen package reach 3:1, and the button's
@@ -200,7 +196,14 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 
 ## Components
 
-- **Buttons:** one filled primary per screen; secondary is outlined; tertiary is text.
+- **Buttons:** one filled primary per screen, ember with midnight text (8.1:1) in both themes, on the
+  sign-in screens as everywhere else (owner's decision, 29 November 2026, replacing the midnight button
+  of 5 November); secondary is outlined; tertiary is text.
+- **Charts:** the house chart, as Soko's and Pigfarm's. The value axis is on the right, with
+  horizontal gridlines only. A readout above names the series with its latest value at rest, and the
+  value under the pointer (or a tap) as it moves, with a dashed crosshair and a dot on the line. Peak
+  hours reads the same way: the hour pointed at and its devices, the busiest hour at rest
+  (`components/ui/chart.tsx`, `Heatmap`).
 - **Sidebar:** on the page ground, with the product's mark and name at the top. The active item is
   the pale tint with dark ink. Below 768px it folds into a 48px bar and a sheet.
 - **Figures:** type, not tiles: a label over a value, with no tinted icon.
@@ -292,7 +295,7 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 - A row with one or two actions shows them as text links at its right edge, not buttons, so a long list
   doesn't repeat a call to action on every row: underlined in the text colour like every other link
   (Download PDF, Release), red when it ends or removes something (End session, Remove), with a 40px
-  touch area on a phone. Red is the only colour that warns; ember is never used for an action. Ghost
+  touch area on a phone. Red is the only colour that warns; a text link is never ember. Ghost
   buttons (Clear filters) keep a soft `secondary` fill. Three or more actions fold into one Actions
   button, with a danger action last and on its own.
 - Where a list needs the same action on many rows (Devices: Block, Remove), the rows take checkboxes
@@ -342,8 +345,8 @@ join it.
 
 ## Do's and Don'ts
 
-- Do put ember in the mark, the charts and the sign-in screens' button, and nowhere else (owner's
-  decision, 5 November 2026). Links, figures and counts are plain ink, so a link is always underlined
+- Do put ember in the mark, the charts and the main button, and nowhere else (owner's decisions,
+  5 and 29 November 2026). Links, figures and counts are plain ink, so a link is always underlined
   (a row that opens on click and a button are not links and carry none).
 - Do show selected one way everywhere, quietly: the `accent` fill with `foreground` text at 600 (a
   menu item, a range button on white), a 1px `foreground` edge with no fill (a card), or a

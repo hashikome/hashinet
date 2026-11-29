@@ -151,6 +151,8 @@ export default function VenuePage({ params }: { params: Promise<{ id: string }> 
                 axis={axisOf(week.period)}
                 unit={SHOW_PER[week.period.show]}
                 height={220}
+                name="Takings"
+                format={tsh}
                 label={`Takings per day at ${v.name}, ${tsh(week.takingsTsh)} in 7 days`}
               />
             </Panel>

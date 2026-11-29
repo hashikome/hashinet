@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The main button is ember with midnight text everywhere, not only on the sign-in screens (owner's
+  decision, 29 November 2026, walked in the prototype first). DESIGN.md's `primary` is the action
+  colour, as the standard defines it.
+- Charts read the point under the pointer, as Soko's and Pigfarm's do: a readout above names the series
+  with its latest value at rest and the value pointed at (or tapped), with a dashed crosshair; the
+  value axis is on the right. Peak hours reads the same way, the busiest hour at rest.
+
 - PRODUCT.md and DESIGN.md follow the workspace standard: PRODUCT.md opens with the product context
   design tools read (Impeccable's product schema: Platform, Users, Product Purpose, Positioning,
   Operating Context, Capabilities and Constraints, Brand Commitments, Evidence on Hand, Product

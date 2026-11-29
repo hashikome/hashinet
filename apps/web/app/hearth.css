@@ -431,19 +431,12 @@ ul {
   border: 1px solid transparent;
   white-space: nowrap;
 }
-/* The filled button is midnight, like the selected mark. On the midnight sign-in screens it stays ember. */
+/* The main button is ember with midnight text, everywhere (DESIGN.md, Components). */
 .btn.primary {
-  background: var(--foreground);
-  color: var(--background);
-}
-.btn.primary:hover {
-  background: color-mix(in srgb, var(--foreground) 86%, var(--card));
-}
-.auth .btn.primary {
   background: var(--primary);
   color: var(--on-primary);
 }
-.auth .btn.primary:hover {
+.btn.primary:hover {
   background: var(--primary);
   filter: brightness(1.05);
 }
@@ -824,6 +817,52 @@ fieldset.segs {
 .chart .dot {
   fill: var(--chart);
 }
+/* The house chart's readout and pointer (LineChart, Heatmap): the key line names the series with its
+   value at the point pointed at, or the latest at rest. */
+.chartframe,
+.heatframe {
+  display: grid;
+  gap: 8px;
+}
+.chartframe .chart {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--muted-fg);
+}
+.readout .when,
+.readout b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.readout .ki {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.readout .ki i {
+  width: 14px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--chart);
+}
+.chart .cross {
+  stroke: var(--muted-fg);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.chart .hover {
+  fill: var(--chart);
+  stroke: var(--card);
+  stroke-width: 2;
+}
 .legend {
   display: flex;
   gap: 8px;
@@ -863,6 +902,10 @@ fieldset.segs {
   aspect-ratio: 1.6;
   border-radius: 3px;
   background: color-mix(in srgb, var(--chart) calc(var(--a) * 100%), var(--secondary));
+}
+.heat i.on {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
 }
 .mix li {
   margin-bottom: 14px;
@@ -3128,8 +3171,8 @@ fieldset.plain {
     color: var(--muted-fg);
   }
   .tab-sell {
-    background: var(--foreground);
-    color: var(--background);
+    background: var(--primary);
+    color: var(--on-primary);
     font-weight: 600;
   }
   .app.tabbed {
