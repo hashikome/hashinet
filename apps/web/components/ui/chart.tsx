@@ -73,7 +73,7 @@ function runs(
 /**
  * The one line chart (prototype `lineChart`): Analytics' Sales and Usage and a venue's page. The
  * axis runs the whole period; the line stops at the last value, marked with a dot, as a series
- * holds null after today. The house chart (as Soko's and Pigfarm's): the value axis on the right,
+ * holds null after today. The house chart (as Soko's): the value axis on the right,
  * horizontal gridlines only, and a readout above that names the series with its latest value at
  * rest and the value under the pointer (or a tap) as it moves, with a dashed crosshair.
  */

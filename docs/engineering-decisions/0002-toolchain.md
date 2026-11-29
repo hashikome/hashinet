@@ -5,7 +5,7 @@ Status: accepted, 28 October 2026; widened the same day with email delivery and 
 ## Context
 
 The earlier system runs Express on Node with Drizzle and MySQL, managed with pnpm. The
-other Hashikome TypeScript products (ntumie., Pigfarm) run NestJS on the Bun runtime with
+other Hashikome TypeScript product (ntumie.) runs NestJS on the Bun runtime with
 Prisma and PostgreSQL, and the shared platform provides PostgreSQL 18.
 
 ## Options considered
@@ -23,14 +23,13 @@ Prisma and PostgreSQL, and the shared platform provides PostgreSQL 18.
 - **Prisma** with the shared platform's **PostgreSQL 18**.
 - **Biome** formats and lints (code and configuration; Markdown is not reformatted).
 - **Resend** delivers email, replacing the earlier code's SMTP mailer.
-- **Observability as in Pigfarm and ntumie.: LogTape for structured logging and Sentry for
+- **Observability as in ntumie.: LogTape for structured logging and Sentry for
   errors, traces and correlated logs**, with one wide event per request and per background
   job (provisioning runs, router sync, expiry and reconciliation passes), carrying an
   allowlisted, PII-minimized context. Telemetry initialises before the application, from its
-  own entrypoint (ntumie.'s `instrumentation.ts`/`entrypoint.ts`). Pigfarm's
-  `docs/designs/observability.md` is the reference for the event contract. Voucher codes,
+  own entrypoint (ntumie.'s `instrumentation.ts`/`entrypoint.ts`). Voucher codes,
   router credentials, phone numbers and MAC addresses never reach telemetry unredacted.
-- **BullMQ on Redis** when work needs a queue, as in Pigfarm: PostgreSQL stays authoritative and
+- **BullMQ on Redis** when work needs a queue: PostgreSQL stays authoritative and
   the queue dispatches. A better tool for a specific job may be chosen with its reason recorded.
 - Versions start on the newest stable releases that work together and are pinned exactly.
   At adoption that is Bun 1.4.4, NestJS 12, Next.js 16.4 and TypeScript 7.0 (including the

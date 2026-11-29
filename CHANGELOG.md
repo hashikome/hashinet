@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+- The deploy and rebuild runbooks describe today's release path (a GitHub release the platform's
+  deploy agent applies, no longer Dokploy) and HashiNet's side only: the server, its firewall and
+  addresses, and the platform's own procedures are kept privately, since this repository is public.
+  Another company's project is no longer named in the docs.
+
 - The main button is ember with midnight text everywhere, not only on the sign-in screens (owner's
   decision, 29 November 2026, walked in the prototype first). DESIGN.md's `primary` is the action
   colour, as the standard defines it.
-- Charts read the point under the pointer, as Soko's and Pigfarm's do: a readout above names the series
+- Charts read the point under the pointer, as Soko's does: a readout above names the series
   with its latest value at rest and the value pointed at (or tapped), with a dashed crosshair; the
   value axis is on the right. Peak hours reads the same way, the busiest hour at rest.
 

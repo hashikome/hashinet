@@ -428,7 +428,7 @@ and admin are presented by `apps/web`, and releases go GitHub CI → GHCR → Do
   `prisma.config.ts` loads `apps/api/.env` itself and falls back to the local database URL, so
   `prisma generate` (run on install) needs no database, as a fresh clone and CI require.
 - Observation: Better Auth 1.7's two-factor gate only covers password-style sign-ins, and its
-  after-hook handler receives the hook input rather than the endpoint context, so Pigfarm's
+  after-hook handler receives the hook input rather than the endpoint context, so the usual
   1.6 wrapper (overriding `getSignedCookie`) failed with a 500. HashiNet widens the gate's
   matcher and hands it the request headers without the trust-device cookie.
   Evidence: `apps/api/src/auth/create-auth.ts` (`withEmailCodeGate`).
@@ -453,7 +453,7 @@ and admin are presented by `apps/web`, and releases go GitHub CI → GHCR → Do
   came back on a router not reset first, after this was added. The test now clears them.
 - Observation: Prisma queries are lazy thenables, which `expect(...).rejects` does not accept;
   the integration tests await them through a helper.
-- Observation: from the Pigfarm session (2026-10-29), for when HashiNet adds BullMQ: BullMQ
+- Observation: from another session (2026-10-29), for when HashiNet adds BullMQ: BullMQ
   6.5.1 or later; `autoReconnect: false` on producer clients built with
   `createBunRedisClient` (on Bun 1.4.4 they otherwise reconnect without calling `onclose`);
   re-attach listeners in a `duplicate()` wrapper; no unbounded retries. Workers keep
@@ -535,14 +535,14 @@ and admin are presented by `apps/web`, and releases go GitHub CI → GHCR → Do
   with its reason recorded.
   Rationale: [ADR-0002](../../engineering-decisions/0002-toolchain.md), as the other products.
   Date/Author: 2026-10-28 / Paul
-- Decision: wide-event logging with LogTape and Sentry, as in Pigfarm and ntumie., built in M4.
+- Decision: wide-event logging with LogTape and Sentry, as in ntumie., built in M4.
   Rationale: [ADR-0002](../../engineering-decisions/0002-toolchain.md); the router provisioning
   code's own `RouterLogger` transcript becomes the provisioning job's wide event.
   Date/Author: 2026-10-29 / Paul
 - Decision: no `any` or `undefined` in types; absence is `null`.
   Rationale: [ADR-0004](../../engineering-decisions/0004-types-without-any-or-undefined.md).
   Date/Author: 2026-10-28 / Paul
-- Decision: staff sign in with Better Auth inside HashiNet, as in ntumie. and Pigfarm; the shared
+- Decision: staff sign in with Better Auth inside HashiNet, as in ntumie.; the shared
   identity service (the earlier decision, 2026-10-28) is deferred until a concrete
   cross-product need. M4 no longer waits on a workspace plan.
   Rationale: [ADR-0007](../../engineering-decisions/0007-sign-in-with-better-auth.md): only a
@@ -725,7 +725,7 @@ access is granted. Printed vouchers sold for cash stay a supported path alongsid
   against a phone number, the voucher sent or printed; and pre-printed cards recorded as cash
   sales when redeemed, unsold cards as stock.
 - Voucher delivery to phones by SMS through BRIQ, the messaging provider chosen as
-  cross-product work ([workspace brief](https://github.com/hashikome/workspace/blob/main/backlog/messaging-delivery.md); Pigfarm will use it too). HashiNet depends on a small
+  cross-product work ([workspace brief](https://github.com/hashikome/workspace/blob/main/backlog/messaging-delivery.md)). HashiNet depends on a small
   sending interface, not the provider's API, and confirms delivery through BRIQ's signed,
   retried webhooks. **SMS only:** a guest asking for WiFi usually has no data, so WhatsApp and
   email cannot reach them; SMS reaches any phone with signal. The code is always also shown on

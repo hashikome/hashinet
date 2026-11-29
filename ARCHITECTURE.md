@@ -66,8 +66,8 @@ dashboard browser ──► apps/web (Next.js: dashboard + captive portal)
 
 ## Deployment shape
 
-GitHub CI verifies, builds and pushes immutable images to GHCR; Dokploy deploys them in
-Docker Swarm stack mode. The server never builds application images. PostgreSQL is a
+GitHub CI verifies, builds and pushes immutable images to GHCR and records a release; the
+platform's deploy agent applies it as a Docker Swarm stack. The server never builds application images. PostgreSQL is a
 database on the shared platform instance, allocated by the infra repository.
 
 ## Invariants

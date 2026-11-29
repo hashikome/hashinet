@@ -11,8 +11,8 @@ business ([ADR-0011](0011-platform-and-business-scopes.md)). Guests never
 have accounts; a voucher is their access. The earlier system signed staff in with an email
 and a 6-digit code (hashed, 10 minutes, 5 attempts) and a hashed server-side session cookie:
 sound, but about 300 lines of custom code with gaps (no rate limit on requesting a code, a
-"not found" answer that reveals which emails are staff, no second factor). ntumie. and Pigfarm
-already sign people in with Better Auth's email codes.
+"not found" answer that reveals which emails are staff, no second factor). ntumie.
+already signs people in with Better Auth's email codes.
 
 ## Options considered
 
@@ -22,7 +22,7 @@ already sign people in with Better Auth's email codes.
   is a new service to build, secure, back up and run, in front of every product's sign-in, with
   single sign-on across separate domains (ntumie.link, hashikome.com). It would have blocked M4
   on work larger than HashiFi's own sign-in.
-- **Better Auth in HashiFi**, as in ntumie. and Pigfarm.
+- **Better Auth in HashiFi**, as in ntumie.
 
 ## Decision
 

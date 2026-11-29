@@ -96,8 +96,8 @@ the add-staff command, and `chr-test` re-runs setup.
 
 ## Plan Of Work
 
-**M1, schema.** Every generated primary key defaults to `uuidv7()` in the database, as Pigfarm's
-do, including Better Auth's tables and the tables that replace `staff`. Production and local data
+**M1, schema.** Every generated primary key defaults to `uuidv7()` in the database,
+including Better Auth's tables and the tables that replace `staff`. Production and local data
 are test data only, so the owner approved dropping everything (4 November 2026): the migrations are
 replaced by one new baseline, and the seed writes realistic invented businesses, people and sales
 in place of `admin@example.com` and `Sim Manager`. Add `Business` (name, address, logo key, status; the logo stored as ADR-0009 says), `Venue.businessId` (required; drop `operatorId`),
@@ -138,7 +138,7 @@ needs HTTPS, so local development uses `localhost`. Tests: a passkey assertion w
 reaches only Account and security; an unprotected owner or manager gets set up but cannot serve or sell, and after 7
 days reaches only Account and security; a recovery code signs in once and removes nothing.
 
-**M3, people.** Invitations are the single way in, as Pigfarm's (its ADR-0012): one role to one
+**M3, people.** Invitations are the single way in: one role to one
 canonical email. Kinds: a platform role; ownership of a new business; a business role with venues.
 Issuing creates no person, business or venue, only the invitation, its token digest, the email and
 the audit row. The link carries a single-use token in the URL fragment, valid 72 hours; at most one

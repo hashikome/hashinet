@@ -17,8 +17,8 @@
 ## Delivery
 
 - Small, verifiable steps; every step ends with `bun run verify` passing.
-- Releases go through the GitHub pipeline only: CI builds immutable images and Dokploy
-  deploys them.
+- Releases go through the GitHub pipeline only: CI builds immutable images and records
+  a release, which the platform's deploy agent applies.
 - Renames and contract changes cut over cleanly; no compatibility shims for retired names.
 - Record accepted compromises in [backlog/technical-debt.md](backlog/technical-debt.md).
 
