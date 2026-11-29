@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- PRODUCT.md and DESIGN.md follow the workspace standard: PRODUCT.md opens with the product context
+  design tools read (Impeccable's product schema: Platform, Users, Product Purpose, Positioning,
+  Operating Context, Capabilities and Constraints, Brand Commitments, Evidence on Hand, Product
+  Principles), then the requirements renumbered 1 to 5 (Scope is 1, so §4.7 is now §1.7). DESIGN.md is
+  in Google's DESIGN.md format, with the light theme's tokens as YAML front matter and the eight
+  sections; nothing was dropped.
+
 - The tunnel service reaches the API through Traefik on the same server (`API_ADDRESS`,
   `127.0.0.1:443`), not out through Cloudflare: router logins (RADIUS), the peer list and the portal
   pages no longer depend on the internet round trip. TLS still verifies the public host's certificate.

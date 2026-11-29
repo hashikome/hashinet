@@ -1,34 +1,15 @@
-# HashiNet product requirements
+# Product
+<!-- impeccable:product-schema 1 -->
 
-The canonical product definition: what HashiNet must do and why. How it is built is in
-[ARCHITECTURE.md](ARCHITECTURE.md) and [docs/design-docs/](docs/design-docs/README.md).
+HashiNet's definition: first the product context design tools read (Impeccable's product schema),
+then the requirements, numbered for links. How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md)
+and [docs/design-docs/](docs/design-docs/README.md); how it looks is in [DESIGN.md](DESIGN.md).
 
-## 1. Summary
+## Platform
 
-**HashiNet: the platform for running WiFi businesses.**
+web
 
-It began with a chore at home: letting a guest's phone onto the router, then remembering to take
-it off again. Every venue that shares its WiFi has the same chore, multiplied: a guest house, a
-café, a hostel, a bar. Most hand out one password that never changes, or switch devices on and off
-by hand. HashiNet lets them sell access instead: by time and number of devices, through a captive
-portal in the venue's own name, bought at the venue's counter or on the portal. The router enforces
-what was bought and ends it on time, and nobody has to ask for the password.
-
-HashiNet is the software and the setup behind that service. It is not what guests see: they see
-the venue.
-
-### How it fits together
-
-- **The platform** is HashiNet, run by Shikome Technology Limited under the Hashikome brand. Its
-  team onboards businesses, sets up their venues and routers, and supports them.
-- **A business** is a customer that sells WiFi, at one venue or many.
-- **A venue** is a place where the business offers WiFi: a lodge, a café, a home.
-- **A router** is a MikroTik router installed at a venue. It enforces each guest's package; a large
-  venue has several, and a voucher works on any of them.
-- **A guest** joins the venue's WiFi on a phone and gets online through the venue's own portal, with
-  a voucher bought at its counter or on the portal.
-
-## 2. Users and use
+## Users
 
 | User | Context and goals |
 | --- | --- |
@@ -45,7 +26,70 @@ A business is the tenant and owns its venues; roles and what the admin and each 
 [ADR-0011](docs/engineering-decisions/0011-platform-and-business-scopes.md). Paul's home is the
 first venue.
 
-## 3. Principles
+## Product Purpose
+
+**HashiNet: the platform for running WiFi businesses.**
+
+It began with a chore at home: letting a guest's phone onto the router, then remembering to take
+it off again. Every venue that shares its WiFi has the same chore, multiplied: a guest house, a
+café, a hostel, a bar. Most hand out one password that never changes, or switch devices on and off
+by hand. HashiNet lets them sell access instead: by time and number of devices, through a captive
+portal in the venue's own name, bought at the venue's counter or on the portal. The router enforces
+what was bought and ends it on time, and nobody has to ask for the password.
+
+HashiNet is the software and the setup behind that service. It is not what guests see: they see
+the venue.
+
+**How it fits together:**
+
+- **The platform** is HashiNet, run by Shikome Technology Limited under the Hashikome brand. Its
+  team onboards businesses, sets up their venues and routers, and supports them.
+- **A business** is a customer that sells WiFi, at one venue or many.
+- **A venue** is a place where the business offers WiFi: a lodge, a café, a home.
+- **A router** is a MikroTik router installed at a venue. It enforces each guest's package; a large
+  venue has several, and a voucher works on any of them.
+- **A guest** joins the venue's WiFi on a phone and gets online through the venue's own portal, with
+  a voucher bought at its counter or on the portal.
+
+## Positioning
+
+The venue sells its WiFi under its own name, and the router, not a shared password or a person,
+enforces what each guest bought and ends it on time. A sale at the counter and a payment on the portal
+are one mechanism, so every way in is recorded as a sale at its venue.
+
+## Operating Context
+
+- **Guests** join on a phone, often a cheap one on a slow link, before they have internet: the portal
+  is the first page they see.
+- **Venue staff** sell at the counter on a phone, for cash or mobile money paid to the venue.
+- **Each venue** has a MikroTik router behind its internet provider's router, configured and watched
+  by HashiNet from the cloud.
+- **Business days** run in `Africa/Dar_es_Salaam`; money is in whole TSH.
+
+## Capabilities and Constraints
+
+- **At launch the counter is the way in.** Self-service on the portal and texted codes are built and
+  turn on when the mobile money and SMS providers' credentials exist (1.7).
+- **MikroTik routers only**, probed rather than assumed: board and RouterOS differences are detected.
+- **The ISP router is only an uplink**; HashiNet controls the MikroTik router behind it.
+- **A voucher code is a credential** (the hotspot username and password); see
+  [docs/SECURITY.md](docs/SECURITY.md).
+
+## Brand Commitments
+
+- **HashiNet** is the product's name, run by Shikome Technology Limited under the Hashikome brand.
+- **Guests see the venue, not HashiNet:** the portal is in the venue's name and colours.
+- **Copy** says "mobile money" and "mobile number", never the payment company behind it, and calls the
+  device a "MikroTik router", never a bare "MikroTik".
+
+## Evidence on Hand
+
+- The approved prototype, `prototypes/hearth-design/`, with its personas and seeded data.
+- Development and tests use invented data only; there are no customers yet.
+- Routers are tested on a virtual MikroTik router and virtual phones (`bun run router-sim`); a
+  physical router has yet to pass the same tests.
+
+## Product Principles
 
 - **Nobody has to ask.** Self-service purchase on the portal is the default way in; it works at
   any hour without the owner or a venue's staff acting for the guest.
@@ -61,9 +105,9 @@ first venue.
 - **The ISP router is only an uplink.** HashiNet controls a MikroTik behind it.
 - **Routers are probed, not assumed.** Board and RouterOS differences are detected.
 
-## 4. Scope
+## 1. Scope
 
-### 4.1 Venues and routers
+### 1.1 Venues and routers
 
 A venue gets online through two issues in turn (ADR-0013, 2). Its owner says how the router
 should come (Connect their own, Install one HashiNet brings, or Launch with a new internet line too,
@@ -80,7 +124,7 @@ A venue can list sites guests may open before paying, such as its own website.
 Acceptance: a reset router becomes a working hotspot through the bootstrap script and the
 automated setup alone, and the checklist reports each check's real state.
 
-### 4.2 Packages
+### 1.2 Packages
 
 A package defines a price in TSH, a duration, optional speed and data limits and a device
 limit. The business's packages are sold at every venue at their price, unless a venue has its own
@@ -88,7 +132,7 @@ price for one or stops selling it there; the owner keeps them, and the owner and
 set a venue's prices (ADR-0011, 4). A venue's managers add packages sold only at that venue. A
 voucher keeps the price it was sold at.
 
-### 4.3 Vouchers
+### 1.3 Vouchers
 
 A voucher exists only by its sale (ADR-0017): it is made when whoever is at the counter sells it,
 or when a portal payment is confirmed, never in advance as stock. A voucher belongs to its venue and
@@ -99,11 +143,11 @@ a voucher while it is unused, recording how the money went back; it stops workin
 revoked or undone. A voucher's lifecycle is `unused → pending_activation → active → expired` (or
 `used`), or `unused → refunded`, decided by the API and the router.
 
-### 4.4 Captive portal
+### 1.4 Captive portal
 
 Anyone in range taps the venue's WiFi, which has no password, and sees that venue's branded portal
 with its plans and prices. They buy a package with mobile money where the business takes payments
-online (4.7) and are logged straight in, or are told where to buy in person and who to call; or they
+online (1.7) and are logged straight in, or are told where to buy in person and who to call; or they
 enter a voucher's code, and are online once the router confirms. A voucher's QR code joins the WiFi,
 as any WiFi QR code does; the code is typed. A returning device with an active voucher reconnects
 without re-entering the code, without the code ever being exposed.
@@ -119,7 +163,7 @@ own. Each is copied when the business or venue is created, so a later change rea
 created after it. While a business has one venue, its venue's portal is also what the next starts
 with.
 
-### 4.5 Sessions and figures
+### 1.5 Sessions and figures
 
 Live sessions per venue and router, soonest to end first, which anyone at the venue can end;
 automatic expiry; usage analytics and revenue, calculated by the API. Revenue is sales less refunds:
@@ -144,7 +188,7 @@ A device is a guest's phone or laptop as the network sees it. Anyone at a busine
 their venues have seen, for every venue of that business; another business that saw it is not
 affected. The owner and business managers remove one, which forgets it for their business alone.
 
-### 4.6 Team and audit
+### 1.6 Team and audit
 
 Owners, managers and operators, on the platform and in each business (ADR-0011). An owner of
 several venues sees all of them with a venue switcher; a business sees nothing of another. People
@@ -157,7 +201,7 @@ it to a colleague; only someone above the holder takes it over, with a reason; e
 history. HashiNet's operators see only the issues handed to them. HashiNet's team sees a business's
 owners, managers, venues and its guests as counts, never a device, code or session.
 
-### 4.7 Selling access: three paths, one mechanism
+### 1.7 Selling access: three paths, one mechanism
 
 **At launch, the counter is the way in.** Self-service is built and held: it turns on when the
 mobile money provider's credentials are set, and texting codes when the SMS provider's are. Until
@@ -196,7 +240,7 @@ Acceptance: on the router sim with Snippe's test environment, each path gets a g
 expiry cuts them off, and each appears in the venue's figures; then on a physical router with a
 real payment and a real message (M8).
 
-### 4.8 What businesses pay HashiNet
+### 1.8 What businesses pay HashiNet
 
 HashiNet invoices each business on the 1st for the month before, in Dar es Salaam: each venue's
 net sales at 5%, and 2.5% on the part above TSh 2,000,000 a month, with at least TSh 5,000 a month
@@ -222,7 +266,7 @@ suspends.
 Acceptance: a business's first monthly invoice is issued on the 1st; its payment is recorded; its
 owner sees it paid.
 
-## 5. Data
+## 2. Data
 
 | Data | Purpose | Visible to |
 | --- | --- | --- |
@@ -233,21 +277,20 @@ owner sees it paid.
 
 Development and tests use invented data only.
 
-## 6. Non-functional requirements
+## 3. Non-functional requirements
 
 - **Guests on cheap phones and slow links:** the portal is small and works on a first visit
   with nothing cached.
 - **Time:** stored in UTC; business days in `Africa/Dar_es_Salaam`.
 - **Money:** whole TSH, never decimals in presentation.
-- **Copy:** never name a mobile-money provider.
 - **Security:** voucher codes are credentials; see [docs/SECURITY.md](docs/SECURITY.md).
 
-## 7. Out of scope
+## 4. Out of scope
 
 - **Routers other than MikroTik** (OpenWrt, UniFi, Omada, pfSense) are future options.
 - **PPPoE** is not offered.
 
-## 8. Delivery
+## 5. Delivery
 
 Active plan: [build in slices](docs/exec-plans/active/build-in-slices.md).
 

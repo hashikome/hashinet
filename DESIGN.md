@@ -1,10 +1,82 @@
-# HashiNet design
+---
+name: HashiNet
+description: Hearth, a quiet, flat working tool on a mist ground with midnight ink and ember only in the mark, the charts and the sign-in button; the guest portal is one small page in the venue's own colours.
+colors:
+  background: "#e8ecf0"
+  card: "#ffffff"
+  popover: "#ffffff"
+  foreground: "#0d1b2a"
+  muted-foreground: "#4a5868"
+  muted: "#e3e8ee"
+  primary: "#f59e2a"
+  primary-foreground: "#0d1b2a"
+  ember: "#a9530a"
+  accent: "#d0d8e2"
+  destructive: "#c4242a"
+  border: "#bac3ce"
+  input: "#7b8696"
+  ring: "#a9530a"
+  status-done: "#1d7a45"
+  status-waiting: "#8a6a00"
+typography:
+  title:
+    fontFamily: "Figtree, sans-serif"
+    fontSize: 24px
+  section:
+    fontFamily: "Figtree, sans-serif"
+    fontSize: 15px
+  figure:
+    fontFamily: "Figtree, sans-serif"
+    fontSize: 25px
+  body:
+    fontFamily: "Figtree, sans-serif"
+    fontSize: 13.5px
+  label:
+    fontFamily: "Figtree, sans-serif"
+    fontSize: 12px
+  portal-body:
+    fontFamily: "Figtree, sans-serif"
+    fontSize: 16px
+  code:
+    fontFamily: "JetBrains Mono, monospace"
+rounded:
+  chip: 4px
+  control: 6px
+  panel: 8px
+  pill: 9999px
+spacing:
+  base: 4px
+  gap: 24px
+  panel-padding: 24px
+  control-height: 32px
+  row-height: 45px
+  touch: 44px
+components:
+  button-primary:
+    backgroundColor: "{colors.foreground}"
+    textColor: "{colors.background}"
+    rounded: "{rounded.control}"
+    height: "{spacing.control-height}"
+  button-sign-in:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    rounded: "{rounded.control}"
+  panel:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.panel}"
+    padding: "{spacing.panel-padding}"
+---
 
-> The visual system and tokens, written for DESIGN.md-aware tools. Tokens live in
-> `apps/web/app/hearth.css` (ported from the approved prototype); components use the roles, never
-> raw colours.
+# Design System: HashiNet
+
+> The visual system in Google's DESIGN.md format: the tokens above are the light theme's (the dark
+> theme's are in Colors) and are normative; the prose gives their context. Tokens live in
+> `apps/web/app/hearth.css` (ported from the approved prototype); components use the roles, never raw
+> colours.
 
 ## Overview
+
+**Creative North Star: "Hearth"**
 
 HashiNet has two surfaces. The **admin** is a working tool for owners and venue staff, used in short
 checks and longer sessions on a laptop or a phone: quiet, flat and exact, with the product's own
@@ -14,6 +86,14 @@ before the guest has internet: one job, one large field and one button.
 The direction is **Hearth**, from Hashikome's bonfire. Hashikome is the Sukuma bonfire: presence,
 gathering, conversation. HashiNet is the WiFi by that fire, and connecting is joining the circle. Mist
 ground, white panels and midnight ink; ember only in the mark, the charts and the sign-in button.
+
+**Key Characteristics:**
+
+- Flat: a panel is a 1px edge on the ground, and only what floats casts a shadow.
+- Ember only in the mark, the charts and the sign-in button; links, figures and counts are plain ink.
+- Figtree everywhere, with tabular figures; never a system font by design.
+- A midnight dark theme, the brand's night, not a neutral dark.
+- Operators' and managers' screens designed at phone width first.
 
 ## Colors
 
@@ -56,19 +136,6 @@ Each venue can set its own colours, logo and background (ADR-0009), with HashiNe
 on a midnight field. Text colours are computed from them, so any choice stays readable, and a
 background photo sits under a 55% black scrim.
 
-The guest portal is two pages that link to each other: the voucher page (enter the code, then
-Connect, since the phone has already joined the network; under "No voucher?", a link to the plans) and
-the buy page, the plans every guest sees. Where the business takes payments online, the guest chooses a
-package, enters the mobile number and taps Pay. Otherwise the plans are a plain list with no choosing,
-then "Where to buy" in the venue's words and a Call button when it gives a number; never a number to pay
-ahead, since a sale is recorded as it happens. Under "Have a voucher?", a link to the voucher page. A
-venue chooses which opens first: the voucher page where it sells at the counter, the buy page where
-guests buy on the portal. After paying, the guest lands on the voucher page with the paid code entered, signing in. The
-venue's name and place sit at the top left and its logo, which is optional, at the top right, as on a
-printed voucher. The whole page is one colour with the action button filled, and the HashiNet arc sits
-faint in the bottom corner, as on sign-in. Every page fits one phone screen, the signature included;
-fields and buttons are 44px.
-
 Themes are a page colour and a button colour. There are three: Midnight and ember (the default), White
 (a white page with the app's midnight button), and Your colours, which starts at wine `#7A1F2B` and gold
 `#F2C14E` for a business to change to its own. Everything else is worked out from the two: text is midnight or off-white, whichever reads
@@ -76,18 +143,6 @@ on the page (black or white on a mid-tone page where neither reaches 4.5:1), sec
 softest grey that still reads at 4.5:1, field edges and the chosen package reach 3:1, and the button's
 text is midnight or white. A button colour too close to the page colour is flagged. The portal's words
 say what to do in plain terms; the bonfire stays in the welcome and the brand, not in instructions.
-
-The journey: on the voucher path, a wrong code keeps what was typed; a voucher at its device limit asks
-for its switch PIN to move here; a voucher that has run out offers another voucher or the plans. The
-portal has no scanner: the QR code joins the WiFi, and the code is typed. On the buy path, Pay waits on the phone's approval and moves on by itself; a failed
-payment says nothing was taken. Connect, Move it here and Pay stay greyed until their field is
-complete. When a venue asks guests to accept terms, it writes them in its portal settings,
-and a line under Connect and Pay links to them: "By connecting, you accept the venue's terms." Signing in shows the code and nothing else; the code gets a Copy button only where the guest
-needs it: when the sign-in fails, and on the online page, where one button copies the code and the
-switch PIN together and asks the guest to keep both, since the PIN shows only once. The printed
-voucher says what to do in order (scan to join our WiFi, then enter this code) and asks the guest
-to keep nothing. Its QR code is the venue's WiFi, as any WiFi QR code: a phone's camera offers to
-join it.
 
 ## Typography
 
@@ -104,13 +159,48 @@ join it.
   aligned. Monospace only for voucher codes, IDs and keys, in JetBrains Mono, self-hosted beside
   Figtree, so a code looks the same on every device and on paper.
 
-## The name in copy
+## Layout
 
-HashiNet, capitalised, in sentences and labels. Lower case only where it is the mark or a name in a
-system: the wordmark, "Runs on hashinet", the portal's signature, the automatic actor in logs, domains,
-addresses and file names.
+Spacing is a 4px base: one 24px gap between panels, 24px panel padding, 32px control height, 45px table rows, a
+16rem menu. The menu and the page sit together in one centred frame, 104rem at most, which leaves up
+to 1280px for the page; settings and Account keep their own narrower column inside it. The menu is
+never pinned to the window's edge, and the page is never centred apart from it. Motion is feedback only (press, hover, focus, a menu opening), about 150ms, and
+respects `prefers-reduced-motion`.
 
-## Actions and issues
+## Elevation & Depth
+
+Flat. A panel is a 1px `border` on the ground, and nothing at rest has a shadow. Only what truly
+floats (a menu, a popover, a dialog) casts one. In dark mode elevation is lightness.
+
+## Shapes
+
+Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pills full.
+
+## Components
+
+- **Buttons:** one filled primary per screen; secondary is outlined; tertiary is text.
+- **Sidebar:** on the page ground, with the product's mark and name at the top. The active item is
+  the pale tint with dark ink. Below 768px it folds into a 48px bar and a sheet.
+- **Figures:** type, not tiles: a label over a value, with no tinted icon.
+- **Tables:** rules and alignment; no zebra, no header band, no uppercase headers.
+- **A picture beside a name and a second line** (avatar, business logo, workspace) is exactly as tall
+  as the two lines: 32px, for 17px and 15px lines.
+- **No example values inside fields.** A sample in a field (`Baraka Mollel`) reads as an answer
+  already given, and people delete it or skip the field. An example or format is a hint under the
+  field ("Like 0754 300 118", "The 12 digits on your voucher"), linked with `aria-describedby`.
+  Only a search box carries a placeholder, as an instruction ("Search a code"), in the muted colour.
+- **Empty states:** keep the frame and say one sentence. A real zero prints as a zero, and a missing
+  value as a grey dash.
+
+- **Mark:** the open ring with the ember in its gap, with no wordmark (owner's decision, 4 November
+  2026). In the platform workspace a solid `PLATFORM` tag sits beside it, the text colour as its
+  ground so it inverts in dark mode, telling the platform apart from a business that uses the ring. `HashiNetMark` draws it in the admin, the ring in
+  the text colour, with `aria-label="hashinet"`; `public/logo.svg` and the icons are the same mark on a
+  midnight tile, for print and for any surface. A business workspace shows the business's logo and
+  name instead.
+- **Name:** HashiNet, capitalised, in sentences and labels. Lower case only where it is the mark or a name in a system: the wordmark, "Runs on hashinet", the portal's signature, the automatic actor in logs, domains, addresses and file names. Never "Hashinet" or "HashiFi".
+
+### Actions and issues
 
 - A short form opens a dialog over the page it started from: recording a payment, selling a voucher, adding a
   site, buying credits, adding a package, adding or editing a venue, the team recording a router. Every dialog has one layout: title, a line of
@@ -137,7 +227,7 @@ addresses and file names.
   says they may take it (`may`, `canNote`, `canRelease`), and otherwise who is responsible and what to
   ask them. A step's rail and its current step sit side by side (`components/platform/onboarding.tsx`).
 
-## Order in lists
+### Lists and forms
 
 - **Filters** run Search, then business, venue and region, then kind or role, then status, then dates.
 - **Columns** read as a sentence about the row: its subject, then the subject's own details, numbers
@@ -201,42 +291,32 @@ addresses and file names.
 - Every list keeps Search, however short it is today: lists grow. A filter has a column to see it in, and
   a dropdown shows once it can narrow the list, so it appears when a second value does.
 
-## Elevation
+### Guest portal
 
-Flat. A panel is a 1px `border` on the ground, and nothing at rest has a shadow. Only what truly
-floats (a menu, a popover, a dialog) casts one. In dark mode elevation is lightness.
+The guest portal is two pages that link to each other: the voucher page (enter the code, then
+Connect, since the phone has already joined the network; under "No voucher?", a link to the plans) and
+the buy page, the plans every guest sees. Where the business takes payments online, the guest chooses a
+package, enters the mobile number and taps Pay. Otherwise the plans are a plain list with no choosing,
+then "Where to buy" in the venue's words and a Call button when it gives a number; never a number to pay
+ahead, since a sale is recorded as it happens. Under "Have a voucher?", a link to the voucher page. A
+venue chooses which opens first: the voucher page where it sells at the counter, the buy page where
+guests buy on the portal. After paying, the guest lands on the voucher page with the paid code entered, signing in. The
+venue's name and place sit at the top left and its logo, which is optional, at the top right, as on a
+printed voucher. The whole page is one colour with the action button filled, and the HashiNet arc sits
+faint in the bottom corner, as on sign-in. Every page fits one phone screen, the signature included;
+fields and buttons are 44px.
 
-Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pills full. Spacing is a
-4px base: one 24px gap between panels, 24px panel padding, 32px control height, 45px table rows, a
-16rem menu. The menu and the page sit together in one centred frame, 104rem at most, which leaves up
-to 1280px for the page; settings and Account keep their own narrower column inside it. The menu is
-never pinned to the window's edge, and the page is never centred apart from it. Motion is feedback only (press, hover, focus, a menu opening), about 150ms, and
-respects `prefers-reduced-motion`.
-
-## Components
-
-- **Buttons:** one filled primary per screen; secondary is outlined; tertiary is text.
-- **Sidebar:** on the page ground, with the product's mark and name at the top. The active item is
-  the pale tint with dark ink. Below 768px it folds into a 48px bar and a sheet.
-- **Figures:** type, not tiles: a label over a value, with no tinted icon.
-- **Tables:** rules and alignment; no zebra, no header band, no uppercase headers.
-- **A picture beside a name and a second line** (avatar, business logo, workspace) is exactly as tall
-  as the two lines: 32px, for 17px and 15px lines.
-- **No example values inside fields.** A sample in a field (`Baraka Mollel`) reads as an answer
-  already given, and people delete it or skip the field. An example or format is a hint under the
-  field ("Like 0754 300 118", "The 12 digits on your voucher"), linked with `aria-describedby`.
-  Only a search box carries a placeholder, as an instruction ("Search a code"), in the muted colour.
-- **Empty states:** keep the frame and say one sentence. A real zero prints as a zero, and a missing
-  value as a grey dash.
-
-- **Mark:** the open ring with the ember in its gap, with no wordmark (owner's decision, 4 November
-  2026). In the platform workspace a solid `PLATFORM` tag sits beside it, the text colour as its
-  ground so it inverts in dark mode, telling the platform apart from a business that uses the ring. `HashiNetMark` draws it in the admin, the ring in
-  the text colour, with `aria-label="hashinet"`; `public/logo.svg` and the icons are the same mark on a
-  midnight tile, for print and for any surface. A business workspace shows the business's logo and
-  name instead.
-- **Name:** HashiNet in sentences and labels; `hashinet`, lowercase, only as the wordmark and as a
-  name in a system (see Copy). Never "Hashinet" or "HashiFi".
+The journey: on the voucher path, a wrong code keeps what was typed; a voucher at its device limit asks
+for its switch PIN to move here; a voucher that has run out offers another voucher or the plans. The
+portal has no scanner: the QR code joins the WiFi, and the code is typed. On the buy path, Pay waits on the phone's approval and moves on by itself; a failed
+payment says nothing was taken. Connect, Move it here and Pay stay greyed until their field is
+complete. When a venue asks guests to accept terms, it writes them in its portal settings,
+and a line under Connect and Pay links to them: "By connecting, you accept the venue's terms." Signing in shows the code and nothing else; the code gets a Copy button only where the guest
+needs it: when the sign-in fails, and on the online page, where one button copies the code and the
+switch PIN together and asks the guest to keep both, since the PIN shows only once. The printed
+voucher says what to do in order (scan to join our WiFi, then enter this code) and asks the guest
+to keep nothing. Its QR code is the venue's WiFi, as any WiFi QR code: a phone's camera offers to
+join it.
 
 ## Do's and Don'ts
 

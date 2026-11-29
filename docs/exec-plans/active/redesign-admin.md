@@ -350,7 +350,7 @@ and are built by [business-scopes.md](business-scopes.md); branding from
   Date/Author: 2026-11-06, owner.
 - Decision: a business's Payments page has the platform's shape: a month's figures, its filters, then a
   table with its actions. It shows payments as they come in, to check them, confirm them and record them.
-  Recording a payment and selling a voucher are one step, Sell a voucher (PRODUCT 4.7), from
+  Recording a payment and selling a voucher are one step, Sell a voucher (PRODUCT 1.7), from
   Vouchers, Overview, Today and Payments. Past months open by the Month filter; trends live in Sales, and what
   HashiNet charges in Billing.
   Date/Author: 2026-11-06, owner.

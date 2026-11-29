@@ -719,7 +719,7 @@ access is granted. Printed vouchers sold for cash stay a supported path alongsid
   authorisation window; the webhook is verified by signature and idempotent per event.
 - The API decides payment state; the portal presents it (ADR-0003). Copy never names a
   provider ("mobile money", "mobile number").
-- Three sales paths on one mechanism ([PRODUCT.md §4.7](../../../PRODUCT.md#47-selling-access-three-paths-one-mechanism)):
+- Three sales paths on one mechanism ([PRODUCT.md §1.7](../../../PRODUCT.md#17-selling-access-three-paths-one-mechanism)):
   self-service, with the paying device logged in by its own portal session (the code returned
   to that session once, never to a request keyed by MAC); assisted sales recorded by staff
   against a phone number, the voucher sent or printed; and pre-printed cards recorded as cash
