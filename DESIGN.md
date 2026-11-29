@@ -1,14 +1,35 @@
 ---
 name: HashiNet
 description: Hearth, a quiet, flat working tool on a mist ground with midnight ink and ember only in the mark, the charts and the sign-in button; the guest portal is one small page in the venue's own colours.
+# The colour roles every Hashikome DESIGN.md defines (the Material roles Google's DESIGN.md spec uses),
+# mapped from hearth.css; the app's own role names follow, as hearth.css reads them.
 colors:
+  primary: "#f59e2a"
+  on-primary: "#0d1b2a"
+  secondary: "#e3e8ee"
+  on-secondary: "#0d1b2a"
+  error: "#c4242a"
+  on-error: "#ffffff"
+  light:
+    surface: "#e8ecf0"
+    on-surface: "#0d1b2a"
+    on-surface-variant: "#4a5868"
+    surface-container: "#ffffff"
+    outline: "#bac3ce"
+    outline-variant: "#e3e8ee"
+  dark:
+    surface: "#0a1521"
+    on-surface: "#eef1f4"
+    on-surface-variant: "#a3b3c4"
+    surface-container: "#162a3f"
+    outline: "#33506e"
+    outline-variant: "#1f3650"
   background: "#e8ecf0"
   card: "#ffffff"
   popover: "#ffffff"
   foreground: "#0d1b2a"
   muted-foreground: "#4a5868"
   muted: "#e3e8ee"
-  primary: "#f59e2a"
   primary-foreground: "#0d1b2a"
   ember: "#a9530a"
   accent: "#d0d8e2"
@@ -69,8 +90,9 @@ components:
 
 # Design System: HashiNet
 
-> The visual system in Google's DESIGN.md format: the tokens above are the light theme's (the dark
-> theme's are in Colors) and are normative; the prose gives their context. Tokens live in
+> The visual system in Google's DESIGN.md format: the tokens above are normative. The shared colour roles
+> give both themes; the app's own roles beside them are the light theme's (the dark theme's are in
+> Colors); the prose gives their context. Tokens live in
 > `apps/web/app/hearth.css` (ported from the approved prototype); components use the roles, never raw
 > colours.
 
