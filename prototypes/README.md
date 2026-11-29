@@ -42,6 +42,11 @@ Before the owner approves the whole prototype, review it as the people who will 
 
 ## From the approved prototype to the product
 
+- **The app and its prototype stay in sync.** The approved prototype is what the app implements: a
+  change to a screen or a flow is made in the prototype first and approved, then built, and a
+  difference found while building is settled in the prototype before the code follows. The prototype
+  also shows what is approved but not built yet (a held slice), so it is the whole product, ahead of
+  the app only by the slices still to come.
 - **Vertical slices.** The build ships one complete journey at a time that a real person can rely on:
   schema, API, screens and live acceptance, through the normal release path, each accepted live
   before the next. Order slices by journey, never by layer, starting with the smallest journey
