@@ -11,16 +11,21 @@ web
 
 ## Users
 
-| User | Context and goals |
-| --- | --- |
-| Platform admin | Responsible for HashiNet itself. Alone manages platform managers, platform settings and what businesses pay, and pauses a service for every business |
-| Platform manager | Runs businesses, venues, routers and onboarding in the admin's place, except what the admin keeps |
-| Platform operator | Supports businesses: connection checks, setup help, looking things up |
-| Business owner | Accountable for the business, which sells WiFi at one or more venues: packages and prices, captive portal, analytics, their team. Alone invites business managers, sets business-wide prices, pays Hashikome, holds the payout account, adds venues and closes the business |
-| Business manager | Manages the whole business, across every venue, in the owner's place, except what the owner keeps |
-| Venue manager | Runs the venues they are assigned, one or a few, day to day |
-| Venue operator | Works the counter at their venues: vouchers, live sessions, devices, the day's cash |
-| Guest | Joins a venue's WiFi on a phone, often on a slow link, and wants to get online quickly |
+- **Platform admin:** Responsible for HashiNet itself. Alone manages platform managers, platform
+  settings and what businesses pay, and pauses a service for every business.
+- **Platform manager:** Runs businesses, venues, routers and onboarding in the admin's place, except
+  what the admin keeps.
+- **Platform operator:** Supports businesses: connection checks, setup help, looking things up.
+- **Business owner:** Accountable for the business, which sells WiFi at one or more venues: packages
+  and prices, captive portal, analytics, their team. Alone invites business managers, sets
+  business-wide prices, pays Hashikome, holds the payout account, adds venues and closes the
+  business.
+- **Business manager:** Manages the whole business, across every venue, in the owner's place, except
+  what the owner keeps.
+- **Venue manager:** Runs the venues they are assigned, one or a few, day to day.
+- **Venue operator:** Works the counter at their venues: vouchers, live sessions, devices, the day's
+  cash.
+- **Guest:** Joins a venue's WiFi on a phone, often on a slow link, and wants to get online quickly.
 
 A business is the tenant and owns its venues; roles and what the admin and each owner keep are in
 [ADR-0011](docs/engineering-decisions/0011-platform-and-business-scopes.md). Paul's home is the
@@ -28,9 +33,7 @@ first venue.
 
 ## Product Purpose
 
-**HashiNet: the platform for running WiFi businesses.**
-
-It began with a chore at home: letting a guest's phone onto the router, then remembering to take
+**HashiNet: the platform for running WiFi businesses.** It began with a chore at home: letting a guest's phone onto the router, then remembering to take
 it off again. Every venue that shares its WiFi has the same chore, multiplied: a guest house, a
 café, a hostel, a bar. Most hand out one password that never changes, or switch devices on and off
 by hand. HashiNet lets them sell access instead: by time and number of devices, through a captive
