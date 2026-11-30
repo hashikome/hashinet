@@ -611,7 +611,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     device id, else its MAC, with a session started in the period, returning when seen on two or
     more days; a session's length is to its end or now, and its data (cumulative per session) is
     counted on its start day; peak hours are the most distinct devices online in an hour on one day,
-    06:00 to 21:00; HashiNet's fee is each venue's business month by its business's terms, before
+    over the whole day, 00:00 to 23:00 (guests stay online overnight); HashiNet's fee is each venue's business month by its business's terms, before
     the minimum. The unused summary, daily-usage, monthly, packages, devices and venues routes and
     `/api/revenue` went, with `revenue.read`. Screens: Analytics › Usage and Sales (one filter in
     the address, remembered between them), the platform's Sales, and the venue page's "Sales, last
