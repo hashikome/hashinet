@@ -6,9 +6,7 @@ const config = JSON.parse(read("deploy/release.json"));
 const known = new Set<string>([
   ...config.allowedInputs,
   ...Object.keys(config.images),
-  "RELEASE_SHA",
   "RELEASE_ATTEMPT",
-  "APP_REPLICAS",
 ]);
 const inputs = (manifest: string) =>
   [...manifest.matchAll(/\$\{([A-Z0-9_]+)(?::\?[^}]*)?(?::-[^}]*)?\}/g)].map((match) => match[1]);

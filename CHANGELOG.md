@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The Dokploy-era release leftovers are gone: `deploy/release.json` keeps only what the deploy agent
+  reads (images, inputs, allowed inputs, the two manifests and the migration's service and command,
+  and the services HashiNet's own test checks); the application stack runs one replica of each service
+  without `APP_REPLICAS`; and the API image carries the commit it was built from (`HASHINET_REVISION`,
+  a build argument, as Soko's `SOKO_REVISION`), which names Sentry's release in place of the deploy's
+  `RELEASE_SHA`. Every image carries the standard revision label.
+
 - A push that changes nothing that runs (docs, prototypes' README, tooling) releases nothing: the
   release workflow's `needed` job asks `hashikome/actions/release-needed` whether the images' sources,
   the stacks, the release file or the workflows changed since the latest release. Verify still runs on

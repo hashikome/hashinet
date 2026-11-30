@@ -1,17 +1,10 @@
 {
-  "title": "HashiNet",
-  "dokployUrl": "https://dokploy.hashikome.com",
   "application": {
-    "compose": "_r14O_fggMIs17cUgyWhL",
-    "stack": "hashinet-[a-z0-9]{6}",
     "manifest": "deploy/docker-stack.yml"
   },
   "migration": {
-    "compose": "j_PElIzbKBa-uorYZJZ1E",
-    "stack": "hashinet-release-[a-z0-9]{6}",
     "manifest": "deploy/docker-stack.migrate.yml",
     "service": "hashinet-migration",
-    "image": "API_IMAGE",
     "command": ["bun", "--bun", "prisma", "migrate", "deploy"]
   },
   "services": {
@@ -71,10 +64,5 @@
     "SENTRY_DSN_SECRET": "hashinet_sentry_dsn_20261111_v1",
     "TUNNEL_PRIVATE_KEY_SECRET": "hashinet_tunnel_private_key_20261111_v1",
     "TUNNEL_SYNC_SECRET": "hashinet_tunnel_sync_20261111_v1"
-  },
-  "requiredValues": {
-    "PUBLIC_HOST": "hashinet.hashikome.com",
-    "INGRESS_NETWORK": "hashikome-edge"
-  },
-  "sharedInputs": ["BACKEND_NETWORK", "MIGRATION_DATABASE_URL_SECRET"]
+  }
 }

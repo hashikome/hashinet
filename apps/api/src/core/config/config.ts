@@ -141,7 +141,13 @@ const schema = z.object({
     .default(null),
   JOBS_ENABLED: z.enum(["true", "false"]).default("true"),
   SENTRY_DSN: z.url().nullable().default(null),
-  SENTRY_RELEASE: z.string().min(1).nullable().default(null),
+  // The commit the image was built from (its HASHINET_REVISION build argument); empty or unset on a
+  // local build, where there is no release to name.
+  HASHINET_REVISION: z
+    .string()
+    .nullable()
+    .default(null)
+    .transform((v) => v || null),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
 });
 
@@ -241,7 +247,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     jobsEnabled: c.JOBS_ENABLED === "true",
     telemetry: {
       sentryDsn: c.SENTRY_DSN,
-      release: c.SENTRY_RELEASE,
+      release: c.HASHINET_REVISION,
       tracesSampleRate: c.SENTRY_TRACES_SAMPLE_RATE,
     },
   };

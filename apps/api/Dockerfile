@@ -11,7 +11,9 @@ COPY --from=build --chown=bun:bun /app/packages ./packages
 COPY --from=build --chown=bun:bun /app/apps/api ./apps/api
 COPY --from=build --chown=bun:bun /app/package.json /app/bun.lock /app/tsconfig.json ./
 WORKDIR /app/apps/api
-ENV NODE_ENV=production PORT=8080
+# The commit it was built from, baked in: Sentry names each event's release with it.
+ARG HASHINET_REVISION=
+ENV NODE_ENV=production PORT=8080 HASHINET_REVISION=${HASHINET_REVISION}
 USER bun
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=4s --start-period=20s --retries=3 CMD ["bun", "-e", "const r=await fetch('http://127.0.0.1:8080/api/health');process.exit(r.ok?0:1)"]

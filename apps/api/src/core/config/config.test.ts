@@ -31,6 +31,12 @@ describe("loadConfig", () => {
     expect(config.email.outboxDir).toMatch(/\/data\/email\/$/);
   });
 
+  test("the image's revision names Sentry's release; a local build has none", () => {
+    expect(loadConfig({ ...BASE, HASHINET_REVISION: "abc123" }).telemetry.release).toBe("abc123");
+    expect(loadConfig({ ...BASE, HASHINET_REVISION: "" }).telemetry.release).toBeNull();
+    expect(loadConfig(BASE).telemetry.release).toBeNull();
+  });
+
   test("a missing or malformed secret stops startup, naming the variable", () => {
     expect(() => loadConfig({ DATABASE_URL: BASE.DATABASE_URL })).toThrow(/ENCRYPTION_KEY/);
     expect(() => loadConfig({ ...BASE, ENCRYPTION_KEY: "short" })).toThrow(/64 hex/);

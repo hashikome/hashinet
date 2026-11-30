@@ -13,7 +13,6 @@ services:
       PIN_KEY_FILE: /run/secrets/pin_key
       RESEND_API_KEY_FILE: /run/secrets/resend_key
       SENTRY_DSN_FILE: /run/secrets/sentry_dsn
-      SENTRY_RELEASE: ${RELEASE_SHA:?RELEASE_SHA_required}
       TUNNEL_SYNC_SECRET_FILE: /run/secrets/tunnel_sync_secret
       R2_ACCESS_KEY_ID_FILE: /run/secrets/r2_access_key_id
       R2_SECRET_ACCESS_KEY_FILE: /run/secrets/r2_secret_access_key
@@ -45,7 +44,7 @@ services:
     tmpfs: [/tmp]
     deploy:
       # Background jobs run here, so one replica: two would poll routers twice.
-      replicas: ${APP_REPLICAS:-0}
+      replicas: 1
       resources:
         limits: { cpus: "1.0", memory: 512M }
         reservations: { memory: 128M }
@@ -71,7 +70,7 @@ services:
     read_only: true
     tmpfs: [/tmp, /app/apps/web/.next/cache]
     deploy:
-      replicas: ${APP_REPLICAS:-0}
+      replicas: 1
       resources:
         limits: { cpus: "1.0", memory: 512M }
         reservations: { memory: 128M }
@@ -106,7 +105,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     deploy:
-      replicas: ${APP_REPLICAS:-0}
+      replicas: 1
       resources:
         limits: { cpus: "0.25", memory: 128M }
       restart_policy: { condition: any, delay: 5s }
