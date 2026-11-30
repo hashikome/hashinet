@@ -10,8 +10,6 @@ const known = new Set<string>([
 ]);
 const inputs = (manifest: string) =>
   [...manifest.matchAll(/\$\{([A-Z0-9_]+)(?::\?[^}]*)?(?::-[^}]*)?\}/g)].map((match) => match[1]);
-const services = (manifest: string) =>
-  Object.keys((Bun.YAML.parse(manifest) as { services: Record<string, unknown> }).services);
 
 // The shared release action refuses anything this configuration doesn't name, so a stack change
 // that isn't reflected here would stop the next release.
@@ -23,11 +21,19 @@ describe("deploy/release.json", () => {
     for (const [, name] of stack.matchAll(/^# ([A-Z0-9_]+)=/gm)) expect(known).toContain(name);
   });
 
-  test("names the stacks' exact services", () => {
-    expect(Object.keys(config.services).sort()).toEqual(
-      services(read(config.application.manifest)).sort(),
-    );
-    expect(services(read(config.migration.manifest))).toEqual([config.migration.service]);
+  test("names exactly the images the stacks run", () => {
+    const used = new Set<string>();
+    for (const path of [config.application.manifest, config.migration.manifest])
+      for (const [, name] of read(path).matchAll(/^\s*image: \$\{([A-Z0-9_]+)/gm))
+        if (name) used.add(name);
+    expect([...used].sort()).toEqual(Object.keys(config.images).sort());
+  });
+
+  test("names the migration stack's one service", () => {
+    const stack = Bun.YAML.parse(read(config.migration.manifest)) as {
+      services: Record<string, unknown>;
+    };
+    expect(Object.keys(stack.services)).toEqual([config.migration.service]);
   });
 
   test("runs the migration the stack declares", () => {

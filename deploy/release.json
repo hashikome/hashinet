@@ -7,17 +7,6 @@
     "service": "hashinet-migration",
     "command": ["bun", "--bun", "prisma", "migrate", "deploy"]
   },
-  "services": {
-    "hashinet-api": {
-      "image": "API_IMAGE"
-    },
-    "hashinet-web": {
-      "image": "WEB_IMAGE"
-    },
-    "hashinet-tunnel": {
-      "image": "TUNNEL_IMAGE"
-    }
-  },
   "images": {
     "API_IMAGE": "ghcr.io/hashikome/hashinet/api",
     "WEB_IMAGE": "ghcr.io/hashikome/hashinet/web",
