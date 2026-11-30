@@ -197,8 +197,7 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 ## Components
 
 - **Buttons:** one filled primary per screen, ember with midnight text (8.1:1) in both themes, on the
-  sign-in screens as everywhere else (owner's decision, 29 November 2026, replacing the midnight button
-  of 5 November); secondary is outlined; tertiary is text.
+  sign-in screens as everywhere else; secondary is outlined; tertiary is text.
 - **Charts:** the house chart, as Soko's. The value axis is on the right, with
   horizontal gridlines only. A readout above names the series with its latest value at rest, and the
   value under the pointer (or a tap) as it moves, with a dashed crosshair and a dot on the line. Peak

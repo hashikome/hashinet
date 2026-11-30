@@ -630,7 +630,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   and real phones.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
-CI green); deployed (Dokploy running the new image); accepted live (the slice's acceptance, done on
+CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
 `hashinet.hashikome.com`).
 
 ## Surprises & Discoveries

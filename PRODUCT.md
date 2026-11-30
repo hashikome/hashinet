@@ -175,8 +175,8 @@ seller's cash to hand over is their cash sales less the cash they gave back. Has
 monthly, on net sales.
 
 Analytics has Usage and Sales over one period, last, current or chosen dates, by the Dar es Salaam
-day: devices, returning devices, sessions, their length and data, and peak hours from the sessions
-the routers report; takings, vouchers sold, the average sale, takings by venue and what guests buy,
+day: devices, returning devices, sessions, their length and data, and peak hours over all 24 hours
+from the sessions the routers report; takings, vouchers sold, the average sale, takings by venue and what guests buy,
 from the same sales Payments counts. Owners and managers see their venues; HashiNet's team sees
 usage everywhere and sales across businesses with its fees by each business's own terms.
 

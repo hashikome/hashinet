@@ -3,8 +3,9 @@
 ## Unreleased
 
 - The Dokploy-era release leftovers are gone: `deploy/release.json` keeps only what the deploy agent
-  reads (images, inputs, allowed inputs, the two manifests and the migration's service and command,
-  and the services HashiNet's own test checks); the application stack runs one replica of each service
+  reads (images, inputs, allowed inputs, the two manifests and the migration's service and command;
+  HashiNet's test checks the stacks against it), and the release no longer waits on a
+  `DEPLOY_ENABLED` repository variable; the application stack runs one replica of each service
   without `APP_REPLICAS`; and the API image carries the commit it was built from (`HASHINET_REVISION`,
   a build argument, as Soko's `SOKO_REVISION`), which names Sentry's release in place of the deploy's
   `RELEASE_SHA`. Every image carries the standard revision label.
@@ -19,6 +20,9 @@
   same weekday last week (as the prototype's), counted as Peak hours counts them; Peak hours shows
   the whole day too, since guests stay online overnight. `GET /api/analytics/today` gives
   `devicesByHour`; Peak hours and this chart share one definition of a device online in an hour.
+
+- The paid-portal integration test waits for the sign-in and the text instead of sleeping 60ms, so
+  a slow run no longer fails it.
 
 - The deploy and rebuild runbooks describe today's release path (a GitHub release the platform's
   deploy agent applies, no longer Dokploy) and HashiNet's side only: the server, its firewall and
