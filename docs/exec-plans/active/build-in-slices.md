@@ -32,7 +32,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   (`DESIGN.md`, then `apps/web/app/globals.css`, now `apps/web/app/hearth.css`).
 - [x] (2026-11-12) This plan written; slices agreed with the owner.
 - [ ] Slice 1: one owner, one venue, selling. Built on the local branch `slice-1`; merged to `main` only
-  when it passes its acceptance, as every push to `main` releases. Steps, each ending with
+  when it passes its acceptance, as every push to `main` that changes what runs releases. Steps, each ending with
   `bun run verify` passing and a commit:
   - [x] (2026-11-12) (a) The baseline schema (business-scopes M1): one migration
     `20261112150016_baseline` replacing the twelve, with businesses, memberships (one per person

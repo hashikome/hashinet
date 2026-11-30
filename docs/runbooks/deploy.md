@@ -1,8 +1,10 @@
 # Deployment
 
-Every push to `main` is verified, built into images and released, for as long as HashiNet is in
-development. To make it manual, replace `push` with `workflow_dispatch` in
-`.github/workflows/release.yml`.
+Every push to `main` is verified. One that changes what runs since the latest release (the three
+images' sources, the stacks, `deploy/release.json` or the workflows, the paths the `needed` job lists)
+is also built into images and released; a docs push releases nothing, so nothing restarts for it.
+A manual run (`workflow_dispatch`) always releases. To make releases manual only, replace `push`
+with `workflow_dispatch` in `.github/workflows/release.yml`.
 
 Production is `hashinet.hashikome.com`, on Hashikome's shared platform. Traefik sends `/api/`, `/ws/`,
 `/webhooks/` and `/portal/hotspot-files/` to `hashinet-api`, and the rest to `hashinet-web`. Where

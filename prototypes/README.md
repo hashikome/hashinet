@@ -64,7 +64,7 @@ Before the owner approves the whole prototype, review it as the people who will 
   and the handbook. The last slice's run also completes the slice plan.
 - **Local branches.** Each slice is built on a local branch (`slice-<n>`) that is never pushed and has
   no pull request. When it passes: `git switch main && git merge --ff-only slice-<n>`, then push `main`
-  with the owner's go. Every push to `main` releases, so `main` stays releasable.
+  with the owner's go. Every push to `main` that changes what runs releases, so `main` stays releasable.
 - **No backward compatibility before there are users** (`AGENTS.md`, Pre-deployment compatibility): a
   slice deletes what it replaces in the same change and never runs old and new side by side. A
   fresh baseline that drops a deployed database is its own owner-run step, just before the deploy

@@ -7,7 +7,6 @@ services:
     environment:
       NODE_ENV: production
       PORT: "8080"
-      RELEASE_ATTEMPT: ${RELEASE_ATTEMPT:?RELEASE_ATTEMPT_required}
       DATABASE_URL_FILE: /run/secrets/database_url
       ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
       BETTER_AUTH_SECRET_FILE: /run/secrets/auth_secret
@@ -68,7 +67,6 @@ services:
     image: ${WEB_IMAGE:?WEB_IMAGE_required}
     environment:
       NODE_ENV: production
-      RELEASE_ATTEMPT: ${RELEASE_ATTEMPT}
     networks: [ingress, frontend]
     read_only: true
     tmpfs: [/tmp, /app/apps/web/.next/cache]
@@ -96,7 +94,6 @@ services:
   hashinet-tunnel:
     image: ${TUNNEL_IMAGE:?TUNNEL_IMAGE_required}
     environment:
-      RELEASE_ATTEMPT: ${RELEASE_ATTEMPT}
       PORTAL_ORIGIN: https://${PUBLIC_HOST}
       # Traefik on this host: the relays reach the API without leaving the server.
       API_ADDRESS: 127.0.0.1:443

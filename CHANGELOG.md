@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A push that changes nothing that runs (docs, prototypes' README, tooling) releases nothing: the
+  release workflow's `needed` job asks `hashikome/actions/release-needed` whether the images' sources,
+  the stacks, the release file or the workflows changed since the latest release. Verify still runs on
+  every push. The application services no longer read `RELEASE_ATTEMPT` (the migration still does), so
+  a release restarts only the services whose image changed.
+
 - A business's Overview shows devices online today by hour, the whole day from 00:00, against the
   same weekday last week (as the prototype's), counted as Peak hours counts them; Peak hours shows
   the whole day too, since guests stay online overnight. `GET /api/analytics/today` gives

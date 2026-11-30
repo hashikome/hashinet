@@ -1,6 +1,9 @@
 name: Release HashiNet
-# Every push to main ships, for as long as HashiNet is in development. To make releases manual
-# again, replace `push` with `workflow_dispatch`. Deploying starts when DEPLOY_ENABLED is true.
+# Every push to main is verified; one that changes what runs since the latest release (the three
+# images' sources, the stacks, the release file, these workflows) also builds and records a release,
+# so a docs push restarts nothing (workspace plans/release-downtime). A manual run always releases.
+# To make releases manual again, replace `push` with `workflow_dispatch`. Deploying starts when
+# DEPLOY_ENABLED is true.
 on:
   push:
     branches: [main]
@@ -13,9 +16,38 @@ concurrency:
 jobs:
   verify:
     uses: ./.github/workflows/verify.yml
+  needed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.needed.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the latest release's commit, to compare with
+      # What the images are built from (the Dockerfiles copy the repository less .dockerignore, and
+      # each keeps its app, the shared packages and the root manifests), and what the deploy reads.
+      - id: needed
+        uses: hashikome/actions/release-needed@efc2654d5d2986acc1c51bb2e787371f1d93b0c5
+        with:
+          github-token: ${{ github.token }}
+          paths: |
+            apps/api
+            apps/web
+            apps/tunnel
+            packages
+            package.json
+            bun.lock
+            tsconfig.json
+            .dockerignore
+            deploy/docker-stack.yml
+            deploy/docker-stack.migrate.yml
+            deploy/release.json
+            .github/workflows/release.yml
+            .github/workflows/verify.yml
   image:
-    needs: verify
-    if: github.ref == 'refs/heads/main'
+    needs: [verify, needed]
+    if: github.ref == 'refs/heads/main' && needs.needed.outputs.release == 'true'
     runs-on: ubuntu-latest
     outputs:
       api: ${{ steps.inputs.outputs.api }}
