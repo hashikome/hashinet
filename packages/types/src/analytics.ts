@@ -45,7 +45,7 @@ export interface TodaySummary {
   /** The same weekday a week ago, up to this time of day, to compare with. */
   lastWeekTakingsTsh: DecimalString;
   /**
-   * Devices online in each hour of the day (`hours`, 06:00 to 21:00, as Peak hours counts them: the
+   * Devices online in each hour of the day (`hours`, 00:00 to 23:00, as Peak hours counts them: the
    * distinct devices online at any time in that hour), today so far (null after the current hour)
    * and the same weekday a week ago, whole.
    */
@@ -219,7 +219,7 @@ export interface UsageReport {
   /** Sessions started per bucket. */
   series: Series;
   /**
-   * Peak hours: for each weekday (Monday first) and hour from 06:00 to 21:00, the most devices
+   * Peak hours: for each weekday (Monday first) and hour from 00:00 to 23:00, the most devices
    * online at once in that hour on any one day of the period.
    */
   peak: {

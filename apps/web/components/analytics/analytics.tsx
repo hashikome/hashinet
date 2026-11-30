@@ -327,8 +327,11 @@ export function Heatmap({ peak }: { peak: UsageReport["peak"] }) {
         onPointerLeave={() => setAt(null)}
       >
         <div />
+        {/* Every third hour labelled, every sixth on a phone, where the columns are narrow. */}
         {peak.hours.map((h) => (
-          <div key={h}>{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</div>
+          <div key={h} className={h % 6 ? "wide-only" : ""}>
+            {h % 3 === 0 ? String(h).padStart(2, "0") : ""}
+          </div>
         ))}
         {peak.days.map((row, day) => (
           <HeatRow

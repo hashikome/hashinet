@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- A business's Overview shows devices online today by hour, 06:00 to 21:00, against the same weekday
-  last week (as the prototype's), counted as Peak hours counts them. `GET /api/analytics/today` gives
+- A business's Overview shows devices online today by hour, the whole day from 00:00, against the
+  same weekday last week (as the prototype's), counted as Peak hours counts them; Peak hours shows
+  the whole day too, since guests stay online overnight. `GET /api/analytics/today` gives
   `devicesByHour`; Peak hours and this chart share one definition of a device online in an hour.
 
 - The deploy and rebuild runbooks describe today's release path (a GitHub release the platform's

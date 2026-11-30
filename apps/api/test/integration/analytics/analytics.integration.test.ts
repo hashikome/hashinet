@@ -348,6 +348,11 @@ describe("usage", () => {
     expect(r.series.slice(0, 5)).toEqual([0, 0, 2, 1, 0]);
     expect(r.peak.max).toBe(2);
     expect(r.peak.at).toEqual({ weekday: 5, hour: 19 });
+    // The whole day counts: the session from 23:30 on Sunday the 4th to 00:30 on Monday the 5th is
+    // online at 23:00 and at 00:00.
+    expect(r.peak.days.map((d) => d.length)).toEqual([24, 24, 24, 24, 24, 24, 24]);
+    expect(r.peak.days[6]?.[23]).toBe(1);
+    expect(r.peak.days[0]?.[0]).toBe(1);
     expect(r.venues.map((v) => [v.name, v.sessions, v.devices])).toEqual([
       ["Home", 2, 2],
       ["Other", 1, 1],
@@ -448,10 +453,10 @@ describe("a business's day", () => {
       lastWeekTakingsTsh: "0.00",
       byPackage: [{ name: "1 hour", sold: 4, takingsTsh: "2000.00" }],
     });
-    // Devices online by hour, 06:00 to 21:00: last week's whole day, today's up to this hour (the
+    // Devices online by hour, the whole day: last week's, and today's up to this hour (the
     // connected device in this hour), nothing after it.
     const { hours, today, lastWeek } = day.devicesByHour;
-    expect(hours).toEqual(Array.from({ length: 16 }, (_, i) => i + 6));
+    expect(hours).toEqual(Array.from({ length: 24 }, (_, h) => h));
     expect(lastWeek).toEqual(hours.map((h) => (h === 10 || h === 11 ? 1 : 0)));
     const hourNow = Number(
       new Intl.DateTimeFormat("en-GB", {

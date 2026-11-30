@@ -105,7 +105,6 @@ export function LineChart({
   const [box, measured] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   const w = measured ?? 1100;
-  const narrow = w < 560;
   const [top, left, bottom, right] = [12, 10, 28, 52];
   const ih = height - top - bottom;
   const iw = w - left - right;
@@ -117,7 +116,8 @@ export function LineChart({
   // The pointer reads every point drawn: today's line, or a compared line that runs further (before
   // today's first hour, only last week's has points).
   const reach = Math.max(last, (compare?.values.length ?? 0) - 1);
-  const step = Math.max(1, Math.floor(axis.length / (narrow ? 4 : 6)));
+  // As many labels as fit, about one per 72px, so neighbours never run together on a phone.
+  const step = Math.max(1, Math.ceil(axis.length / Math.max(2, Math.floor(iw / 72))));
   const lines = runs(shown, axis);
   // The point under the pointer, in the drawing's own units, never past the last value.
   const point = (e: React.PointerEvent<SVGSVGElement>) => {

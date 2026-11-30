@@ -4,8 +4,11 @@ import { Prisma } from "../generated/prisma/client.js";
 /** One device, as the analytics count it: its record, or its MAC address before it has one. */
 export const DEVICE = Prisma.sql`COALESCE(device_id::text, mac_address)`;
 
-/** The hours a day's charts show, 06:00 to 21:00: Peak hours and the Overview's devices online. */
-export const PEAK_HOURS = Array.from({ length: 16 }, (_, i) => i + 6);
+/**
+ * The hours a day's charts show: all of them, 00:00 to 23:00, since guests stay online as long as
+ * their voucher runs, overnight included (Peak hours and the Overview's devices online).
+ */
+export const PEAK_HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /**
  * The common table expressions `s` (each session's span within `from` to `to`, in the business's

@@ -20,8 +20,6 @@ import { DEVICE, onlineHours, PEAK_HOURS } from "./online-hours.js";
 import { instantsOf, type PeriodQuery, periodOf } from "./period.js";
 import { centsOf, money, REVENUE_EVENTS, shareOf, venueFilter } from "./revenue-events.js";
 
-/** The hours Peak hours shows, 06:00 to 21:00, as the prototype's heatmap does. */
-
 /** `occurred_at`-style column as a bucket key: the business day, or day and hour. */
 const keySql = (column: Prisma.Sql, period: AnalyticsPeriod) =>
   Prisma.sql`to_char(${column} AT TIME ZONE ${BUSINESS_TIME_ZONE}, ${
