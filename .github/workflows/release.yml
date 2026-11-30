@@ -2,8 +2,7 @@ name: Release HashiNet
 # Every push to main is verified; one that changes what runs since the latest release (the three
 # images' sources, the stacks, the release file, these workflows) also builds and records a release,
 # so a docs push restarts nothing (workspace plans/release-downtime). A manual run always releases.
-# To make releases manual again, replace `push` with `workflow_dispatch`. Deploying starts when
-# DEPLOY_ENABLED is true.
+# To make releases manual again, replace `push` with `workflow_dispatch`.
 on:
   push:
     branches: [main]
@@ -113,11 +112,11 @@ jobs:
           printf 'API_IMAGE=%s\nWEB_IMAGE=%s\nTUNNEL_IMAGE=%s\n' "$API_IMAGE" "$WEB_IMAGE" "$TUNNEL_IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
           printf 'api=%s\nweb=%s\ntunnel=%s\n' "$API_IMAGE" "$WEB_IMAGE" "$TUNNEL_IMAGE" >> "$GITHUB_OUTPUT"
   release:
-    # Nothing here can deploy: this job records the release, and the deploy agent on hs (infra,
-    # retire-Dokploy M3) migrates, then applies the latest release; its verdict goes to Kuma.
+    # Nothing here can deploy: this job records the release, and the platform's deploy agent
+    # migrates, then applies the latest release; its verdict goes to Kuma.
     # Rolling back is marking an earlier release as latest (`gh release edit <tag> --latest`).
     needs: image
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

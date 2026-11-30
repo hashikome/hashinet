@@ -514,7 +514,7 @@ and admin are presented by `apps/web`, and releases go GitHub CI → GHCR → Do
 - Decision: routers reach the platform at `wg.hashikome.com:51820`, a name not tied to one product.
   Date/Author: 2026-10-31 / Paul
 - Decision: every push to `main` deploys while HashiNet is in development; releases can be made
-  manual later. Deploying starts once `DEPLOY_ENABLED` is set.
+  manual later.
   Date/Author: 2026-10-31 / Paul
 - Decision: HashiNet launches on printed vouchers. Mobile money, assisted sales and SMS are held
   until Snippe and BRIQ credentials exist, and turn on with them, so production no longer needs

@@ -14,8 +14,7 @@ it runs and how the platform is operated are kept privately by the platform, not
 
 1. `verify.yml`: formatting, lint, types, tests, builds, integration tests.
 2. Images to GHCR, named by commit and pinned by digest.
-3. When the repository variable `DEPLOY_ENABLED` is `true`, the shared
-   [`github-release`](https://github.com/hashikome/actions/tree/main/github-release) action records
+3. The shared [`github-release`](https://github.com/hashikome/actions/tree/main/github-release) action records
    a GitHub release naming those digests. Nothing in GitHub can deploy.
 4. The platform's deploy agent applies the latest release, as `deploy/release.json` declares: it
    runs the migration stack (`deploy/docker-stack.migrate.yml`) and continues only when this
