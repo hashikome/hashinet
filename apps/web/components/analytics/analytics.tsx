@@ -275,7 +275,15 @@ export function NothingHere({ title }: { title: string }) {
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const WEEKDAYS_ONE = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEKDAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 const WEEKDAYS_LONG = [
   "Mondays",
   "Tuesdays",
@@ -309,7 +317,7 @@ export function Heatmap({ peak }: { peak: UsageReport["peak"] }) {
         {d !== null && i !== null && n !== null ? (
           <>
             <span className="when">
-              {WEEKDAYS_ONE[d]}, {String(peak.hours[i]).padStart(2, "0")}:00
+              {WEEKDAY_NAMES[d]}, {String(peak.hours[i]).padStart(2, "0")}:00
             </span>
             <span className="ki">
               <i />

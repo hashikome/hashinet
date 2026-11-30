@@ -235,7 +235,6 @@ export class AnalyticsReports {
     );
     const { from, to } = instantsOf(period);
     const started = Prisma.sql`started_at >= ${from} AND started_at < ${to} AND ${inScope}`;
-    const who = DEVICE;
     const [series, [found], byVenue, online, peak] = await Promise.all([
       this.db.$queryRaw<{ key: string; n: number }[]>`
         SELECT ${keySql(Prisma.sql`started_at`, period)} AS key, count(*)::int AS n
@@ -250,7 +249,7 @@ export class AnalyticsReports {
         }[]
       >`
         WITH s AS (
-          SELECT ${who} AS who, started_at, COALESCE(ended_at, ${now}) AS ended,
+          SELECT ${DEVICE} AS who, started_at, COALESCE(ended_at, ${now}) AS ended,
                  upload_bytes + download_bytes AS bytes,
                  (started_at AT TIME ZONE ${BUSINESS_TIME_ZONE})::date AS day
           FROM wifi_sessions WHERE ${started})
@@ -262,7 +261,7 @@ export class AnalyticsReports {
                COALESCE(sum(bytes), 0)::bigint AS bytes
         FROM s`,
       this.db.$queryRaw<{ venue_id: string; sessions: number; devices: number; bytes: bigint }[]>`
-        SELECT venue_id, count(*)::int AS sessions, count(DISTINCT ${who})::int AS devices,
+        SELECT venue_id, count(*)::int AS sessions, count(DISTINCT ${DEVICE})::int AS devices,
                COALESCE(sum(upload_bytes + download_bytes), 0)::bigint AS bytes
         FROM wifi_sessions WHERE ${started} AND venue_id IS NOT NULL GROUP BY venue_id`,
       this.db.$queryRaw<{ venue_id: string; n: number }[]>`

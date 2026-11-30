@@ -169,6 +169,16 @@ async function settled() {
   await Bun.sleep(60);
 }
 
+/** Polls until `done` holds, for work a report starts after it is answered (the sign-in, the text). */
+async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  const deadline = Date.now() + 3000;
+  for (;;) {
+    const value = await read();
+    if (done(value) || Date.now() > deadline) return value;
+    await Bun.sleep(20);
+  }
+}
+
 async function started(price = "2000") {
   const { router, pkg, venue } = await setting(price);
   const reply = await buy(router.id, pkg.id);
@@ -235,9 +245,11 @@ describe("buying on the portal", () => {
     expect((await status(paymentId, secret)).body).toMatchObject({ state: "pending", code: null });
 
     expect((await report(completed(paymentId))).status).toBe(200);
-    await settled();
 
-    const seen = (await status(paymentId, secret)).body as Record<string, unknown>;
+    const seen = await until(
+      async () => (await status(paymentId, secret)).body as Record<string, unknown>,
+      (body) => body.online === true && body.sms === "sent",
+    );
     expect(seen).toMatchObject({ state: "paid", online: true, owed: false, sms: "sent" });
     expect(seen.code).toMatch(/^\d{12}$/);
     expect(seen.dst).toBe("http://example.com/");
