@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Support is reached at support@shikometechnology.com, on the sign-in, the help page and the
+  authenticator reset; support@hashikome.com retires, and `@hashikome.com` addresses stay internal
+  (Paul, 7 December 2026).
+
 - The Dokploy-era release leftovers are gone: `deploy/release.json` keeps only what the deploy agent
   reads (images, inputs, allowed inputs, the two manifests and the migration's service and command;
   HashiNet's test checks the stacks against it), and the release no longer waits on a

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Mark } from "../ui/icons";
 
-export const SUPPORT_EMAIL = "support@hashikome.com";
+export const SUPPORT_EMAIL = "support@shikometechnology.com";
 
 /** The signed-out frame: one panel on the night, the ember's ring behind it. Simple, as Cloudflare's. */
 export function AuthFrame({ children }: { children: ReactNode }) {
