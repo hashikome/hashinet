@@ -27,9 +27,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       </div>
       <footer className="auth-legal">
         <span>© {new Date().getFullYear()} Shikome Technology Limited</span>
-        <nav className="auth-links-row" aria-label="Legal and feedback">
+        <nav className="auth-links-row" aria-label="Legal and support">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
+          <a href={`mailto:${SUPPORT_EMAIL}?subject=Help%20with%20HashiNet`}>Contact support</a>
           <a href={`mailto:${SUPPORT_EMAIL}?subject=Feedback%20on%20HashiNet`}>Send feedback</a>
         </nav>
       </footer>

@@ -1305,7 +1305,7 @@ pre.csv {
 .auth-legal a:hover {
   color: #fff;
 }
-/* The copyright closes the page; the three links sit together, Send feedback last as it opens a form. */
+/* The copyright closes the page; the links sit together, support and feedback last as they open an email. */
 .auth-links-row {
   display: flex;
   flex-wrap: wrap;
