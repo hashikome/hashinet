@@ -31,7 +31,9 @@ it runs and how the platform is operated are kept privately by the platform, not
   platform.
 - DNS: `hashinet.hashikome.com` proxied, and the routers' WireGuard endpoint DNS-only, since
   Cloudflare's proxy does not carry WireGuard.
-- Email from `no-reply@notify.hashikome.com` through Resend, with HashiNet's own Docker secret.
+- Email through Resend, with HashiNet's own Docker secret, from `EMAIL_FROM` (`HashiNet
+  <hashinet@notify.hashikome.com>`, a named sender on the verified domain) with replies to
+  `HASHINET_SUPPORT_INBOX` (`support@shikometechnology.com`); both are required inputs.
 - Monitors on `/api/health` and `/join`.
 
 The platform's first admin and the default packages are created with

@@ -1,8 +1,9 @@
 import type { ServiceAccess, ServiceAccessReason } from "@hashinet/types";
 import { sellingStopped } from "../../core/access/service-pause.js";
 import type { EmailMessage } from "../../core/email/email-sender.js";
+import { BLANK, composeEmail, type EmailBody, type Letterhead } from "../../core/email/layout.js";
 import { type AccessByBills } from "./access-rule.js";
-import { longDay, tsh } from "./invoice-emails.js";
+import { BILLING, datelineOf, longDay, ownerReason, tsh } from "./invoice-emails.js";
 
 /** What each state means for the business, in its owner's words. */
 const MEANS: Record<ServiceAccess, string> = {
@@ -25,79 +26,128 @@ const REASON: Record<ServiceAccessReason, string> = {
   other: "HashiNet's team changed it",
 };
 
+const PAY = { words: "See how to pay", link: BILLING } as const;
+const ON_BILLING = ["Your invoices are on ", { words: "Billing", link: BILLING }, "."] as const;
+
+/** One owner's email about their business's service: dated today, signed for its owner. */
+function serviceEmail(
+  to: string,
+  business: string,
+  body: Omit<EmailBody, "dateline" | "reason">,
+  letterhead: Letterhead,
+): EmailMessage {
+  return composeEmail(
+    to,
+    { ...body, dateline: datelineOf(new Date()), reason: ownerReason(business) },
+    letterhead,
+  );
+}
+
 /**
  * By its bills: overdue, selling paused, or back to normal; or its hold by HashiNet's team ended,
- * and it follows its bills again. Plain text, as every email here is, until the shared email
- * standard is built.
+ * and it follows its bills again.
  */
 export function accessByBillsEmail(
   to: string,
   business: string,
   step: { from: ServiceAccess; holdEnded: boolean; byBills: AccessByBills },
-  billing: string,
+  letterhead: Letterhead,
 ): EmailMessage {
   const { byBills } = step;
-  const ended = step.holdEnded
-    ? [`HashiNet's hold on ${business}'s service has ended, so it follows its bills again.`, ""]
-    : [];
+  const ended = `HashiNet's hold on ${business}'s service has ended, so it follows its bills again.`;
   if (byBills.access === "enabled") {
     if (step.holdEnded) {
-      return {
+      return serviceEmail(
         to,
-        subject: `${business}'s service is back to normal`,
-        text: [...ended, MEANS.enabled].join("\n"),
-      };
+        business,
+        {
+          ...BLANK,
+          subject: `${business}'s service is back to normal`,
+          preview: "It follows its bills again.",
+          title: `${business}'s service is back to normal`,
+          lead: [`${ended} ${MEANS.enabled}`],
+        },
+        letterhead,
+      );
     }
     // Paid: selling comes back if it had paused; otherwise the bill is simply settled.
     return sellingStopped(step.from)
-      ? {
+      ? serviceEmail(
           to,
-          subject: `${business} can sell again`,
-          text: [
-            `HashiNet recorded your payment, so ${business} is back to normal: selling, packages and prices work as usual.`,
-            "",
-            `Your invoices are on Billing: ${billing}`,
-          ].join("\n"),
-        }
-      : {
+          business,
+          {
+            ...BLANK,
+            subject: `${business} can sell again`,
+            preview: "HashiNet recorded your payment.",
+            title: `${business} can sell again`,
+            lead: [
+              `HashiNet recorded your payment, so ${business} is back to normal: selling, packages and prices work as usual.`,
+            ],
+            paragraphs: [ON_BILLING],
+          },
+          letterhead,
+        )
+      : serviceEmail(
           to,
-          subject: "Your bill to HashiNet is paid",
-          text: [
-            `Thank you: HashiNet recorded your payment, and nothing is overdue for ${business}.`,
-            "",
-            `Your invoices are on Billing: ${billing}`,
-          ].join("\n"),
-        };
+          business,
+          {
+            ...BLANK,
+            subject: "Your bill to HashiNet is paid",
+            preview: `Nothing is overdue for ${business}.`,
+            title: "Your bill is paid",
+            lead: [
+              `Thank you: HashiNet recorded your payment, and nothing is overdue for ${business}.`,
+            ],
+            paragraphs: [ON_BILLING],
+          },
+          letterhead,
+        );
   }
-  const owed = `${business}'s bill of ${tsh(byBills.overdueTsh)} has been overdue since ${longDay(byBills.overdueSince)}.`;
+  const owed = `${business}'s bill of ${tsh(byBills.overdueTsh)} has been overdue since ${longDay(byBills.overdueSince)}`;
+  const first = step.holdEnded ? [[ended]] : [];
   if (byBills.access === "read_only") {
-    return {
+    return serviceEmail(
       to,
-      subject: `Selling is paused at ${business}`,
-      text: [
-        ...ended,
-        `${owed} Selling is paused until it is paid.`,
-        "",
-        MEANS.read_only,
-        "",
-        `Pay it and selling comes back once HashiNet records your payment. Your invoices, with how to pay, are on Billing: ${billing}`,
-      ].join("\n"),
-    };
+      business,
+      {
+        ...BLANK,
+        subject: `Selling is paused at ${business}`,
+        preview: `Pay ${tsh(byBills.overdueTsh)} and selling comes back.`,
+        title: `Selling is paused at ${business}`,
+        lead: [`${owed}, so selling is paused until it is paid.`],
+        paragraphs: [
+          ...first,
+          [MEANS.read_only],
+          ["Pay it and selling comes back once HashiNet records your payment."],
+        ],
+        action: PAY,
+      },
+      letterhead,
+    );
   }
-  return {
+  return serviceEmail(
     to,
-    subject: "Your bill to HashiNet is overdue",
-    text: [
-      ...ended,
-      owed,
-      "",
-      byBills.pausesOn
-        ? `Pay it by ${longDay(byBills.pausesOn)} to keep selling. After that, selling pauses until it is paid; vouchers already sold keep working.`
-        : "Please pay it soon. Everything works as usual for now.",
-      "",
-      `Your invoices, with how to pay, are on Billing: ${billing}`,
-    ].join("\n"),
-  };
+    business,
+    {
+      ...BLANK,
+      subject: "Your bill to HashiNet is overdue",
+      preview: byBills.pausesOn
+        ? `Pay by ${longDay(byBills.pausesOn)} to keep selling.`
+        : "Everything works as usual for now.",
+      title: "Your bill is overdue",
+      lead: [`${owed}.`],
+      paragraphs: [
+        ...first,
+        [
+          byBills.pausesOn
+            ? `Pay it by ${longDay(byBills.pausesOn)} to keep selling. After that, selling pauses until it is paid; vouchers already sold keep working.`
+            : "Please pay it soon. Everything works as usual for now.",
+        ],
+      ],
+      action: PAY,
+    },
+    letterhead,
+  );
 }
 
 /** Set by hand by HashiNet's team: the state, why in plain words, and their message, never the note. */
@@ -110,6 +160,7 @@ export function accessByHandEmail(
     reason: ServiceAccessReason;
     message: string | null;
   },
+  letterhead: Letterhead,
 ): EmailMessage {
   const name: Record<ServiceAccess, string> = {
     enabled: "back to normal",
@@ -118,14 +169,22 @@ export function accessByHandEmail(
     suspended: "suspended",
   };
   const until = change.heldUntil ? ` until ${longDay(change.heldUntil)}` : "";
-  return {
+  const title = `${business}'s service is ${name[change.access]}`;
+  return serviceEmail(
     to,
-    subject: `${business}'s service is ${name[change.access]}`,
-    text: [
-      `HashiNet's team set ${business}'s service to ${name[change.access]}${until}, as ${REASON[change.reason]}.`,
-      "",
-      MEANS[change.access],
-      ...(change.message ? ["", change.message] : []),
-    ].join("\n"),
-  };
+    business,
+    {
+      ...BLANK,
+      subject: title,
+      preview: `HashiNet's team set it to ${name[change.access]}${until}.`,
+      title,
+      lead: [
+        `HashiNet's team set ${business}'s service to ${name[change.access]}${until}, as ${REASON[change.reason]}.`,
+      ],
+      paragraphs: [[MEANS[change.access]]],
+      quote: change.message ? { by: "HashiNet's team wrote", text: change.message } : null,
+      action: change.access === "suspended" ? { words: "See why on HashiNet", link: "/" } : null,
+    },
+    letterhead,
+  );
 }

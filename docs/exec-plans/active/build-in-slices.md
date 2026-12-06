@@ -512,8 +512,8 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     Built: `billing/access-rule.ts` (the rule, unit-tested) and `billing/service-access.ts`, which the
     hourly billing job and each recorded payment run: `businesses.access`, `access_since`,
     `access_held`, `access_held_until`, `access_pauses_on` and `service_access_changes` (migration
-    `20261127140000_service_access`). Owners are emailed at each step (`access-emails.ts`, plain
-    text until the shared email standard is built). `PUT /api/businesses/:id/service-access`
+    `20261127140000_service_access`). Owners are emailed at each step (`access-emails.ts`, on the shared
+    email layout). `PUT /api/businesses/:id/service-access`
     (`business.access`, the platform's admin and managers) holds it for 7, 14 or 30 days, today
     included, or until changed, or gives it back to its bills; managers move only along ADR-0014's
     steps, anything else and suspending are the admin's (`business.access.override`,

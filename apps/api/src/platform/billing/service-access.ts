@@ -184,12 +184,12 @@ export class ServiceAccessService {
         return { from: cur.access, access, pausesOn, tell: changed || holdEnded, holdEnded };
       });
       if (step.tell) {
-        await this.ownerMail.send(b.id, (to, billing) =>
+        await this.ownerMail.send(b.id, (to, letterhead) =>
           accessByBillsEmail(
             to,
             b.name,
             { from: step.from, holdEnded: step.holdEnded, byBills },
-            billing,
+            letterhead,
           ),
         );
       }
@@ -276,13 +276,18 @@ export class ServiceAccessService {
       select: { id: true, cause: true },
     });
     await Promise.all([
-      this.ownerMail.send(businessId, (to) =>
-        accessByHandEmail(to, result.name, {
-          access: result.access,
-          heldUntil: result.heldUntil,
-          reason: input.reason,
-          message: input.message,
-        }),
+      this.ownerMail.send(businessId, (to, letterhead) =>
+        accessByHandEmail(
+          to,
+          result.name,
+          {
+            access: result.access,
+            heldUntil: result.heldUntil,
+            reason: input.reason,
+            message: input.message,
+          },
+          letterhead,
+        ),
       ),
       this.syncIssue(businessId, result.access, result.pausesOn, open),
     ]);

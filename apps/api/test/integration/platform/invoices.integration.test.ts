@@ -145,7 +145,7 @@ describe("a month's invoice", () => {
     ]);
     const mail = api.email.sent.slice(before).find((m) => m.to === "owner@example.com");
     expect(mail?.subject).toBe(`Invoice ${invoice.number}: HashiNet's fees for November 2026`);
-    expect(mail?.text).toContain("TSh 153,333, due by 7 December 2026");
+    expect(mail?.text).toContain("TSh 153,333 · due by 7 December 2026");
   });
 
   test("the minimum starts with the first full month after setup; a month with no fee issues nothing", async () => {
@@ -430,7 +430,7 @@ describe("reminders", () => {
     expect((await asha.request("POST", "/api/billing/reminders", { businessId })).status).toBe(204);
     const sent = api.email.sent.slice(before).filter((m) => m.to === "owner@example.com");
     expect(sent.at(-1)?.subject).toBe("Test Business owes HashiNet TSh 10,000");
-    expect(sent.at(-1)?.text).toContain(`${invoice?.number}, HashiNet's fees for November 2026`);
+    expect(sent.at(-1)?.text).toContain(`${invoice?.number}: HashiNet's fees for November 2026`);
     expect(await t.db.auditLog.count({ where: { action: "billing.remind", businessId } })).toBe(1);
 
     // On 7 December, still unpaid: one reminder, however often the job runs.

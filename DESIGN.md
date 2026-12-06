@@ -342,6 +342,23 @@ voucher says what to do in order (scan to join our WiFi, then enter this code) a
 to keep nothing. Its QR code is the venue's WiFi, as any WiFi QR code: a phone's camera offers to
 join it.
 
+### Emails
+
+Every email takes the workspace's email standard (`workspace/templates/email.md`) through one layout,
+`apps/api/src/core/email/layout.ts`, approved in `prototypes/emails` (owner, 7 December 2026). The HTML
+and its plain-text twin go out together, saying the same in the same order; the plain text writes each
+address after its words. No colours of the email's own, so the mail app's light or dark theme shows
+through, and the mail app's default font: only the logo (the ring on its midnight tile, a hosted PNG at
+`/email/logo.png` with the name beside it) and the one action, in ember with midnight text, carry
+colour. The order: the logo; the day the email is about, over its headline; a lead; items, each a
+linked name (an invoice's number, to Billing) over one line of detail; at most one action, full width
+on a phone; then, above a rule, who it was sent to and why, a note where needed, "Need help? Email
+support" (a mail link to the support inbox, since HashiNet has no public support page), and the
+sign-off: the logo, `https://hashinet.hashikome.com` and the company's copyright line. One-time links
+(invitations) sit behind the action; Billing is a link on its word. HashiNet's team's own message to an
+owner is quoted, apart from HashiNet's words. Sent from a named sender, never `no-reply`, with replies
+to the support inbox.
+
 ## Do's and Don'ts
 
 - Do put ember in the mark, the charts and the main button, and nowhere else (owner's decisions,

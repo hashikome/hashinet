@@ -352,10 +352,10 @@ export class Invoices {
   private emailOwners(invoice: InvoiceRow): Promise<void> {
     const record = invoiceRecord(invoice, new Date());
     const reason = invoice.cancelReason;
-    return this.ownerMail.send(invoice.businessId, (to, billing) =>
+    return this.ownerMail.send(invoice.businessId, (to, letterhead) =>
       reason === null
-        ? invoiceEmail(to, record, billing)
-        : cancelledEmail(to, record, reason, billing),
+        ? invoiceEmail(to, record, letterhead)
+        : cancelledEmail(to, record, reason, letterhead),
     );
   }
 }

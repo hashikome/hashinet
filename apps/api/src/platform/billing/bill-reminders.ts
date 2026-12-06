@@ -126,6 +126,6 @@ export class BillReminders {
   }
 
   private sendReminder(businessId: string, owed: InvoiceRecord[]): Promise<void> {
-    return this.ownerMail.send(businessId, (to, billing) => reminderEmail(to, owed, billing));
+    return this.ownerMail.send(businessId, (to, letterhead) => reminderEmail(to, owed, letterhead));
   }
 }

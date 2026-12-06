@@ -29,8 +29,9 @@ export function configModule(config: AppConfig, email: EmailSender | null): Dyna
 }
 
 function emailSenderFor(config: AppConfig): EmailSender {
-  const { resendApiKey, from, outboxDir } = config.email;
-  return resendApiKey === null
+  const { resendApiKey, from, supportInbox, outboxDir } = config.email;
+  // loadConfig requires the sender alongside the key.
+  return resendApiKey === null || from === null
     ? new OutboxEmailSender(outboxDir)
-    : new ResendEmailSender(resendApiKey, from);
+    : new ResendEmailSender(resendApiKey, from, supportInbox);
 }

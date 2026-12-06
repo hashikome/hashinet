@@ -1,5 +1,7 @@
 import type { InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
+import { BLANK, composeEmail, type EmailItem, type Letterhead } from "../../core/email/layout.js";
+import { BUSINESS_TIME_ZONE } from "../../core/time/business-day.js";
 
 const MONTHS = [
   "January",
@@ -38,20 +40,61 @@ export function invoiceSubject(invoice: InvoiceRecord): string {
     : `${invoice.venueName ?? "Your venue"}'s onboarding`;
 }
 
+/** The billing page, where every invoice and how to pay it are. */
+export const BILLING = "/billing";
+
+/** "Tuesday 1 December 2026": the business day an email is about, over its headline. */
+export function datelineOf(instant: Date): string {
+  const part = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: BUSINESS_TIME_ZONE,
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
+      .formatToParts(instant)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${part.weekday} ${part.day} ${part.month} ${part.year}`;
+}
+
+/** Why an owner gets HashiNet's billing emails, which can't be stopped while they own it. */
+export const ownerReason = (business: string) => `as the owner of ${business} on HashiNet.`;
+
+/** An invoice as an item: its number, linked to Billing, over what it is for, its amount and its date. */
+const invoiceItem = (invoice: InvoiceRecord, detail: string): EmailItem => ({
+  name: invoice.number,
+  link: BILLING,
+  detail,
+});
+
+const PAY_WITH_NUMBER = "Use the invoice number as the reference when you pay.";
+
 /** An invoice as issued, to the business's owner: what it is, how much, by when, and where to pay. */
-export function invoiceEmail(to: string, invoice: InvoiceRecord, billing: string): EmailMessage {
+export function invoiceEmail(
+  to: string,
+  invoice: InvoiceRecord,
+  letterhead: Letterhead,
+): EmailMessage {
   const what = invoiceSubject(invoice);
-  return {
+  const due = `due by ${longDay(invoice.dueOn)}`;
+  return composeEmail(
     to,
-    subject: `Invoice ${invoice.number}: ${what}`,
-    text: [
-      `${what}, for ${invoice.businessName}: ${tsh(invoice.totalTsh)}, due by ${longDay(invoice.dueOn)}.`,
-      "",
-      `See the invoice, and how to pay, on Billing: ${billing}`,
-      "",
-      `Use ${invoice.number} as the reference when you pay.`,
-    ].join("\n"),
-  };
+    {
+      ...BLANK,
+      subject: `Invoice ${invoice.number}: ${what}`,
+      preview: `${tsh(invoice.totalTsh)}, ${due}.`,
+      dateline: datelineOf(new Date()),
+      title: what,
+      lead: [`${invoice.businessName}'s invoice is ready.`],
+      items: [invoiceItem(invoice, `${tsh(invoice.totalTsh)} · ${due}`)],
+      paragraphs: [[PAY_WITH_NUMBER]],
+      action: { words: "See how to pay", link: BILLING },
+      reason: ownerReason(invoice.businessName),
+    },
+    letterhead,
+  );
 }
 
 /** An unpaid invoice withdrawn, to the business's owner: which one, why, and that nothing is owed on it. */
@@ -59,38 +102,60 @@ export function cancelledEmail(
   to: string,
   invoice: InvoiceRecord,
   reason: string,
-  billing: string,
+  letterhead: Letterhead,
 ): EmailMessage {
-  const what = invoiceSubject(invoice);
-  return {
+  return composeEmail(
     to,
-    subject: `Invoice ${invoice.number} is cancelled`,
-    text: [
-      `${what}, for ${invoice.businessName}: invoice ${invoice.number}, ${tsh(invoice.totalTsh)}, is cancelled. ${reason} Nothing is owed on it.`,
-      "",
-      `It stays on Billing, marked cancelled: ${billing}`,
-    ].join("\n"),
-  };
+    {
+      ...BLANK,
+      subject: `Invoice ${invoice.number} is cancelled`,
+      preview: "Nothing is owed on it.",
+      dateline: datelineOf(new Date()),
+      title: `Invoice ${invoice.number} is cancelled`,
+      lead: [`Nothing is owed on it. ${reason}`],
+      items: [
+        invoiceItem(invoice, `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · cancelled`),
+      ],
+      paragraphs: [["It stays on ", { words: "Billing", link: BILLING }, ", marked cancelled."]],
+      reason: ownerReason(invoice.businessName),
+    },
+    letterhead,
+  );
 }
 
 /** What a business owes, invoice by invoice, to its owner: on request, or on a due date left unpaid. */
-export function reminderEmail(to: string, owed: InvoiceRecord[], billing: string): EmailMessage {
+export function reminderEmail(
+  to: string,
+  owed: InvoiceRecord[],
+  letterhead: Letterhead,
+): EmailMessage {
   const total = owed.reduce((sum, i) => sum + i.dueTsh, 0);
   const name = owed[0]?.businessName ?? "Your business";
-  return {
+  const overdue = owed.filter((i) => i.state === "overdue").length;
+  const count = (n: number) => (n === 1 ? "One invoice is" : `${n} invoices are`);
+  return composeEmail(
     to,
-    subject: `${name} owes HashiNet ${tsh(total)}`,
-    text: [
-      `${name} owes HashiNet ${tsh(total)}:`,
-      "",
-      ...owed.map(
-        (i) =>
-          `- ${i.number}, ${invoiceSubject(i)}: ${tsh(i.dueTsh)}, ${i.state === "overdue" ? "overdue since" : "due by"} ${longDay(i.dueOn)}`,
+    {
+      ...BLANK,
+      subject: `${name} owes HashiNet ${tsh(total)}`,
+      preview: owed.map((i) => i.number).join(", "),
+      dateline: datelineOf(new Date()),
+      title: `${name} owes HashiNet ${tsh(total)}`,
+      lead: [overdue > 0 ? `${count(overdue)} overdue.` : `${count(owed.length)} due.`],
+      items: owed.map((i) =>
+        invoiceItem(
+          i,
+          `${invoiceSubject(i)} · ${tsh(i.dueTsh)} · ${i.state === "overdue" ? "overdue since" : "due by"} ${longDay(i.dueOn)}`,
+        ),
       ),
-      "",
-      `See your invoices, and how to pay, on Billing: ${billing}`,
-      "",
-      "Use the invoice number as the reference when you pay. If you have paid already, thank you: it shows once HashiNet records it.",
-    ].join("\n"),
-  };
+      paragraphs: [
+        [
+          `${PAY_WITH_NUMBER} If you've paid already, thank you: it shows once HashiNet records it.`,
+        ],
+      ],
+      action: { words: "See how to pay", link: BILLING },
+      reason: ownerReason(name),
+    },
+    letterhead,
+  );
 }

@@ -65,9 +65,14 @@ describe("loadConfig", () => {
     const production = { ...BASE, NODE_ENV: "production" };
     expect(() => loadConfig(production)).toThrow(/RESEND_API_KEY: required in production/);
     expect(() => loadConfig(production)).toThrow(/TRUSTED_PROXIES: required in production/);
+    expect(() => loadConfig({ ...BASE, RESEND_API_KEY: "re_test" })).toThrow(
+      /HASHINET_SUPPORT_INBOX: required with RESEND_API_KEY/,
+    );
     const config = loadConfig({
       ...production,
       RESEND_API_KEY: "re_test",
+      EMAIL_FROM: "HashiNet <hashinet@notify.example.com>",
+      HASHINET_SUPPORT_INBOX: "support@example.com",
       R2_ENDPOINT: "https://account.r2.cloudflarestorage.com",
       R2_BUCKET: "hashinet",
       R2_ACCESS_KEY_ID: "key",
@@ -75,6 +80,7 @@ describe("loadConfig", () => {
       TRUSTED_PROXIES: "10.0.1.0/24, 10.0.2.5",
     });
     expect(config.auth.trustedProxies).toEqual(["10.0.1.0/24", "10.0.2.5"]);
+    expect(config.email.supportInbox).toBe("support@example.com");
   });
 
   test("the tunnel settings go together, and management must be the platform's address", () => {

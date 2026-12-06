@@ -9,6 +9,7 @@ import type { SignInMethod } from "../access/principal.js";
 import type { AppConfig } from "../config/config.js";
 import type { PrismaClient } from "../database/client.js";
 import type { EmailSender } from "../email/email-sender.js";
+import { letterheadOf } from "../email/layout.js";
 import { captureFailure } from "../observability/telemetry.js";
 import { proofRequired, provedFor } from "./proof.js";
 import { consumeSignInCode } from "./sign-in-code-budget.js";
@@ -225,7 +226,9 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         // Reached only for an active member within their budget (`maySendSignInCode`). Not
         // awaited, so the answer does not wait on Resend.
         sendVerificationOTP: async ({ email: address, otp }) => {
-          void email.send(signInCodeEmail(address, otp)).catch(captureFailure);
+          void email
+            .send(signInCodeEmail(address, otp, letterheadOf(config)))
+            .catch(captureFailure);
         },
       }),
       withEmailCodeGate(

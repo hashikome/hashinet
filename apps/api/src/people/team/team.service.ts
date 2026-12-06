@@ -21,6 +21,7 @@ import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { EMAIL_SENDER, type EmailSender } from "../../core/email/email-sender.js";
+import { letterheadOf } from "../../core/email/layout.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
@@ -348,8 +349,11 @@ export class TeamService {
             where: { id: staff.businessId },
             select: { name: true },
           });
-    const team = business === null ? "HashiNet's team" : `${business.name}'s team`;
-    void this.email.send(memberInvitationEmail(email, role, team, link)).catch(captureFailure);
+    void this.email
+      .send(
+        memberInvitationEmail(email, role, business?.name ?? null, link, letterheadOf(this.config)),
+      )
+      .catch(captureFailure);
   }
 }
 

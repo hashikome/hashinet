@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Emails take the workspace email standard, as approved in `prototypes/emails`: one layout
+  (`core/email/layout.ts`) draws every email as HTML and its plain-text twin, sent together, with the
+  logo, a dated headline, linked items, one action, and the footer (who it was sent to and why, Email
+  support, the sign-off with HashiNet's address and the company's copyright). The sender is named
+  (`EMAIL_FROM`, `HashiNet <hashinet@notify.hashikome.com>` in production, never `no-reply`) and
+  replies go to `HASHINET_SUPPORT_INBOX`; both are required with `RESEND_API_KEY`, and the deploy
+  takes the new input. The logo is served at `/email/logo.png`. The development outbox keeps each
+  email's HTML beside its text.
+
+- The sign-in page's footer has Contact support beside Send feedback.
+
 - Support is reached at support@shikometechnology.com, on the sign-in, the help page and the
   authenticator reset; support@hashikome.com retires, and `@hashikome.com` addresses stay internal
   (Paul, 7 December 2026).

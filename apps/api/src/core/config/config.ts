@@ -31,7 +31,10 @@ export interface AppConfig {
   email: {
     /** Resend; required in production. Unset elsewhere, messages go to `outboxDir`. */
     resendApiKey: string | null;
-    from: string;
+    /** The named sender (`EMAIL_FROM`); set with Resend, never `no-reply`. */
+    from: string | null;
+    /** Where replies go (`HASHINET_SUPPORT_INBOX`), named in every email's footer. */
+    supportInbox: string;
     outboxDir: string;
   };
   /** What the tunnel service presents to read its peers; null turns that route off. */
@@ -104,7 +107,8 @@ const schema = z.object({
     .regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters (openssl rand -hex 32)"),
   TRUSTED_PROXIES: z.string().default(""),
   RESEND_API_KEY: z.string().min(1).nullable().default(null),
-  EMAIL_FROM: z.string().min(3).default("HashiNet <no-reply@hashikome.com>"),
+  EMAIL_FROM: z.string().min(3).nullable().default(null),
+  HASHINET_SUPPORT_INBOX: z.email().nullable().default(null),
   EMAIL_OUTBOX_DIR: z.string().min(1).default(join(DATA_DIR, "email/")),
   /** The provider that takes new mobile money charges and sends texts; unset, each is off. */
   PAYMENTS_PROVIDER: z.string().min(1).nullable().default(null),
@@ -198,6 +202,18 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       );
     }
   }
+  // Sending needs both addresses from the environment, never a default (workspace email standard).
+  if (c.RESEND_API_KEY !== null) {
+    const missing = [
+      c.EMAIL_FROM === null ? "EMAIL_FROM" : null,
+      c.HASHINET_SUPPORT_INBOX === null ? "HASHINET_SUPPORT_INBOX" : null,
+    ].filter((name) => name !== null);
+    if (missing.length > 0) {
+      throw new Error(
+        `Invalid configuration:\n  ${missing.map((n) => `${n}: required with RESEND_API_KEY`).join("\n  ")}`,
+      );
+    }
+  }
   const tunnel = tunnelSettings(c);
   const targetOverride = targetOverrideOf(c);
   return {
@@ -209,7 +225,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     frontendOrigin: c.FRONTEND_ORIGIN,
     appUrl: c.APP_URL,
     auth: { secret: c.BETTER_AUTH_SECRET, trustedProxies },
-    email: { resendApiKey: c.RESEND_API_KEY, from: c.EMAIL_FROM, outboxDir: c.EMAIL_OUTBOX_DIR },
+    email: {
+      resendApiKey: c.RESEND_API_KEY,
+      from: c.EMAIL_FROM,
+      // Development writes to the outbox, so an example address stands in.
+      supportInbox: c.HASHINET_SUPPORT_INBOX ?? "support@example.com",
+      outboxDir: c.EMAIL_OUTBOX_DIR,
+    },
     tunnelSyncSecret: c.TUNNEL_SYNC_SECRET,
     providers: {
       payments: c.PAYMENTS_PROVIDER,

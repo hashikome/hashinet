@@ -7,6 +7,7 @@ import {
   type EmailMessage,
   type EmailSender,
 } from "../../core/email/email-sender.js";
+import { type Letterhead, letterheadOf } from "../../core/email/layout.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
@@ -16,7 +17,7 @@ export const OWNERS = {
   status: "active",
 } as const satisfies Prisma.MembershipWhereInput;
 
-/** What a business's owners hear about billing, by email, with a link to their Billing. */
+/** What a business's owners hear about billing and their service, by email. */
 @Injectable()
 export class OwnerMail {
   constructor(
@@ -26,14 +27,14 @@ export class OwnerMail {
   ) {}
 
   /** Each owner gets `build`'s email; a failure to send is reported, not fatal. */
-  async send(businessId: string, build: (to: string, billing: string) => EmailMessage) {
+  async send(businessId: string, build: (to: string, letterhead: Letterhead) => EmailMessage) {
     const owners = await this.db.membership.findMany({
       where: { businessId, ...OWNERS },
       select: { user: { select: { email: true } } },
     });
-    const billing = `${this.config.frontendOrigin}/billing`;
+    const letterhead = letterheadOf(this.config);
     for (const o of owners) {
-      void this.email.send(build(o.user.email, billing)).catch(captureFailure);
+      void this.email.send(build(o.user.email, letterhead)).catch(captureFailure);
     }
   }
 }

@@ -12,6 +12,7 @@ import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { EMAIL_SENDER, type EmailSender } from "../../core/email/email-sender.js";
+import { letterheadOf } from "../../core/email/layout.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
@@ -374,7 +375,9 @@ export class InvitationsService {
   /** Sends the email without waiting on it; a failure is recorded, and Resend sends a new link. */
   private send(email: string, token: string): void {
     const link = `${this.config.frontendOrigin}/invite#token=${token}`;
-    void this.email.send(businessInvitationEmail(email, link)).catch(captureFailure);
+    void this.email
+      .send(businessInvitationEmail(email, link, letterheadOf(this.config)))
+      .catch(captureFailure);
   }
 }
 
