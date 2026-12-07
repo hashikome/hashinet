@@ -13,7 +13,6 @@ export default function ProfilePage() {
   const [name, setName] = useState(me.name);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const changesEmail = me.active.role === "owner" || me.active.scope === "platform";
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -54,10 +53,7 @@ export default function ProfilePage() {
           <div>
             <CopyText text={me.email} />
           </div>
-          <span className="hint">
-            Your sign-in.{" "}
-            {changesEmail ? "HashiNet's support can change it." : "Ask an owner to change it."}
-          </span>
+          <span className="hint">Your sign-in. HashiNet&apos;s support can change it.</span>
         </div>
         <div className="form-save">
           <Button kind="primary" type="submit" busy={busy}>

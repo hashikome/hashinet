@@ -230,8 +230,9 @@ export default function TeamPage() {
         <Dialog label={`Remove ${ask.person.name}`} alert onClose={() => setAsk(null)}>
           <h2>Remove {ask.person.name}</h2>
           <p className="muted">
-            {ask.person.name.split(" ")[0]} loses access straight away and is signed out everywhere.
-            What they did stays in the audit log.
+            {ask.person.name.split(" ")[0]} loses access to{" "}
+            {business ? (me.active.business?.name ?? "the business") : "HashiNet's team"} straight
+            away. What they did stays in the audit log.
           </p>
           <div className="dialog-actions">
             <Button
