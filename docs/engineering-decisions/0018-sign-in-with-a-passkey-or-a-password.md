@@ -100,6 +100,10 @@ only to reset a password or confirm an address.
       the person. It removes the authenticator app, or every way in, signs the person out
       everywhere, and is recorded in the audit log; nothing is removed unless the reset email was
       handed to the sender. After the move to auth, it is support's job in auth's admin panel.
+    - **Only the platform resets a sign-in or changes an email address** (owner, 7 December 2026): a
+      person belongs to the platform, one account with a membership in each business (8), so a
+      business manages memberships (invites, roles, removal) and never someone's sign-in, which
+      may open other businesses, HashiNet's team, and later other Hashikome products.
 
 ## What must hold
 
