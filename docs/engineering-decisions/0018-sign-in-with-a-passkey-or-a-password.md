@@ -107,6 +107,10 @@ only to reset a password or confirm an address.
       person belongs to the platform, one account with a membership in each business (8), so a
       business manages memberships (invites, roles, removal) and never someone's sign-in, which
       may open other businesses, HashiNet's team, and later other Hashikome products.
+    - **HashiNet keeps only what belongs to HashiNet** (owner, 7 December 2026): memberships, roles,
+      venues and its own sign-in screens. Managing accounts (finding any person, resetting a sign-in,
+      changing an email) is auth's service and console, scheduled there for every product; HashiNet
+      builds no more of it. Reset sign-in stays as it is until the move, then goes.
 
 ## What must hold
 

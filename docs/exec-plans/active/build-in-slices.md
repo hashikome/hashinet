@@ -644,9 +644,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     password, or signs in with their passkey; an invitation ends with a passkey on a real phone.
 - [ ] No recovery codes; getting back in is what auth (Zitadel) supports (owner, 7 December 2026,
   workspace `plans/shared-identity/README.md`, 0c76605). Prototype amended (AMENDMENTS 15 to 19),
-  approved by the owner; built on `no-recovery-codes` (244/244, walked on the dev servers; security
-  review: "every way in" also clears the password, fixed and tested). Waiting for the owner's go to
-  release, then accepted live. In it:
+  approved by the owner; built (244/244, walked on the dev servers; security review: "every way in"
+  also clears the password, fixed and tested) and released as hashinet-09a341d; accepted live next.
+  Account management beyond it (finding any person, email changes) is auth's console, not
+  HashiNet's (owner). In it:
   - remove recovery codes from the API (the two-factor plugin's backup-code routes refused, the
     `recovery_code` sign-in method and its proof dropped, by migration) and the web (the sign-in
     step, the codes after setup, Account and security's row), with their tests and help;
