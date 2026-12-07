@@ -2,14 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState } from "react";
-import {
-  newPasswordProblem,
-  PASSWORD_HINT,
-  passwordRefusal,
-  setPassword,
-  setPasswordRefusal,
-  signInWithPassword,
-} from "@/lib/passwords";
+import { newPasswordProblem, PASSWORD_HINT, saveAndSignIn } from "@/lib/passwords";
 
 /**
  * Choosing a password with a reset link's one-time token, then signing in
@@ -39,23 +32,10 @@ export function ChoosePassword({
     if (problem !== null) return setError(problem);
     setBusy(true);
     setError("");
-    try {
-      // Once saved, a failed sign-in never asks to save it again: the token is spent.
-      if (!saved) {
-        await setPassword(token, password);
-        setSaved(true);
-      }
-    } catch (err) {
-      setBusy(false);
-      return setError(setPasswordRefusal(err));
-    }
-    try {
-      const result = await signInWithPassword(email, password);
-      router.replace(result.twoFactorRedirect ? "/sign-in?confirm=1" : "/");
-    } catch (err) {
-      setError(`Your password is saved. ${passwordRefusal(err)}`);
-      setBusy(false);
-    }
+    const done = await saveAndSignIn(token, email, password, saved, () => setSaved(true));
+    if ("to" in done) return router.replace(done.to);
+    setError(done.problem);
+    setBusy(false);
   }
 
   return (

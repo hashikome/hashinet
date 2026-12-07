@@ -14,6 +14,7 @@ import { captureFailure } from "../observability/telemetry.js";
 import { invitationSignIn, invitationSignInIdentifier } from "./invitation-sign-in.js";
 import { passwordChangedEmail, passwordResetEmail, RESET_LINK_MINUTES } from "./password-emails.js";
 import { consumeResetEmail } from "./password-reset-budget.js";
+import { withdrawPasswordLinks } from "./passwords.js";
 import { proofRequired, provedFor } from "./proof.js";
 
 export const AUTH_BASE_PATH = "/api/auth";
@@ -276,17 +277,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
           where: { id: current.session.id, signedInWith: "password" },
           data: { signedInWith: proved, provedAt: new Date(), provedWith: proved },
         });
-        // Someone with no password who makes a passkey, as after an invitation, has no use for a
-        // password link still waiting: its token is withdrawn, so it sets nothing for the rest of
-        // its hour. A reset link's and an invitation's tokens are the only ones holding the bare id.
-        if (
-          proved === "passkey" &&
-          !(await db.account.findFirst({
-            where: { userId: current.user.id, password: { not: null } },
-          }))
-        ) {
-          await db.verification.deleteMany({ where: { value: current.user.id } });
-        }
+        if (proved === "passkey") await withdrawPasswordLinks(db, current.user.id);
       }),
     },
     plugins: [
@@ -297,10 +288,10 @@ export function createAuth({ config, db, email }: AuthDependencies) {
           backupCodeOptions: { customBackupCodesGenerate: recoveryCodes },
         }),
       ),
+      invitationSignIn(),
       // A passkey counts only with user verification (the device unlock), requested and checked
       // at registration and at every sign-in, so it is two factors whatever holds it
       // (ADR-0011, 9). It is bound to the web's host; WebAuthn allows `localhost` without HTTPS.
-      invitationSignIn(),
       passkey({
         rpID: new URL(config.frontendOrigin).hostname,
         rpName: "HashiNet",

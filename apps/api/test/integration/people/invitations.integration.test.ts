@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { withdrawPasswordLinks } from "../../../src/core/auth/passwords.js";
 import { DEFAULT_PACKAGES } from "../../../src/platform/bootstrap/bootstrap.js";
 import { onSalePackages } from "../../../src/venues/packages/on-sale.js";
 import {
@@ -315,5 +316,74 @@ describe("an invitation's first sign-in, to create a passkey", () => {
     const chosen = { token: signInToken, newPassword: "bahari beach password" };
     expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
     expect((await owner.request("GET", "/api/me")).status).toBe(401);
+  });
+  /** Invites `email` to start a business and accepts it, as a new person would. */
+  async function accepted(c: Client, email: string, business = "Bahari Beach Bar") {
+    const before = api.email.sent.length;
+    await c.request("POST", "/api/invitations/businesses", { email });
+    const token = await tokenFor(email, before);
+    const reply = await browser(api).request("POST", "/api/invitations/accept/business", {
+      token,
+      ...ACCEPT,
+      business: { ...ACCEPT.business, name: business },
+    });
+    expect(reply.status).toBe(201);
+    return (reply.body as { signInToken: string | null }).signInToken;
+  }
+
+  test("a passkey withdraws the person's waiting password link, and no one else's", async () => {
+    await defaults();
+    const c = await staff();
+    const baraka = await accepted(c, "baraka@example.com");
+    const rehema = await accepted(c, "rehema@example.com", "Kona Coffee");
+    if (baraka === null || rehema === null) throw new Error("no sign-in token");
+    const user = await t.db.user.findUniqueOrThrow({ where: { email: "baraka@example.com" } });
+
+    // As the passkey's registration does, for someone with no password.
+    await withdrawPasswordLinks(t.db, user.id);
+    const late = { token: baraka, newPassword: "bahari beach password" };
+    expect((await browser(api).request("POST", "/api/auth/reset-password", late)).status).toBe(400);
+    const other = { token: rehema, newPassword: "kona coffee password" };
+    expect((await browser(api).request("POST", "/api/auth/reset-password", other)).status).toBe(
+      200,
+    );
+
+    // Someone with a password keeps their reset link, and everything else waiting for them.
+    const asked = api.email.sent.length;
+    await browser(api).request("POST", "/api/auth/request-password-reset", {
+      email: "rehema@example.com",
+    });
+    const reset = await api.email.resetTokenFor("rehema@example.com", asked);
+    const rehemaId = (await t.db.user.findUniqueOrThrow({ where: { email: "rehema@example.com" } }))
+      .id;
+    await withdrawPasswordLinks(t.db, rehemaId);
+    const kept = { token: reset, newPassword: "kona coffee password two" };
+    expect((await browser(api).request("POST", "/api/auth/reset-password", kept)).status).toBe(200);
+  });
+
+  test("never past an authenticator app: no token for it, and no sign-in with one", async () => {
+    await defaults();
+    const c = await staff();
+    const token = await accepted(c, "baraka@example.com");
+    if (token === null) throw new Error("no sign-in token");
+    // Someone with only the app, no password or passkey (it follows only a password sign-in).
+    await t.db.user.update({
+      where: { email: "baraka@example.com" },
+      data: { twoFactorEnabled: true },
+    });
+    const refused = browser(api);
+    expect((await refused.request("POST", "/api/auth/invitation/sign-in", { token })).status).toBe(
+      400,
+    );
+    expect((await refused.request("GET", "/api/me")).status).toBe(401);
+    // A second invitation hands them no token: they choose a password, then give the app's code.
+    expect(await accepted(c, "baraka@example.com", "Bahari Two")).toBeNull();
+  });
+
+  test("a token is taken from the request body only, never from the address", async () => {
+    const reply = await browser(api).request("POST", "/api/auth/reset-password?token=anything", {
+      newPassword: "a long enough password",
+    });
+    expect(reply.status).toBe(400);
   });
 });

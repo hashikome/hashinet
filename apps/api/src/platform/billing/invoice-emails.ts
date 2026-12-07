@@ -1,6 +1,5 @@
 import type { InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
-import { addDays } from "../../core/time/business-day.js";
 import {
   BLANK,
   composeEmail,
@@ -8,6 +7,7 @@ import {
   type EmailItem,
   type Letterhead,
 } from "../../core/email/layout.js";
+import { addDays } from "../../core/time/business-day.js";
 
 const MONTHS = [
   "January",

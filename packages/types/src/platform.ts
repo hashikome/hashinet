@@ -306,7 +306,8 @@ export interface ServiceAccessState {
   since: Timestamp | null;
   held: boolean;
   heldUntil: BusinessDay | null;
-  /** Its oldest overdue month of fees' due date; null when nothing is overdue. */
+  /** The first day its oldest overdue month of fees was overdue, the day after its due date; null when
+   * nothing is overdue. */
   overdueSince: BusinessDay | null;
   /** What is overdue; null for a reader who doesn't see money (a platform operator). */
   overdueTsh: number | null;

@@ -81,7 +81,15 @@ function SignInSettings() {
     ];
     // Chosen once, so a proof asked for on the way never resizes the dialog mid-flow.
     const fit = kind === "passkey" || kind === "remove";
-    const next: Flow = { kind, steps, step: steps[0] ?? "codes", fit, passkey };
+    const next: Flow = {
+      kind,
+      steps,
+      step: steps[0] ?? "codes",
+      fit,
+      passkey,
+      password: null,
+      passwordError: null,
+    };
     if (needsProof || needsPassword || kind === "passkey") return setFlow(next);
     await proceed(next);
   }
@@ -89,10 +97,10 @@ function SignInSettings() {
   /** The work after proof: each kind's first call to the API. */
   async function proceed(f: Flow) {
     if (f.kind === "passkey") return setFlow({ ...f, step: "add" });
-    if (f.steps.includes("password") && f.password === undefined) {
+    if (f.steps.includes("password") && f.password === null) {
       return setFlow({ ...f, step: "password" });
     }
-    const password = f.password === undefined ? {} : { password: f.password };
+    const password = f.password === null ? {} : { password: f.password };
     setBusy(true);
     try {
       if (f.kind === "remove" && f.passkey) {
@@ -131,7 +139,7 @@ function SignInSettings() {
         setFlow({
           ...f,
           step: "password",
-          password: undefined,
+          password: null,
           passwordError: "That isn't your password. Try again.",
         });
       } else toast(messageOf(e));
@@ -170,7 +178,7 @@ function SignInSettings() {
         <PasswordStep
           error={flow.passwordError ?? ""}
           busy={busy}
-          onPassword={(given) => void proceed({ ...flow, password: given, passwordError: "" })}
+          onPassword={(given) => void proceed({ ...flow, password: given, passwordError: null })}
         />
       ) : flow.step === "add" ? (
         <AddPasskey

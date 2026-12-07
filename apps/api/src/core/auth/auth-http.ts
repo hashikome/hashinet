@@ -42,6 +42,12 @@ export function authHttpMiddleware(auth: Auth): RequestHandler {
       response.status(404).json(apiError("NOT_FOUND", "Not found."));
       return;
     }
+    // A token goes in the request body, never in an address that proxies and logs keep: Better Auth
+    // would also take a reset token from the query, past the hooks that read the body.
+    if (new URL(request.originalUrl, "http://api").searchParams.has("token")) {
+      response.status(400).json(apiError("BAD_REQUEST", "Send the token in the request body."));
+      return;
+    }
     void handler(request, response);
   };
 }

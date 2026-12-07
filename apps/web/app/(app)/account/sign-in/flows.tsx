@@ -22,10 +22,10 @@ export interface Flow {
   passkey?: MyPasskey;
   totpURI?: string;
   codes?: string[];
-  /** The person's password, once given, for the changes Better Auth asks it for (ADR-0018, 6). */
-  password?: string;
+  /** The person's password once given, for the changes Better Auth asks it for (ADR-0018, 6). */
+  password: string | null;
   /** Why the password step is shown again: the last one given wasn't right. */
-  passwordError?: string;
+  passwordError: string | null;
 }
 
 /** The changes that ask for the password of someone who has one. */

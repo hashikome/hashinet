@@ -7,10 +7,8 @@ import { addPasskey, cancelled, passkeysSupported } from "@/lib/passkeys";
 import {
   newPasswordProblem,
   PASSWORD_HINT,
-  passwordRefusal,
-  setPassword,
+  saveAndSignIn,
   setPasswordRefusal,
-  signInWithPassword,
 } from "@/lib/passwords";
 
 /**
@@ -65,21 +63,9 @@ export function ChooseSignIn({
     if (problem !== null) return setError(problem);
     const t = saved ? "" : await token();
     if (t === false || t === null) return;
-    try {
-      // Once saved, a failed sign-in never asks to save it again: the token is spent.
-      if (!saved) {
-        await setPassword(t, password);
-        setSaved(true);
-      }
-    } catch (err) {
-      return setError(setPasswordRefusal(err));
-    }
-    try {
-      const result = await signInWithPassword(email, password);
-      router.replace(result.twoFactorRedirect ? "/sign-in?confirm=1" : "/");
-    } catch (err) {
-      setError(`Your password is saved. ${passwordRefusal(err)}`);
-    }
+    const done = await saveAndSignIn(t, email, password, saved, () => setSaved(true));
+    if ("to" in done) return router.replace(done.to);
+    setError(done.problem);
   }
 
   async function submit(e: FormEvent) {

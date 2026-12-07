@@ -3,6 +3,10 @@ import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
 
+/** Whether the person has an authenticator app turned on (the two-factor plugin's field). */
+export const hasAuthenticator = (user: object): boolean =>
+  "twoFactorEnabled" in user && user.twoFactorEnabled === true;
+
 /** The verification an accepted invitation leaves for its browser's sign-in (`firstSignInToken`). */
 export const invitationSignInIdentifier = (token: string) => `invitation-sign-in:${token}`;
 
@@ -34,7 +38,8 @@ export const invitationSignIn = () =>
             });
           }
           const user = await ctx.context.internalAdapter.findUserById(found.value);
-          if (!user) {
+          // Never past an authenticator app: its code follows only a password (ADR-0011, 9).
+          if (!user || hasAuthenticator(user)) {
             throw new APIError("BAD_REQUEST", {
               code: "INVALID_TOKEN",
               message: "This link has expired or was already used.",

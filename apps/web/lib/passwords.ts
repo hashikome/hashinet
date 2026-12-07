@@ -21,8 +21,36 @@ export async function signInWithPassword(
  * Sets a password with a one-time token, from a reset link or an accepted invitation. The API signs
  * the person out everywhere, so signing in follows.
  */
-export async function setPassword(token: string, newPassword: string): Promise<void> {
+async function setPassword(token: string, newPassword: string): Promise<void> {
   await api.post("/api/auth/reset-password", { token, newPassword });
+}
+
+/**
+ * Saves a password with a one-time token, unless `saved` says it already was, then signs in with it.
+ * Gives where to go next, or what went wrong; once saved, a failed sign-in never saves it again, as
+ * the token is spent.
+ */
+export async function saveAndSignIn(
+  token: string,
+  email: string,
+  password: string,
+  saved: boolean,
+  onSaved: () => void,
+): Promise<{ to: string } | { problem: string }> {
+  if (!saved) {
+    try {
+      await setPassword(token, password);
+      onSaved();
+    } catch (err) {
+      return { problem: setPasswordRefusal(err) };
+    }
+  }
+  try {
+    const result = await signInWithPassword(email, password);
+    return { to: result.twoFactorRedirect ? "/sign-in?confirm=1" : "/" };
+  } catch (err) {
+    return { problem: `Your password is saved. ${passwordRefusal(err)}` };
+  }
 }
 
 /** What's wrong with a new password before asking the API; null when it will do. */
