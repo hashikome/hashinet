@@ -128,7 +128,8 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
   ];
   if (manage.length) entries.push({ label: "Manage", icon: "manage", links: manage });
   const business = [
-    ...(can("team.read") ? [{ href: "/team", label: "Team" }] : []),
+    // A business's members are its People; Team is HashiNet's own staff (workspace naming).
+    ...(can("team.read") ? [{ href: "/team", label: "People" }] : []),
     ...(can("audit.read") ? [{ href: "/audit", label: "Audit log" }] : []),
   ];
   if (business.length) entries.push({ label: "Business", icon: "team", links: business });

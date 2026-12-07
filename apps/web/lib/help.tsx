@@ -53,7 +53,7 @@ const AREAS: Record<"business" | "platform", string[]> = {
     "Selling",
     "Guests and devices",
     "Your venues",
-    "Your team",
+    "Your business",
     "Your account",
   ],
   platform: ["Issues", "Businesses", "Routers", "Your team", "Your account"],
@@ -198,13 +198,13 @@ const COUNTER: Guide[] = [
   ).map(
     ([role, choice]): Guide => ({
       id: "invite",
-      area: "Your team",
+      area: "Your business",
       for: [role],
-      title: "Invite someone to your team",
+      title: "Invite someone to your business",
       gist: "Give a colleague their own sign-in.",
       steps: [
         <>
-          Open <b>Team</b> under Business and tap <b>Invite someone</b>.
+          Open <b>People</b> under Business and tap <b>Invite someone</b>.
         </>,
         "Enter their email address.",
         choice,
@@ -542,7 +542,7 @@ const QUESTIONS: Question[] = [
   },
   {
     for: MANAGERS,
-    area: "Your team",
+    area: "Your business",
     q: "Who can see what I change?",
     a: "Every change is in the Audit log, with who made it and when.",
   },

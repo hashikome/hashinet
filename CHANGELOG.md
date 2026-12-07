@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A business's members are its People (menu, page title and help); Team is HashiNet's own staff, and
+  Accounts, every account across the platform, is auth's console: the same names in every product.
 - No recovery codes: getting back in is what auth (Zitadel) supports (ADR-0018, 10). The sign-in's
   "Use a recovery code", the codes after setting up the authenticator and Account and security's
   Recovery codes row are gone; their routes are refused, and sessions that used one count as a

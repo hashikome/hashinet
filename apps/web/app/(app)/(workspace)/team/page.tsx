@@ -74,7 +74,7 @@ export default function TeamPage() {
   return (
     <>
       <Head
-        title="Team"
+        title={business ? "People" : "Team"}
         sub={
           team.data
             ? `${who[0]?.toUpperCase()}${who.slice(1)} · ${team.data.members.length} ${team.data.members.length === 1 ? "person" : "people"}`

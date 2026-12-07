@@ -195,7 +195,10 @@ affected. The owner and business managers remove one, which forgets it for their
 
 Owners, managers and operators, on the platform and in each business (ADR-0011). An owner of
 several venues sees all of them with a venue switcher; a business sees nothing of another. People
-are invited by email from a Team page, only to roles below the inviter's own. Sensitive actions,
+are invited by email, only to roles below the inviter's own: HashiNet's staff from its Team page, a
+business's members from its People page. A business manages its people's memberships (invites,
+roles, removal), never their accounts; every account across the platform is auth's console
+(ADR-0018, 10). Sensitive actions,
 invitations and role changes are audited.
 
 Everything that needs someone is an issue in its workspace's Issues: a router that stopped serving,
