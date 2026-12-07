@@ -70,10 +70,10 @@ only to reset a password or confirm an address.
    Better Auth's own check, kept.
 7. **Limits:** Better Auth's rate limits are on in every environment and kept in PostgreSQL: 5 password
    sign-ins, 3 reset requests, 5 resets, and 5 of each change that checks the password a minute from
-   one client address. Wrong passwords do not
-   lock the account, which would let anyone lock an owner out; a password alone never lets a role
-   that must protect act, and operators may turn the authenticator on. Breached-password checks are not
-   used: they send part of each password's hash to a third party.
+   one client address. Wrong passwords do not lock the account, which would let anyone lock an owner
+   out: repeated tries are slowed by a rate limit at the infrastructure level in front of HashiNet
+   (owner, 7 December 2026), and a password alone never lets a role that must protect act.
+   Breached-password checks are not used: they send part of each password's hash to a third party.
 8. **Authentication and authorization stay separate tables.** Better Auth's `users`, `sessions`,
    `accounts` and `verifications` hold the identity, sessions, password hashes and reset tokens;
    memberships hold what HashiNet decides: role, scope and venues (ADR-0011), keyed by the user's id.
