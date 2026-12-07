@@ -11,6 +11,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
+import { AuditLog } from "../audit/audit-log.js";
 import { type Auth, BETTER_AUTH } from "../auth/create-auth.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { apiError } from "../http/error-envelope.js";
@@ -29,6 +30,13 @@ export const Public = () => SetMetadata(PUBLIC, true);
 export const Can = (action: Action) => SetMetadata(ACTION, action);
 /** Part of Account and security: reachable by a session that may do nothing else yet. */
 export const AccountRoute = () => SetMetadata(ACCOUNT, true);
+
+/** The action a route takes, as the audit log names a refusal of it. */
+export function routeActionOf(reflector: Reflector, context: ExecutionContext): string {
+  const targets = [context.getHandler(), context.getClass()];
+  if (reflector.getAllAndOverride<boolean>(ACCOUNT, targets) === true) return "account";
+  return reflector.getAllAndOverride<Action | undefined>(ACTION, targets) ?? "route";
+}
 
 type PrincipalRequest = Request & { principal?: Principal };
 
@@ -55,7 +63,18 @@ export class AccessGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly db: PrismaService,
     @Inject(BETTER_AUTH) private readonly auth: Auth,
+    private readonly audit: AuditLog,
   ) {}
+
+  /** Refuses, and records the refusal as the route's action, denied (ADR-0012). */
+  private async refuse(
+    principal: Principal,
+    action: string,
+    body: ReturnType<typeof apiError>,
+  ): Promise<never> {
+    await this.audit.denied(principal, action, body.message);
+    throw new ForbiddenException(body);
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
@@ -72,30 +91,35 @@ export class AccessGuard implements CanActivate {
     enrichWideEvent({ "membership.id": principal.membershipId, "membership.role": principal.role });
 
     if (this.reflector.getAllAndOverride<boolean>(ACCOUNT, targets) === true) return true;
+    const action = this.reflector.getAllAndOverride<Action | undefined>(ACTION, targets);
+    // A route without an action is refused to everyone; its refusal is named for the route.
+    const named = action ?? `route.${request.method.toLowerCase()}`;
     if (principal.access === "account") {
-      throw new ForbiddenException(
+      await this.refuse(
+        principal,
+        named,
         apiError(
           "PROTECTION_REQUIRED",
           "Protect your sign-in in Account and security to continue.",
         ),
       );
     }
-    const action = this.reflector.getAllAndOverride<Action | undefined>(ACTION, targets);
-    if (action === undefined) {
+    if (action === undefined || !allows(principal.role, action)) {
       // Default deny: a signed-in route either names its action or belongs to Account and
       // security.
-      throw new ForbiddenException(apiError("FORBIDDEN", "You do not have access to this."));
+      await this.refuse(principal, named, apiError("FORBIDDEN", "You do not have access to this."));
     }
-    if (!allows(principal.role, action)) {
-      throw new ForbiddenException(apiError("FORBIDDEN", "You do not have access to this."));
-    }
-    if (principal.access === "setup" && needsProtectedSession(action)) {
-      throw new ForbiddenException(
+    if (action !== undefined && principal.access === "setup" && needsProtectedSession(action)) {
+      await this.refuse(
+        principal,
+        action,
         apiError("PROTECTION_REQUIRED", "Protect your sign-in before you sell or serve."),
       );
     }
-    if (principal.pause !== null && pausedWhileReadOnly(action)) {
-      throw new ForbiddenException(
+    if (action !== undefined && principal.pause !== null && pausedWhileReadOnly(action)) {
+      await this.refuse(
+        principal,
+        action,
         apiError(
           "SELLING_PAUSED",
           principal.pause === "overdue"

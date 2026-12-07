@@ -163,7 +163,13 @@ describe("devices", () => {
     const actions = (await t.db.auditLog.findMany({ orderBy: { createdAt: "asc" } })).map(
       (a) => a.action,
     );
-    expect(actions).toEqual(["device.block", "device.unblock", "device.delete"]);
+    // The refused removal is recorded too (ADR-0012).
+    expect(actions).toEqual([
+      "device.delete.denied",
+      "device.block",
+      "device.unblock",
+      "device.delete",
+    ]);
     expect(JSON.stringify(await t.db.auditLog.findMany())).not.toContain("AA:BB");
   });
 });

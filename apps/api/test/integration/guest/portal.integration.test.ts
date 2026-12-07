@@ -40,7 +40,12 @@ describe("what a new business's portal starts with", () => {
     const restored = portalOf(await c.request("DELETE", "/api/portal"));
     expect(restored.content).toEqual(HASHINET_PORTAL);
     const actions = (await t.db.auditLog.findMany()).map((a) => a.action);
-    expect(actions).toEqual(["portal.defaults.update", "portal.defaults.reset"]);
+    // The operator's refused save is recorded too (ADR-0012).
+    expect(actions).toEqual([
+      "portal.defaults.update",
+      "portal.defaults.update.denied",
+      "portal.defaults.reset",
+    ]);
   });
 
   test("bad content is refused field by field", async () => {

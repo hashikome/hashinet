@@ -20,8 +20,10 @@ export async function principalFromSession(
   const membership = await resolveMembership(db, session);
   if (!membership) return null;
   const passkeys = await db.passkey.count({ where: { userId: session.userId } });
+  const signedInWith = (session.signedInWith as SignInMethod | null) ?? null;
   return {
     sessionId: session.id,
+    signedInWith,
     userId: session.userId,
     email: found.user.email,
     name: found.user.name,
@@ -35,7 +37,7 @@ export async function principalFromSession(
         : null,
     access: accessLevel({
       role: membership.role,
-      signedInWith: (session.signedInWith as SignInMethod | null) ?? null,
+      signedInWith,
       personProtected: found.user.twoFactorEnabled === true || passkeys > 0,
       membershipStartedAt: membership.createdAt,
       now: new Date(),

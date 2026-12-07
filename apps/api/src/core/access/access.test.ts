@@ -95,6 +95,7 @@ describe("the policy (ADR-0011)", () => {
 describe("venue scope", () => {
   const principal = (over: Partial<Principal>): Principal => ({
     sessionId: "s",
+    signedInWith: "passkey",
     userId: "u",
     email: "e@example.com",
     name: "E",

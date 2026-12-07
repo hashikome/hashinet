@@ -16,6 +16,8 @@ export type SignInMethod = "password" | "authenticator" | "passkey";
 export interface Principal {
   /** The Better Auth session this request belongs to. */
   sessionId: string;
+  /** How that session signed in; null for one that predates recording it. */
+  signedInWith: SignInMethod | null;
   userId: string;
   email: string;
   name: string;

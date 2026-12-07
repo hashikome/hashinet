@@ -1,28 +1,44 @@
 import {
-  AUDIT_ACTIONS,
+  AUDIT_KINDS,
   type AuditAction,
   type AuditChange,
   type AuditEntry,
   type AuditList,
+  type DeniedAction,
+  type MembershipRole,
+  type MembershipScope,
 } from "@hashinet/types";
 import { Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
 import type { AuditLogWhereInput } from "../../generated/prisma/models.js";
 import { Can, CurrentPrincipal } from "../access/access.guard.js";
-import type { Principal } from "../access/principal.js";
+import type { Principal, SignInMethod } from "../access/principal.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { parseInput } from "../http/validation.js";
 import { businessDayStart } from "../time/business-day.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const KINDS = Object.keys(AUDIT_KINDS) as [
+  keyof typeof AUDIT_KINDS,
+  ...(keyof typeof AUDIT_KINDS)[],
+];
+
 const auditQuery = z.object({
-  action: z.enum(AUDIT_ACTIONS).nullable().default(null),
+  /** A kind of event (`AUDIT_KINDS`), or "other" for what no kind claims. */
+  kind: z
+    .enum([...KINDS, "other"])
+    .nullable()
+    .default(null),
+  /** HashiNet's team narrowing the platform's log to one business. */
+  businessId: z.uuid().nullable().default(null),
   venueId: z.uuid().nullable().default(null),
+  /** One session's events ("show this session's events"). */
+  session: z.uuid().nullable().default(null),
   /** Business days, both included. */
   from: z.iso.date().nullable().default(null),
   to: z.iso.date().nullable().default(null),
-  /** Who acted, by name. */
+  /** Who acted, by name, or what was done, by its event name. */
   search: z.string().trim().max(80).nullable().default(null),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   before: z.uuid().nullable().default(null),
@@ -52,7 +68,10 @@ export class AuditController {
       AND: [
         scopeOf(principal),
         q.venueId === null ? {} : { venueId: q.venueId },
-        q.action === null ? {} : { action: q.action },
+        q.businessId === null || principal.scope !== "platform" ? {} : { businessId: q.businessId },
+        // A business can't narrow to HashiNet's staff's sessions: those stay private.
+        q.session === null ? {} : { sessionId: q.session, ...visibleActor(principal) },
+        q.kind === null ? {} : kindWhere(q.kind),
         q.include === "reads" ? {} : { category: { not: "read" } },
         q.before === null ? {} : { id: { lt: q.before } },
         q.from === null ? {} : { createdAt: { gte: businessDayStart(q.from) } },
@@ -60,9 +79,16 @@ export class AuditController {
         q.search === null || q.search === ""
           ? {}
           : {
-              actorMembership: {
-                user: { name: { contains: q.search, mode: "insensitive" } },
-              },
+              OR: [
+                { action: { contains: q.search, mode: "insensitive" } },
+                // A name finds only someone the reader may see by name.
+                {
+                  actorMembership: {
+                    ...(principal.scope === "business" ? { scope: "business" as const } : {}),
+                    user: { name: { contains: q.search, mode: "insensitive" } },
+                  },
+                },
+              ],
             },
       ],
     };
@@ -88,10 +114,8 @@ export class AuditController {
       entries: page.map((row) => ({
         id: row.id,
         createdAt: row.createdAt.toISOString(),
-        actor: row.actorMembership
-          ? { name: row.actorMembership.user.name, role: row.actorMembership.role }
-          : null,
-        action: row.action as AuditAction,
+        actor: row.actorMembership ? actorOf(principal, row, row.actorMembership) : null,
+        action: row.action as AuditAction | DeniedAction,
         category: row.category,
         target: {
           type: row.targetType,
@@ -102,6 +126,7 @@ export class AuditController {
         venue: row.venueId === null ? null : (venueOf.get(row.venueId) ?? null),
         outcome: row.outcome,
         change: changeOf(row.change),
+        reason: row.reason,
       })),
       nextBefore: rows.length > q.limit ? (page.at(-1)?.id ?? null) : null,
     };
@@ -155,6 +180,38 @@ export class AuditController {
       ),
     ]);
   }
+}
+
+/**
+ * Who acted, as this reader may see them: a business sees HashiNet's staff as HashiNet's team, with
+ * who it was and their session kept private (ADR-0012).
+ */
+function actorOf(
+  principal: Principal,
+  row: { sessionId: string | null; signedInWith: SignInMethod | null },
+  membership: { scope: MembershipScope; role: MembershipRole; user: { name: string } },
+): NonNullable<AuditEntry["actor"]> {
+  const masked = principal.scope === "business" && membership.scope === "platform";
+  return {
+    name: masked ? null : membership.user.name,
+    role: membership.role,
+    masked,
+    signedInWith: masked ? null : row.signedInWith,
+    session: masked ? null : row.sessionId,
+  };
+}
+
+/** For a business reader, only rows whose actor isn't HashiNet's staff; anyone else sees all. */
+function visibleActor(principal: Principal): AuditLogWhereInput {
+  return principal.scope === "business" ? { actorMembership: { scope: "business" } } : {};
+}
+
+/** The events of one kind: those whose action starts as the kind's do; "other", none of them. */
+function kindWhere(kind: keyof typeof AUDIT_KINDS | "other"): AuditLogWhereInput {
+  const starts = (k: keyof typeof AUDIT_KINDS) =>
+    AUDIT_KINDS[k].map((s) => ({ action: { startsWith: s } }));
+  if (kind !== "other") return { OR: starts(kind) };
+  return { NOT: { OR: KINDS.flatMap(starts) } };
 }
 
 /** A name shows only when what it names belongs to the row's business, so no row reads across. */

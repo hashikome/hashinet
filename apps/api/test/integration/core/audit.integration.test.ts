@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AuditList } from "@hashinet/types";
 import { browser, enrollAuthenticatorFor, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
-import { businessMember, testBusinessId } from "../people.js";
+import { businessMember, platformMember, testBusinessId } from "../people.js";
 
 const t = useTestDatabase();
 const api = useApi();
@@ -85,7 +85,7 @@ describe("the audit log", () => {
         outcome: "success",
       },
     });
-    expect((await list("action=venue.delete"))[0]?.target.label).toBeNull();
+    expect((await list("search=venue.delete"))[0]?.target.label).toBeNull();
 
     // A venue manager's log stays their venues', whatever venue they ask for.
     const manager = browser(api);
@@ -116,8 +116,108 @@ describe("the audit log", () => {
       });
     await business(musa.membershipId);
     await business(neema.membershipId);
-    const blocks = (await manager.request("GET", "/api/audit?action=device.block"))
+    const blocks = (await manager.request("GET", "/api/audit?search=device.block"))
       .body as AuditList;
     expect(blocks.entries.map((e) => e.actor?.name)).toEqual(["Musa Lyimo"]);
+  });
+});
+
+describe("every refusal, and who acted from where (ADR-0012)", () => {
+  test("a refusal at the access check is recorded as the action denied, with its reason", async () => {
+    const businessId = await testBusinessId(t.db);
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    const musa = browser(api);
+    await enrollAuthenticatorFor(api, musa, "musa@example.com");
+    // An operator has no audit log: refused, and the refusal recorded.
+    expect((await musa.request("GET", "/api/audit")).status).toBe(403);
+    const row = await t.db.auditLog.findFirstOrThrow({ where: { action: "audit.read.denied" } });
+    expect(row).toMatchObject({
+      outcome: "denied",
+      category: "auth",
+      businessId,
+      reason: "You do not have access to this.",
+      signedInWith: "authenticator",
+    });
+    expect(row.sessionId).not.toBeNull();
+  });
+
+  test("a service's own refusal is recorded too, and what is done records its session", async () => {
+    const businessId = await testBusinessId(t.db);
+    const venue = await t.db.venue.create({
+      data: { businessId, name: "Kijiwe Cafe", region: "Mwanza", area: "Kirumba" },
+    });
+    await businessMember(t.db, {
+      email: "grace@example.com",
+      name: "Grace",
+      role: "business_manager",
+    });
+    const owner = browser(api);
+    await enrollAuthenticatorFor(api, owner, "grace@example.com");
+    // Nobody gives a role at or above their own: the team service refuses after the guard.
+    const refused = await owner.request("POST", "/api/team/invitations", {
+      email: "second@example.com",
+      role: "business_manager",
+      venueIds: [],
+    });
+    expect(refused.status).toBe(403);
+    expect(await t.db.auditLog.count({ where: { action: "team.manage.denied" } })).toBe(1);
+    // A change records the session it came from and how that session signed in.
+    const invited = await owner.request("POST", "/api/team/invitations", {
+      email: "musa@example.com",
+      role: "venue_operator",
+      venueIds: [venue.id],
+    });
+    expect(invited.status).toBe(201);
+    const issued = await t.db.auditLog.findFirstOrThrow({ where: { action: "invitation.issue" } });
+    expect(issued.signedInWith).toBe("authenticator");
+    expect(issued.sessionId).not.toBeNull();
+  });
+
+  test("a business sees HashiNet's staff as the team: no name, no session, not found by name", async () => {
+    const businessId = await testBusinessId(t.db);
+    const asha = await platformMember(t.db, {
+      email: "asha@example.com",
+      name: "Asha Komba",
+      role: "manager",
+    });
+    await t.db.auditLog.create({
+      data: {
+        actorMembershipId: asha.membershipId,
+        actorUserId: asha.id,
+        sessionId: Bun.randomUUIDv7(),
+        signedInWith: "passkey",
+        businessId,
+        venueId: null,
+        action: "business.access",
+        category: "change",
+        targetType: "business",
+        targetId: businessId,
+        outcome: "success",
+      },
+    });
+    await businessMember(t.db, { email: "neema@example.com", name: "Neema", role: "owner" });
+    const neema = browser(api);
+    await enrollAuthenticatorFor(api, neema, "neema@example.com");
+    const seen = (await neema.request("GET", "/api/audit")).body as AuditList;
+    expect(seen.entries.find((e) => e.action === "business.access")?.actor).toEqual({
+      name: null,
+      role: "manager",
+      masked: true,
+      signedInWith: null,
+      session: null,
+    });
+    const byName = (await neema.request("GET", "/api/audit?search=Asha")).body as AuditList;
+    expect(byName.entries).toEqual([]);
+
+    // HashiNet's own team sees who it was.
+    const admin = browser(api);
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
+    await enrollAuthenticatorFor(api, admin, "admin@example.com");
+    const theirs = (await admin.request("GET", "/api/audit?search=Asha")).body as AuditList;
+    expect(theirs.entries[0]?.actor).toMatchObject({
+      name: "Asha Komba",
+      masked: false,
+      signedInWith: "passkey",
+    });
   });
 });

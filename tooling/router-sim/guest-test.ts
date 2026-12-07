@@ -439,7 +439,9 @@ export async function guestTest(): Promise<void> {
       include: { user: true },
     });
     const staff: Principal = {
-      sessionId: "router-sim",
+      // Not a real session: the audit log keeps it, so it has a session's form.
+      sessionId: Bun.randomUUIDv7(),
+      signedInWith: null,
       userId: owner.userId,
       email: owner.user.email,
       name: owner.user.name,

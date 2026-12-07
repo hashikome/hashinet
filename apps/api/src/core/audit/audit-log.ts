@@ -21,8 +21,13 @@ export interface AuditEvent {
 
 type Writer = Pick<PrismaClient, "auditLog"> | Prisma.TransactionClient;
 
-/** Who acted: a principal, or someone whose membership an acceptance has just created. */
-export type AuditActor = Pick<Principal, "membershipId" | "userId">;
+/**
+ * Who acted: a principal, with the session it acted from; or someone whose membership an acceptance
+ * has just created, before they have a session (`sessionId` and `signedInWith` null).
+ */
+export type AuditActor = Pick<Principal, "membershipId" | "userId" | "signedInWith"> & {
+  sessionId: string | null;
+};
 
 /**
  * The audit log (ADR-0012): append-only. Pass the change's own transaction as `tx` so a failed
@@ -39,6 +44,8 @@ export class AuditLog {
       data: {
         actorMembershipId: actor.membershipId,
         actorUserId: actor.userId,
+        sessionId: actor.sessionId,
+        signedInWith: actor.signedInWith,
         ...rowOf(event),
       },
     });
@@ -52,6 +59,36 @@ export class AuditLog {
       select: { businessId: true },
     });
     return { businessId: venue?.businessId ?? null, venueId };
+  }
+
+  /**
+   * A refused attempt (ADR-0012): the policy action refused, as `<action>.denied`, with the API's
+   * reason. Never throws: recording a refusal must not change the answer the person gets.
+   */
+  async denied(actor: AuditActor & Pick<Principal, "businessId">, action: string, reason: string) {
+    try {
+      await this.db.auditLog.create({
+        data: {
+          actorMembershipId: actor.membershipId,
+          actorUserId: actor.userId,
+          sessionId: actor.sessionId,
+          signedInWith: actor.signedInWith,
+          action: `${action}.denied`,
+          category: "auth",
+          targetType: "action",
+          targetId: action,
+          businessId: actor.businessId,
+          venueId: null,
+          outcome: "denied",
+          reason: reason.slice(0, 200),
+        },
+      });
+    } catch (error) {
+      this.logger.error("Failed to record a refusal {action}", {
+        action,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

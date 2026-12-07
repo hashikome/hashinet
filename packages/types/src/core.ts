@@ -88,6 +88,39 @@ export const AUDIT_ACTIONS = [
   "onboarding.schedule",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+/** A refused attempt: the policy action that was refused, such as `package.manage.denied`. */
+export type DeniedAction = `${string}.denied`;
+
+/**
+ * The kinds the Audit log groups events into, by the start of their action's name (one list for the
+ * filter and the icons): `package.update` and `package.manage.denied` are both packages.
+ */
+export const AUDIT_KINDS = {
+  signin: ["auth.", "session."],
+  security: ["authenticator.", "passkey."],
+  people: ["membership.", "invitation.", "team.", "profile."],
+  sales: ["voucher.", "sale.", "payment", "billing.", "customer."],
+  packages: ["package."],
+  routers: ["router.", "device."],
+  venues: ["venue.", "portal.", "brand.", "business.profile", "business.logo"],
+  access: [
+    "business.access",
+    "business.suspend",
+    "business.create",
+    "business.invite",
+    "onboarding.",
+    "fees.",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+export type AuditKind = keyof typeof AUDIT_KINDS | "other";
+
+/** The kind an action belongs to; "other" when no kind claims it. */
+export function auditKindOf(action: string): AuditKind {
+  for (const [kind, starts] of Object.entries(AUDIT_KINDS)) {
+    if (starts.some((s) => action.startsWith(s))) return kind as keyof typeof AUDIT_KINDS;
+  }
+  return "other";
+}
 export type AuditCategory = "change" | "read" | "auth";
 export type AuditOutcome = "success" | "no_change" | "failed" | "denied";
 /** A bounded before and after: statuses, prices, roles, counts. Never names, emails, codes,
@@ -98,8 +131,16 @@ export type AuditChange = Record<string, string | number | boolean | null>;
 export interface AuditEntry {
   id: string;
   createdAt: Timestamp;
-  actor: { name: string; role: MembershipRole } | null;
-  action: AuditAction;
+  /** Null for HashiNet itself. For a business reader, HashiNet's staff are `masked`: no name, no
+   * session, shown as HashiNet's team. */
+  actor: {
+    name: string | null;
+    role: MembershipRole;
+    masked: boolean;
+    signedInWith: "password" | "authenticator" | "passkey" | null;
+    session: string | null;
+  } | null;
+  action: AuditAction | DeniedAction;
   category: AuditCategory;
   /** `label` names a venue, router, package, business or person; null for everything else. */
   target: { type: string; id: string | null; label: string | null };
@@ -108,6 +149,8 @@ export interface AuditEntry {
   venue: { id: string; name: string } | null;
   outcome: AuditOutcome;
   change: { before: AuditChange; after: AuditChange } | null;
+  /** Why it was refused or failed, in the API's own words; null otherwise. */
+  reason: string | null;
 }
 
 export interface AuditList {

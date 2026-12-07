@@ -1,7 +1,7 @@
-import type { AuditAction, AuditChange, AuditEntry, AuditOutcome } from "@hashinet/types";
-import type { PillKind } from "@/components/ui/ui";
+import type { AuditAction, AuditChange, AuditEntry, AuditKind } from "@hashinet/types";
+import type { IconName } from "@/components/ui/icons";
 
-export const ACTION_NAME: Record<AuditAction, string> = {
+const ACTION_NAME: Record<AuditAction, string> = {
   "membership.switch": "Switched workspace",
   "membership.role": "Changed a role",
   "membership.remove": "Removed from the team",
@@ -71,13 +71,6 @@ export const ACTION_NAME: Record<AuditAction, string> = {
   "onboarding.schedule": "Scheduled a setup",
 };
 
-export const OUTCOME: Record<AuditOutcome, [string, PillKind]> = {
-  success: ["Success", "ok"],
-  no_change: ["No change", "neutral"],
-  failed: ["Failed", "bad"],
-  denied: ["Denied", "bad"],
-};
-
 /** What a target without a name is called: its kind. */
 const KIND: Record<string, string> = {
   voucher: "A voucher",
@@ -95,15 +88,123 @@ export const targetOf = (e: AuditEntry) => e.target.label ?? KIND[e.target.type]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** "status: unused → refunded", one line per field that changed; an id means nothing to a reader. */
-export const changeLines = (e: AuditEntry): string[] => {
+/** The Audit log's kinds (`AUDIT_KINDS`), for its filter and its row icons. */
+export const KIND_LABEL: Record<AuditKind, string> = {
+  signin: "Sign-ins",
+  security: "Sign-in protection",
+  people: "People and invitations",
+  sales: "Sales and payments",
+  packages: "Packages",
+  routers: "Routers and devices",
+  venues: "Venues and portals",
+  access: "Businesses and service access",
+  other: "Everything else",
+};
+export const KIND_ICON: Record<AuditKind, IconName> = {
+  signin: "profile",
+  security: "profile",
+  people: "team",
+  sales: "payments",
+  packages: "packages",
+  routers: "routers",
+  venues: "venues",
+  access: "businesses",
+  other: "audit",
+};
+
+/** What someone tried to do when a refusal names the policy action refused. */
+const TRIED: Record<string, string> = {
+  account: "change their sign-in",
+  route: "do something no role may",
+  "venue.read": "open a venue",
+  "venue.list": "list the venues",
+  "venue.site.manage": "change a venue's free sites",
+  "venue.create": "add a venue",
+  "venue.update": "change a venue",
+  "venue.delete": "remove a venue",
+  "payment_way.read": "see the ways to pay",
+  "payment_way.manage": "change the ways to pay",
+  "venue.payment_way.read": "see a venue's way to pay",
+  "venue.payment_way.choose": "choose a venue's way to pay",
+  "router.read": "open a router",
+  "router.check": "check a router",
+  "router.manage": "change a router",
+  "router.install": "set up a router",
+  "package.read": "see the packages",
+  "package.manage": "change the packages",
+  "package.venue.assign": "change a venue's packages",
+  "package.venue.own": "add a venue's own package",
+  "voucher.read": "see voucher codes",
+  "voucher.refund": "refund a voucher",
+  "voucher.release": "release a voucher",
+  "session.read": "see who is online",
+  "session.terminate": "end a guest's session",
+  "device.read": "see the devices",
+  "device.block": "block a device",
+  "device.delete": "remove a device",
+  "payment.read": "see the payments",
+  "sale.record": "sell a voucher",
+  "customer.read": "see the customers",
+  "analytics.read": "open analytics",
+  "analytics.platform.read": "open the platform's analytics",
+  "portal.defaults.read": "see the default portal",
+  "portal.defaults.update": "change the default portal",
+  "portal.business.update": "change the portal",
+  "brand.read": "see the brand",
+  "brand.update": "change the brand",
+  "fees.read": "see the fees",
+  "fees.update": "change the fees",
+  "billing.read": "open billing",
+  "billing.overview": "see what businesses owe",
+  "billing.record": "record a payment",
+  "billing.remind": "send a reminder",
+  "business.read": "open a business",
+  "business.profile.read": "see the business's details",
+  "business.profile.update": "change the business's details",
+  "business.invite": "invite a business",
+  "business.access": "change service access",
+  "business.suspend": "suspend a business",
+  "business.access.override": "override service access",
+  "issue.bill.read": "see a bill's issue",
+  "issue.selling.read": "see why selling paused",
+  "team.read": "see the team",
+  "issue.read": "open the issues",
+  "issue.work": "work on an issue",
+  "team.manage": "change the team",
+  "onboarding.read": "see a venue's setup",
+  "onboarding.prefer": "choose how a router comes",
+  "onboarding.manage": "manage a setup",
+  "audit.read": "open the audit log",
+};
+
+/** A refused attempt's action without its ".denied"; null for an event that wasn't refused. */
+export const refusedOf = (action: string): string | null =>
+  action.endsWith(".denied") ? action.slice(0, -".denied".length) : null;
+
+/** What an event says it did, as the rest of a sentence after who did it. */
+export const didOf = (e: AuditEntry): string => {
+  const refused = refusedOf(e.action);
+  if (refused !== null) return `tried to ${TRIED[refused] ?? refused.replaceAll(/[._]/g, " ")}`;
+  const name = ACTION_NAME[e.action as AuditAction] ?? e.action;
+  return name.charAt(0).toLowerCase() + name.slice(1);
+};
+
+/** Who did it, as the reader may see them. */
+export const whoOf = (e: AuditEntry): string =>
+  e.actor === null ? "HashiNet" : e.actor.masked ? "HashiNet's team" : (e.actor.name ?? "Someone");
+
+/** Each field that changed, its before and after; an id means nothing to a reader. */
+export const changeRows = (e: AuditEntry): [string, string, string][] => {
   if (e.change === null) return [];
   const { before, after } = e.change;
-  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const value = (side: AuditChange, k: string) => (k in side ? side[k] : null) ?? null;
   const shown = (v: string | number | boolean | null) =>
-    v === null ? "none" : String(v).replaceAll("_", " ");
-  return keys
+    v === null ? "—" : String(v).replaceAll("_", " ");
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter((k) => ![value(before, k), value(after, k)].some((v) => UUID.test(String(v))))
-    .map((k) => `${k}: ${shown(value(before, k))} → ${shown(value(after, k))}`);
+    .map((k) => [
+      k.charAt(0).toUpperCase() + k.slice(1).replaceAll("_", " "),
+      shown(value(before, k)),
+      shown(value(after, k)),
+    ]);
 };

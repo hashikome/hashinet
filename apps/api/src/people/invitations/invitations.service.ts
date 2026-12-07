@@ -261,7 +261,7 @@ export class InvitationsService {
         data: venues.map((v) => ({ membershipId: membership.id, venueId: v.id })),
       });
       await this.audit.record(
-        { membershipId: membership.id, userId: user.id },
+        { membershipId: membership.id, userId: user.id, sessionId: null, signedInWith: null },
         {
           action: "invitation.accept",
           businessId: invitation.businessId,
@@ -352,7 +352,13 @@ export class InvitationsService {
       const membership = await tx.membership.create({
         data: { userId: user.id, scope: "business", businessId: business.id, role: "owner" },
       });
-      const actor = { membershipId: membership.id, userId: user.id };
+      // Accepting comes before any session: the person signs in next.
+      const actor = {
+        membershipId: membership.id,
+        userId: user.id,
+        sessionId: null,
+        signedInWith: null,
+      };
       await this.audit.record(
         actor,
         {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The Audit log has the interface every product shares, its scope unchanged (ADR-0012): days as
+  headings, one sentence a row, details opening in place, the address following the open event
+  (`/audit/<event id>`), and Search, kind and date filters. Every refusal is recorded, as its action
+  `.denied` with the reason, by the access check or after it; each event records the actor's session
+  and how it signed in (no IP address or device; migration `20261207210000_audit_session_and_reason`);
+  a business sees HashiNet's staff as HashiNet's team.
 - Invitations show where the person will belong, in ntumie's rows (an initial, the email, "role · sent
   … · expires …" or "lapsed …", Resend and a red Revoke, or Send again): a new business's owner on
   Businesses, staff and members on Team and People. A lapsed invitation stays listed 30 days to be sent

@@ -4717,3 +4717,208 @@ body {
     justify-content: flex-start;
   }
 }
+
+/* The Audit log (audit/audit-log.tsx), the same in every product: one row of filters on the page
+   ground, days as headings, one sentence a row, details in place. */
+.panel:has(> .au-filters) {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.au-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.au-filters .input {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13.5px;
+  width: auto;
+}
+.au-filters .input.grow {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+.au-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted-fg);
+}
+.au-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--secondary);
+}
+.au-panel {
+  padding-top: 6px;
+}
+.au-day + .au-day {
+  margin-top: 14px;
+}
+.au-date-h {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-fg);
+  margin: 10px 0 4px;
+}
+.au-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.au-row {
+  border-bottom: 1px solid var(--border);
+}
+.au-row:last-child {
+  border-bottom: 0;
+}
+.au-line {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.au-line:hover .au-s b {
+  text-decoration: underline;
+}
+.au-line:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--r-s);
+}
+.au-ic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--secondary);
+  color: var(--muted-fg);
+}
+.au-row.sec .au-ic {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--foreground);
+}
+.au-row.denied .au-ic {
+  background: color-mix(in srgb, var(--destructive) 16%, transparent);
+  color: var(--destructive);
+}
+.au-s {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.au-s b {
+  font-weight: 600;
+}
+.au-target {
+  color: var(--muted-fg);
+}
+.au-denied {
+  color: var(--destructive);
+  font-weight: 600;
+}
+.au-t {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-fg);
+  font-size: 13px;
+}
+.au-line > svg:last-child {
+  flex: none;
+  color: var(--muted-fg);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.au-row.on .au-line > svg:last-child {
+  transform: rotate(-90deg);
+}
+.au-exp {
+  padding: 2px 0 16px 42px;
+}
+.au-outcome {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.au-outcome.ok {
+  color: var(--positive);
+}
+.au-outcome.bad {
+  color: var(--destructive);
+}
+.au-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 28px;
+}
+.au-sec + .au-sec {
+  margin-top: 14px;
+}
+.au-sec h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+.au-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.au-dl div {
+  display: contents;
+}
+.au-dl dt {
+  color: var(--muted-fg);
+}
+.au-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.au-dl code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.au-changes {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.au-changes th,
+.au-changes td {
+  text-align: left;
+  padding: 4px 16px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.au-changes th {
+  color: var(--muted-fg);
+  font-weight: 500;
+}
+.au-ref {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 800px) {
+  .au-cols {
+    grid-template-columns: 1fr;
+  }
+  .au-exp {
+    padding-left: 0;
+  }
+}

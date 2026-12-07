@@ -1081,6 +1081,12 @@ model AuditLog {
   targetId          String?       @map("target_id") @db.VarChar(80)
   outcome           AuditOutcome
   change            Json?
+  /// The session the actor acted from, and how it signed in (ADR-0012); null for the system and an
+  /// acceptance. No IP address or device is recorded (owner, 7 December 2026).
+  sessionId         String?       @map("session_id") @db.Uuid
+  signedInWith      SignInMethod? @map("signed_in_with")
+  /// Why a refused or failed attempt was refused, in the API's own words.
+  reason            String?       @db.VarChar(200)
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   actorMembership Membership? @relation(fields: [actorMembershipId], references: [id], onDelete: SetNull)
