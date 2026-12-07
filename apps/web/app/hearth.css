@@ -3636,23 +3636,6 @@ td.act {
 .tfa-verify {
   margin-top: 18px;
 }
-.rc-codes {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 14px 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 24px;
-}
-.rc-codes li {
-  font-size: 15px;
-  letter-spacing: 0.04em;
-}
-.rc-tools {
-  margin-top: 10px;
-}
 .rc-note {
   font-size: 13px;
   margin-top: 10px;
@@ -4290,24 +4273,6 @@ td .btn.paused {
 .acct-flow .as-keybox {
   justify-items: start;
   text-align: left;
-}
-.acct-flow .rc-codes {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  background: var(--secondary);
-  border: 0;
-}
-.acct-flow .rc-codes li {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-.acct-flow .rc-tools {
-  margin-top: 0;
-  flex-wrap: wrap;
-}
-.rc-ack {
-  font-weight: 500;
 }
 .acct-flow .btn:disabled {
   opacity: 0.45;

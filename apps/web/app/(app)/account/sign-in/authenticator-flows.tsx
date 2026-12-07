@@ -5,13 +5,13 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { SUPPORT_EMAIL } from "@/components/people/auth-frame";
 import { Dialog } from "@/components/ui/dialog";
-import { Button, CopyText, OtpBoxes, otpComplete, useToast } from "@/components/ui/ui";
+import { Button, CopyText, OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { cancelled, passkeysSupported, signInWithPasskey } from "@/lib/passkeys";
 
 /**
- * No code from the app and no recovery code: remove the app, confirmed with the passkey that stays.
- * Without a passkey, only HashiNet's support can reset the sign-in.
+ * Lost the phone with the app: remove it, confirmed with the passkey that stays. Without a passkey,
+ * HashiNet's support removes it once they've confirmed it's the person (ADR-0018).
  */
 export function RemoveApp({
   hasPasskey,
@@ -29,8 +29,8 @@ export function RemoveApp({
       <Dialog label="No code to replace it with" onClose={onClose} alert>
         <h2>No code to replace it with?</h2>
         <p className="muted">
-          Without a code from the app, a recovery code or a passkey, HashiNet&apos;s support resets
-          your sign-in once they&apos;ve confirmed it&apos;s you.
+          Without a code from the app or a passkey, HashiNet&apos;s support removes the app once
+          they&apos;ve confirmed it&apos;s you; then you set up a new one.
         </p>
         <div className="dialog-actions">
           <a
@@ -175,58 +175,5 @@ export function Scan({
         </div>
       </form>
     </div>
-  );
-}
-
-/** The codes, the ways to keep them, and a check that they're kept before Done. */
-export function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
-  const toast = useToast();
-  const [kept, setKept] = useState(false);
-  const text = `HashiNet recovery codes\nEach signs you in once.\n\n${codes.join("\n")}\n`;
-  return (
-    <>
-      <p className="muted">
-        If you lose your phone and can&apos;t use a passkey, each code signs you in once. Any
-        earlier codes have stopped working.
-      </p>
-      <ol className="rc-codes" aria-label="Recovery codes">
-        {codes.map((c) => (
-          <li key={c}>{c}</li>
-        ))}
-      </ol>
-      <div className="actions rc-tools">
-        <Button
-          onClick={() => {
-            const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-            Object.assign(document.createElement("a"), {
-              href: url,
-              download: "hashinet-recovery-codes.txt",
-            }).click();
-            URL.revokeObjectURL(url);
-            toast("hashinet-recovery-codes.txt saved");
-          }}
-        >
-          Download
-        </Button>
-        <Button onClick={() => window.print()}>Print</Button>
-        <Button
-          onClick={() => {
-            void navigator.clipboard?.writeText(text).catch(() => undefined);
-            toast("Codes copied");
-          }}
-        >
-          Copy
-        </Button>
-      </div>
-      <label className="check rc-ack">
-        <input type="checkbox" checked={kept} onChange={(e) => setKept(e.target.checked)} />{" "}
-        I&apos;ve saved these codes somewhere safe, away from this device
-      </label>
-      <div className="actions">
-        <Button kind="primary" disabled={!kept} onClick={onDone}>
-          Done
-        </Button>
-      </div>
-    </>
   );
 }

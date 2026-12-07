@@ -8,9 +8,9 @@ import { api } from "@/lib/api";
 import { cancelled, passkeysSupported, signInWithPasskey } from "@/lib/passkeys";
 
 /** What a flow does, and so its title, its steps and the proof it asks for. */
-export type Kind = "setup" | "replace" | "codes" | "remove" | "passkey";
+export type Kind = "setup" | "replace" | "remove" | "passkey";
 
-export type Step = "confirm" | "password" | "scan" | "codes" | "add" | "try";
+export type Step = "confirm" | "password" | "scan" | "add" | "try";
 
 export interface Flow {
   kind: Kind;
@@ -21,7 +21,6 @@ export interface Flow {
   /** The passkey a removal is for, or the one just added to try. */
   passkey?: MyPasskey;
   totpURI?: string;
-  codes?: string[];
   /** The person's password once given, for the changes Better Auth asks it for (ADR-0018, 6). */
   password: string | null;
   /** Why the password step is shown again: the last one given wasn't right. */
@@ -29,13 +28,12 @@ export interface Flow {
 }
 
 /** The changes that ask for the password of someone who has one. */
-export const ASKS_PASSWORD: ReadonlySet<Kind> = new Set(["setup", "replace", "codes"]);
+export const ASKS_PASSWORD: ReadonlySet<Kind> = new Set(["setup", "replace"]);
 
 const STEP_NAME: Record<Step, string> = {
   confirm: "Confirm it's you",
   password: "Your password",
   scan: "Scan and verify",
-  codes: "Save recovery codes",
   add: "Add it",
   try: "Try it",
 };
@@ -43,7 +41,6 @@ const STEP_NAME: Record<Step, string> = {
 const TITLE: Record<Kind, string> = {
   setup: "Set up your authenticator app",
   replace: "Replace your authenticator app",
-  codes: "Make new recovery codes",
   remove: "Remove a passkey",
   passkey: "Add a passkey",
 };
@@ -53,14 +50,13 @@ export const ACTION: Record<Kind, ProofAction> = {
   setup: "add",
   passkey: "add",
   remove: "removePasskey",
-  codes: "newRecoveryCodes",
   replace: "replaceAuthenticator",
 };
 
 /**
  * A change to how you sign in, as a dialog over the page: its name, one quiet line for where you are
  * in it, then the step. The × in its corner, a click outside or Escape closes it at any step; once the
- * old app or codes have stopped working, it asks first.
+ * old app has stopped working, it asks first.
  */
 export function FlowCard({
   flow,
@@ -71,22 +67,15 @@ export function FlowCard({
   onCancel: () => void;
   children: ReactNode;
 }) {
-  // Where closing costs something it asks first: the new codes are shown once (the earlier ones have
-  // stopped), and a replacement's old app has already stopped working.
+  // Where closing costs something it asks first: a replacement's old app has already stopped working.
   const leave =
-    flow.step === "codes"
+    flow.step === "scan" && flow.kind === "replace"
       ? {
-          question: "Close without saving these codes?",
-          why: "They aren't shown again, and your earlier codes have already stopped working. You can make new ones any time.",
-          stop: "Close",
+          question: "Stop replacing your authenticator app?",
+          why: "Your old app has already stopped working. Until you set up a new one, HashiNet asks you to protect your sign-in again.",
+          stop: "Stop",
         }
-      : flow.step === "scan" && flow.kind === "replace"
-        ? {
-            question: "Stop replacing your authenticator app?",
-            why: "Your old app has already stopped working. Until you set up a new one, HashiNet asks you to protect your sign-in again.",
-            stop: "Stop",
-          }
-        : null;
+      : null;
   return (
     <StepDialog
       title={TITLE[flow.kind]}
@@ -107,8 +96,8 @@ export function FlowCard({
 
 /**
  * Proof, from the factors this change accepts (the API's rule), strongest first: a passkey, then a
- * code from the app, then a recovery code. Replacing the app offers no passkey: only the old app or a
- * recovery code, and failing both, removing it (`onNeither`).
+ * code from the app. Replacing the app offers no passkey: only the old app, and for a lost phone,
+ * removing it (`onNeither`) with a passkey, or support.
  */
 export function Confirm({
   rule,
@@ -125,11 +114,8 @@ export function Confirm({
 }) {
   const byPasskey = rule.accepts.includes("passkey") && hasPasskey && passkeysSupported();
   const byApp = rule.accepts.includes("authenticator") && hasAuthenticator;
-  const byRecovery = rule.accepts.includes("recovery_code") && hasAuthenticator;
   const [code, setCode] = useState("");
-  const [recovery, setRecovery] = useState("");
   const [showApp, setShowApp] = useState(!byPasskey);
-  const [showRecovery, setShowRecovery] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const run = async (attempt: () => Promise<unknown>, failed: string) => {
@@ -182,14 +168,14 @@ export function Confirm({
             }
             value={code}
             onChange={setCode}
-            error={showRecovery ? "" : error}
+            error={error}
           />
           <Button kind={byPasskey ? "secondary" : "primary"} type="submit" busy={busy}>
             Continue
           </Button>
         </form>
       ) : null}
-      {(byApp && !showApp) || byRecovery || onNeither ? (
+      {(byApp && !showApp) || onNeither ? (
         <div className="tfa-alt">
           {byApp && !showApp ? (
             <p>
@@ -198,52 +184,9 @@ export function Confirm({
               </button>
             </p>
           ) : null}
-          {byRecovery && showRecovery ? (
-            <form
-              className="tfa-rc form"
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (recovery.trim().length < 8)
-                  return setError("Enter one of your recovery codes.");
-                void run(
-                  () =>
-                    api.post("/api/auth/two-factor/verify-backup-code", { code: recovery.trim() }),
-                  "That recovery code didn't work. Each one works once.",
-                );
-              }}
-            >
-              <div className="field">
-                <label htmlFor="rcx">Recovery code</label>
-                <input
-                  id="rcx"
-                  className="input mono"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={recovery}
-                  onChange={(e) => setRecovery(e.target.value)}
-                />
-                <div className={`hint${error ? " danger" : ""}`} role={error ? "alert" : undefined}>
-                  {error || "Each code works once."}
-                </div>
-              </div>
-              <div className="actions">
-                <Button type="submit" busy={busy}>
-                  Continue with this code
-                </Button>
-              </div>
-            </form>
-          ) : byRecovery ? (
-            <p>
-              Lost your phone?{" "}
-              <button className="link" type="button" onClick={() => setShowRecovery(true)}>
-                Use a recovery code
-              </button>
-            </p>
-          ) : null}
           {onNeither ? (
             <p>
-              Neither?{" "}
+              Lost your phone?{" "}
               <button className="link" type="button" onClick={onNeither}>
                 Remove the authenticator app
               </button>
@@ -251,7 +194,7 @@ export function Confirm({
           ) : null}
         </div>
       ) : null}
-      {!(byApp && showApp) && !showRecovery && error ? (
+      {!(byApp && showApp) && error ? (
         <p className="danger" role="alert">
           {error}
         </p>

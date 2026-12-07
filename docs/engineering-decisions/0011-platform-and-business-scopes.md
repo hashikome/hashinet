@@ -3,7 +3,8 @@
 Status: accepted, 3 November 2026; sign-in protection by role settled on 4 November 2026; the platform's
 top role named admin on 11 November 2026; the 2-hour proof widened to adding a factor on 13 November
 2026; operators' handed-only reach and exclusive moves on 13 November 2026; proof by the factor each change
-accepts on 27 November 2026; a password in place of the email code on 7 December 2026 (ADR-0018).
+accepts on 27 November 2026; a password in place of the email code, and no recovery codes, on
+7 December 2026 (ADR-0018).
 Replaces the admin and manager roles of the earlier ADR-0007; sign-in itself is ADR-0018's.
 
 ## Context
@@ -93,19 +94,16 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
    security, so a stolen password, or an email account taken over to reset it, can do no harm. Until a person has one: platform
    staff reach only Account and security; a business's owner or manager can get set up for 7 days
    (onboarding, packages, portal, team), but no venue starts serving and nothing is sold, and after
-   the 7 days only Account and security opens. Setting up the authenticator shows the recovery codes once.
+   the 7 days only Account and security opens. There are no recovery codes (ADR-0018).
    Changing protection first asks the person to confirm it's them, so an unlocked device or a stolen
    session can't move the second factor elsewhere. The session records when it proved itself and with
    which factor, and each change accepts only some factors (`apps/api/src/core/auth/proof.ts`):
    - removing a passkey, and adding a passkey or an authenticator for someone already protected: a
-     passkey, a code from the authenticator or a recovery code (which is then used up), for 2 hours,
-     as a sudo mode does;
-   - new recovery codes: a passkey or the authenticator, for 2 hours; never a recovery code, as
-     someone making new ones has lost or used up the old;
-   - replacing the authenticator: a code from the current one or a recovery code, given in the last
-     5 minutes; a passkey alone could swap the app for one an intruder holds;
-   - removing the authenticator, for someone with neither its code nor a recovery code: the passkey
-     that stays, given in the last 5 minutes. Without a passkey, HashiNet's support resets it.
+     passkey or a code from the authenticator, for 2 hours, as a sudo mode does;
+   - replacing the authenticator: a code from the current one, given in the last 5 minutes; a
+     passkey alone could swap the app for one an intruder holds;
+   - removing the authenticator, for someone who lost it: the passkey that stays, given in the last
+     5 minutes. Without a passkey, HashiNet's support removes it (ADR-0018, 10).
    Registering a factor is never a confirmation, except a person's first protection. A new passkey
    can be tried at once: the device is asked for that passkey alone, and the API marks a passkey used
    when it signs in or confirms a change.
@@ -113,8 +111,7 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
    password manager's unlock): it is requested as required when a passkey is created and when it signs
    in, and the API rejects any assertion without the user-verified flag (7 November 2026). Business operators sign in
    with the password alone unless they turn the authenticator on. Anyone may add passkeys. Losing
-   the phone means a recovery code, or a platform admin or manager resetting the authenticator after
-   confirming the person, which signs them out everywhere.
+   the phone means a passkey, or support's sign-in reset (ADR-0018, 10).
 10. **Default packages.** A new business starts with the platform's default packages, which the
     platform admin and managers edit (7 November 2026; a change reaches only businesses added after it): 1 hour for TSh 500, 1 day for TSh 1,500 and 1 week for TSh 7,000. A
     business can change them, add its own, or export them as a CSV file; there is no import, since a

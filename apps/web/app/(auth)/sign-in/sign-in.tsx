@@ -10,11 +10,12 @@ import { api, messageOf } from "@/lib/api";
 import { cancelled, cancelPasskeyWait, passkeysSupported, signInWithPasskey } from "@/lib/passkeys";
 import { passwordRefusal, signInWithPassword } from "@/lib/passwords";
 
-type Step = "email" | "method" | "password" | "forgot" | "sent" | "totp" | "recover";
+type Step = "email" | "method" | "password" | "forgot" | "sent" | "totp";
 
 /**
  * Sign-in (ADR-0018, ADR-0011 9): an email, then a passkey or a password; someone with an
- * authenticator app gives its code after the password, or a recovery code instead. A forgotten
+ * authenticator app gives its code after the password; a lost phone means a passkey, or support
+ * (ADR-0018: no recovery codes). A forgotten
  * password is reset by an emailed link (`/reset-password`). There is no sign-up: everyone arrives by
  * invitation. No step says whether an address has an account.
  */
@@ -27,7 +28,6 @@ export function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [recovery, setRecovery] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -118,21 +118,6 @@ export function SignIn() {
     }
   }
 
-  async function submitRecovery(e: FormEvent) {
-    e.preventDefault();
-    if (recovery.trim().length < 8) return setError("Enter one of your recovery codes.");
-    setBusy(true);
-    setError("");
-    try {
-      await api.post("/api/auth/two-factor/verify-backup-code", { code: recovery.trim() });
-      done();
-    } catch {
-      setError("That recovery code didn't work. Each one works once.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (step === "method") {
     return (
       <AuthFrame>
@@ -163,8 +148,7 @@ export function SignIn() {
           </p>
         ) : null}
         <p className="auth-terms auth-rule">
-          No passkey on this device? Use your password, then your authenticator app or a recovery
-          code.
+          No passkey on this device? Use your password, then your authenticator app if you have one.
         </p>
       </AuthFrame>
     );
@@ -290,51 +274,17 @@ export function SignIn() {
         </form>
         <p className="auth-terms auth-rule">
           Lost your phone?{" "}
-          <button className="link" type="button" onClick={() => go("recover")}>
-            Use a recovery code
-          </button>
-          .
-        </p>
-      </AuthFrame>
-    );
-  }
-
-  if (step === "recover") {
-    return (
-      <AuthFrame>
-        <h1>Use a recovery code</h1>
-        <p className="lead">
-          Enter one of the codes you saved when you set up your authenticator app. It works once.
-        </p>
-        <form className="form" noValidate onSubmit={submitRecovery}>
-          <div className="field">
-            <label htmlFor="rc">Recovery code</label>
-            <input
-              id="rc"
-              className="input big mono"
-              autoComplete="off"
-              spellCheck={false}
-              value={recovery}
-              onChange={(e) => setRecovery(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "rc-error" : undefined}
-            />
-            {error ? (
-              <div className="hint danger" id="rc-error" role="alert">
-                {error}
-              </div>
-            ) : null}
-          </div>
-          <button className="btn primary big" type="submit" disabled={busy}>
-            Sign in
-          </button>
-        </form>
-        <p className="auth-terms auth-rule">
-          No codes either?{" "}
-          <a className="link" href={`mailto:${SUPPORT_EMAIL}?subject=Help%20signing%20in`}>
-            Contact support
-          </a>{" "}
-          to reset your sign-in once they&apos;ve confirmed it&apos;s you.
+          <button className="link" type="button" onClick={() => go("method")}>
+            Use a passkey
+          </button>{" "}
+          instead, or{" "}
+          <a
+            className="link"
+            href={`mailto:${SUPPORT_EMAIL}?subject=I%20lost%20my%20authenticator%20app`}
+          >
+            contact support
+          </a>
+          : once they&apos;ve confirmed it&apos;s you, they remove the app.
         </p>
       </AuthFrame>
     );
@@ -386,8 +336,14 @@ export function SignIn() {
           comes from hashinet@notify.hashikome.com and works for one hour.
         </p>
         <p>
-          <b>New email, or lost your phone?</b> Use a recovery code, or contact HashiNet&apos;s
-          support to reset your sign-in once they&apos;ve confirmed it&apos;s you.
+          <b>Lost your phone with the authenticator app?</b> Sign in with a passkey instead, and
+          remove the app in Account and security. No passkey? Contact HashiNet&apos;s support: once
+          they&apos;ve confirmed it&apos;s you, they remove the app, and you set up a new one.
+        </p>
+        <p>
+          <b>Lost every way in, or a new email?</b> Contact HashiNet&apos;s support. Once
+          they&apos;ve confirmed it&apos;s you, they remove your passkeys and authenticator app and
+          email you a link to set a new password.
         </p>
         <p>
           <a className="link" href={`mailto:${SUPPORT_EMAIL}?subject=Help%20signing%20in`}>

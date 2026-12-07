@@ -76,7 +76,6 @@ const PROTECT_OPERATOR: Guide = {
       Your password is enough, but you can add more. Open <b>Account and security</b>.
     </>,
     "Set up an authenticator: scan the code with its app and enter the 6 digits it shows.",
-    "Save your recovery codes somewhere safe. Each one signs you in once without the app.",
     "Or add a passkey: your phone or laptop's fingerprint, face or PIN signs you in.",
   ],
   wrong: [],
@@ -514,7 +513,6 @@ const GUIDES: Guide[] = [
         Open <b>Account and security</b>.
       </>,
       "Set up an authenticator: scan the code with its app and enter the 6 digits it shows.",
-      "Save your recovery codes somewhere safe. Each one signs you in once without the app.",
       "Or add a passkey: your phone or laptop's fingerprint, face or PIN signs you in.",
     ],
     wrong: [],
@@ -558,7 +556,7 @@ const QUESTIONS: Question[] = [
     for: [...MANAGERS, ...PLATFORM],
     area: "Your account",
     q: "I lost the phone with my authenticator",
-    a: "Sign in with one of your recovery codes, then replace it in Account and security. No codes, but a passkey? Sign in with the passkey and remove the app there, then set it up again. Neither? Contact HashiNet's support: they confirm it's you, then reset it.",
+    a: "Sign in with your passkey and remove the app in Account and security, then set it up again on your new phone. No passkey? Contact HashiNet's support: once they've confirmed it's you, they remove the app, and you set up a new one when you next sign in.",
   },
   {
     for: PLATFORM,

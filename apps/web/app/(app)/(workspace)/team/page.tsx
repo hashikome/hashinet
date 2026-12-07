@@ -8,6 +8,7 @@ import {
   type VenueRecord,
 } from "@hashinet/types";
 import { type FormEvent, useState } from "react";
+import { ResetSignInDialog } from "@/components/people/reset-sign-in";
 import { Dialog } from "@/components/ui/dialog";
 import { Button, CopyText, Field, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
@@ -32,7 +33,7 @@ const ROLE_HINT: Record<MembershipRole, string> = {
   venue_operator: "Sells at the counter of the venues you choose",
 };
 
-type Ask = { kind: "role" | "remove"; person: TeamMember } | { kind: "invite" } | null;
+type Ask = { kind: "role" | "remove" | "reset"; person: TeamMember } | { kind: "invite" } | null;
 
 /**
  * A workspace's team (prototype `team`): HashiNet's, or a business's with each venue role's venues.
@@ -187,6 +188,11 @@ export default function TeamPage() {
                             Change role
                           </Button>
                         ) : null}
+                        {can("signin.reset") ? (
+                          <Button onClick={() => setAsk({ kind: "reset", person: m })}>
+                            Reset sign-in
+                          </Button>
+                        ) : null}
                         <Button kind="danger" onClick={() => setAsk({ kind: "remove", person: m })}>
                           Remove
                         </Button>
@@ -224,6 +230,16 @@ export default function TeamPage() {
               `${ask.person.name} is ${/^[aeio]/i.test(ROLE_NAME[role]) ? "an" : "a"} ${ROLE_NAME[role].toLowerCase()} now.`,
             ).then(() => setAsk(null))
           }
+        />
+      ) : null}
+      {ask?.kind === "reset" ? (
+        <ResetSignInDialog
+          person={ask.person}
+          onClose={() => setAsk(null)}
+          onDone={(said) => {
+            setAsk(null);
+            toast(said);
+          }}
         />
       ) : null}
       {ask?.kind === "remove" ? (

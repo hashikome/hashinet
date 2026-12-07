@@ -11,7 +11,7 @@ import { longDate, todayIso } from "@/lib/dates";
 import { useLoad } from "@/lib/load";
 import { passkeysSupported } from "@/lib/passkeys";
 import { useSession } from "@/lib/session";
-import { Codes, RemoveApp, Scan } from "./authenticator-flows";
+import { RemoveApp, Scan } from "./authenticator-flows";
 import {
   ACTION,
   ASKS_PASSWORD,
@@ -43,10 +43,10 @@ export default function SignInSettingsPage() {
 }
 
 /**
- * How the person signs in (prototype `accountSections().signin`): passkeys, the authenticator app,
- * recovery codes and the password, on a flat page. Each change opens in a dialog over it; a change to
- * protection asks for proof first, from the factors the API says that change accepts, and the
- * password where Better Auth asks for it (ADR-0018, 6).
+ * How the person signs in (prototype `accountSections().signin`): passkeys, the authenticator app and
+ * the password, on a flat page; there are no recovery codes (ADR-0018). Each change opens in a
+ * dialog over it; a change to protection asks for proof first, from the factors the API says that
+ * change accepts, and the password where Better Auth asks for it (ADR-0018, 6).
  */
 function SignInSettings() {
   const { me, refresh } = useSession();
@@ -77,14 +77,13 @@ function SignInSettings() {
       ...(needsPassword ? (["password"] as Step[]) : []),
       ...(kind === "setup" || kind === "replace" ? (["scan"] as Step[]) : []),
       ...(kind === "passkey" ? (["add", "try"] as Step[]) : []),
-      ...(kind === "setup" || kind === "replace" || kind === "codes" ? (["codes"] as Step[]) : []),
     ];
     // Chosen once, so a proof asked for on the way never resizes the dialog mid-flow.
     const fit = kind === "passkey" || kind === "remove";
     const next: Flow = {
       kind,
       steps,
-      step: steps[0] ?? "codes",
+      step: steps[0] ?? "confirm",
       fit,
       passkey,
       password: null,
@@ -111,20 +110,9 @@ function SignInSettings() {
         toast(`${f.passkey.name ?? "Passkey"} removed`);
         return;
       }
-      if (f.kind === "codes") {
-        const made = await api.post<{ backupCodes: string[] }>(
-          "/api/auth/two-factor/generate-backup-codes",
-          password,
-        );
-        setFlow({ ...f, step: "codes", codes: made.backupCodes });
-        return;
-      }
       if (f.kind === "replace") await api.post<Me>("/api/me/authenticator/replace", password);
-      const enabled = await api.post<{ totpURI: string; backupCodes: string[] }>(
-        "/api/auth/two-factor/enable",
-        password,
-      );
-      setFlow({ ...f, step: "scan", totpURI: enabled.totpURI, codes: enabled.backupCodes });
+      const enabled = await api.post<{ totpURI: string }>("/api/auth/two-factor/enable", password);
+      setFlow({ ...f, step: "scan", totpURI: enabled.totpURI });
       if (f.kind === "replace") await refresh();
     } catch (e) {
       if (e instanceof ApiRequestError && e.code === "PROOF_REQUIRED") {
@@ -204,13 +192,11 @@ function SignInSettings() {
           replacing={flow.kind === "replace"}
           onDone={async () => {
             await refresh();
-            setFlow({ ...flow, step: "codes" });
-            toast("Authenticator app on. Save your recovery codes.");
+            setFlow(null);
+            toast("Authenticator app on. HashiNet asks for its code after your password.");
           }}
         />
-      ) : (
-        <Codes codes={flow.codes ?? []} onDone={() => setFlow(null)} />
-      )}
+      ) : null}
     </FlowCard>
   ) : null;
   const removing = keys.find((k) => k.id === asking) ?? null;
@@ -385,21 +371,6 @@ function SignInSettings() {
               >
                 {authenticator ? "Replace" : required ? "Set up" : "Turn on"}
               </Button>
-            }
-          />
-          <SettingRow
-            title="Recovery codes"
-            sub={
-              authenticator
-                ? "Each signs you in once if you lose your phone. Making new ones stops the old."
-                : "Come with the authenticator app."
-            }
-            action={
-              authenticator ? (
-                <Button busy={busy} onClick={() => void start("codes")}>
-                  Make new codes
-                </Button>
-              ) : null
             }
           />
         </ul>

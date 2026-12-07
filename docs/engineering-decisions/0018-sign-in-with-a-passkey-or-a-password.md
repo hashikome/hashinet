@@ -1,7 +1,8 @@
 # ADR-0018: Sign-in with a passkey or a password, on Better Auth inside HashiNet
 
 Status: accepted, 7 December 2026, by the owner, from the approved prototype
-(`prototypes/hearth-design/prototype`, amendments of 7 December) and the sign-in pattern every
+(`prototypes/hearth-design/prototype`, amendments of 7 December; no recovery codes and support's
+Reset sign-in, point 10, the same day) and the sign-in pattern every
 Hashikome product now follows (workspace `plans/shared-identity/README.md`, M4). Replaces ADR-0007
 (sign-in with email codes on Better Auth), now removed; its choice is listed below.
 
@@ -38,7 +39,7 @@ only to reset a password or confirm an address.
      (WebAuthn user verification), and it cannot be phished. The email field also offers saved
      passkeys through the browser's autofill.
    - **A password**, then the code from an authenticator app (TOTP) for anyone who has turned one on,
-     or a single-use recovery code instead. No device is ever trusted to skip the second factor.
+     No device is ever trusted to skip the second factor, and there are no recovery codes (10).
    A wrong password and an unknown address get the same answer.
 3. **Passwords** are 12 to 128 characters, hashed by Better Auth (scrypt). There is no rule on
    their make-up; the help suggests a few words together. A password is set or changed, never
@@ -67,8 +68,8 @@ only to reset a password or confirm an address.
    only, never from an address.
 6. **Protection is unchanged in kind** (ADR-0011, 9): a session signed in with a password alone is what
    one signed in with an email code was. A role that must protect its sign-in acts only from a session
-   that used a passkey, the authenticator or a recovery code. Turning on, replacing or adding to the
-   authenticator, and making new recovery codes, also ask for the password of someone who has one:
+   that used a passkey or the authenticator. Turning on, replacing or adding to the authenticator also
+   asks for the password of someone who has one:
    Better Auth's own check, kept.
 7. **Limits:** Better Auth's rate limits are on in every environment and kept in PostgreSQL: 5 password
    sign-ins, 3 reset requests, 5 resets, and 5 of each change that checks the password a minute from
@@ -83,11 +84,27 @@ only to reset a password or confirm an address.
    plugin. Routes the library offers that HashiNet does not use are refused (`auth-http.ts`).
 9. Versions: the newest stable Better Auth, pinned (1.7.22 at this decision).
 
+10. **Getting back in is what auth (Zitadel) supports; no recovery codes** (owner, 7 December 2026,
+    workspace `plans/shared-identity/README.md`): codes must be kept somewhere and found years later,
+    which few people manage, and Zitadel offers none.
+    - **Lost a passkey:** another passkey, or the password; someone without one, or who forgot it,
+      resets it by the emailed link. A reset is a link only, never a code to type.
+    - **Lost the authenticator app:** sign in with a passkey and remove the app in Account and
+      security, or support removes it.
+    - **Lost every way in:** support removes the passkeys and the app, then a link to set a new
+      password is emailed.
+    - **Support's step** is Reset sign-in (`POST /api/team/:membershipId/sign-in-reset`): HashiNet's
+      admin and managers, for HashiNet's team below them and a business's owner, never themselves or
+      anyone holding a platform role at or above theirs, and only after confirming by phone that it's
+      the person. It removes the authenticator app, or every way in, signs the person out
+      everywhere, and is recorded in the audit log; nothing is removed unless the reset email was
+      handed to the sender. After the move to auth, it is support's job in auth's admin panel.
+
 ## What must hold
 
 The separation of identity from memberships is what lets HashiNet move to Zitadel (M4): Better Auth's
 part moves, memberships stay. The methods are Zitadel's (passkey, password with a TOTP second factor,
-recovery codes, a reset link), so people keep them. Revisit this record then.
+a reset link), so people keep them. Revisit this record then.
 
 The move follows the owner's identity decisions of 7 December 2026 (workspace
 `plans/shared-identity/README.md`, "Decisions"):

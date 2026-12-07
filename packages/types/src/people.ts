@@ -68,11 +68,7 @@ export interface MyPasskey {
 export type ProofFactor = "passkey" | "authenticator";
 
 /** The changes to protection that ask for proof first (ADR-0011, 9). */
-export type ProofAction =
-  | "add"
-  | "removePasskey"
-  | "replaceAuthenticator"
-  | "removeAuthenticator";
+export type ProofAction = "add" | "removePasskey" | "replaceAuthenticator" | "removeAuthenticator";
 
 export interface ProofRule {
   /** Whether the session must prove itself before this change, now. */
