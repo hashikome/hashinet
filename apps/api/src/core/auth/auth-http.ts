@@ -13,6 +13,7 @@ const ALLOWED = new Set([
   "POST /sign-in/email",
   "POST /request-password-reset",
   "POST /reset-password",
+  "POST /invitation/sign-in",
   "POST /change-password",
   "GET /get-session",
   "POST /sign-out",

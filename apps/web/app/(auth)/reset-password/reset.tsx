@@ -52,7 +52,6 @@ export function ResetPassword() {
             For <b>{link.email}</b>.
           </>
         }
-        after={null}
       />
     </AuthFrame>
   );

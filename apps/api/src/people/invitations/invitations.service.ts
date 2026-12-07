@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { type Auth, BETTER_AUTH } from "../../core/auth/create-auth.js";
-import { firstPasswordToken } from "../../core/auth/passwords.js";
+import { firstSignInToken } from "../../core/auth/passwords.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -272,7 +272,7 @@ export class InvitationsService {
       );
       return { email: invitation.email, businessId: invitation.businessId, userId: user.id };
     });
-    return this.withPasswordToken(accepted);
+    return this.withSignInToken(accepted);
   }
 
   /**
@@ -375,11 +375,11 @@ export class InvitationsService {
       );
       return { email: invitation.email, businessId: business.id, userId: user.id };
     });
-    return this.withPasswordToken(accepted);
+    return this.withSignInToken(accepted);
   }
 
-  /** The answer to an acceptance: after it commits, a first-password token for whoever needs one. */
-  private async withPasswordToken(accepted: {
+  /** The answer to an acceptance: after it commits, a first sign-in token for whoever is new. */
+  private async withSignInToken(accepted: {
     email: string;
     businessId: string | null;
     userId: string;
@@ -387,7 +387,7 @@ export class InvitationsService {
     return {
       email: accepted.email,
       businessId: accepted.businessId,
-      passwordToken: await firstPasswordToken(this.auth, accepted.userId),
+      signInToken: await firstSignInToken(this.auth, accepted.userId),
     };
   }
 

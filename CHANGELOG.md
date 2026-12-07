@@ -10,8 +10,10 @@
   has one, or a recovery code. A forgotten password is reset by an emailed link to `/reset-password`
   (its token in the fragment, stored hashed, once, for an hour; only to active members, five per person
   per fifteen minutes; signs out everywhere), and every change of password is emailed. An invitation
-  ends with Choose your password, from a one-time token handed to the browser that accepted it;
-  someone who already signs in is sent to sign in. Account and security gains a Password row (Change,
+  ends with how the person will sign in, Create a passkey first or Use a password instead, from one
+  one-time token handed to the browser that accepted it (a passkey signs in through
+  `POST /api/auth/invitation/sign-in`, which takes no reset link's token); someone who already signs in
+  is sent to sign in. Account and security gains a Password row (Change,
   or Set a password by email), and turning on or replacing the authenticator or making new recovery
   codes asks for the password. Passwords are 12 to 128 characters; password sign-ins are limited per
   client address. Sessions signed in with an email code count as password sessions

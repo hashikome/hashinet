@@ -173,7 +173,10 @@ export interface AcceptedInvitation {
   email: string;
   /** The new business, for an owner; null for HashiNet's team. */
   businessId: string | null;
-  /** For someone with no password yet: a one-time token for choosing one, spent at
-   * `POST /api/auth/reset-password` (ADR-0018, 5). Null for someone who has one: they sign in. */
-  passwordToken: string | null;
+  /**
+   * For someone new: a one-time token for their first sign-in, spent once, either way: choosing a
+   * password (`POST /api/auth/reset-password`) or a session to create a passkey in
+   * (`POST /api/auth/invitation/sign-in`) (ADR-0018, 5). Null for someone who already signs in.
+   */
+  signInToken: string | null;
 }

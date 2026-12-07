@@ -105,9 +105,9 @@ describe("accepting an invitation to start a business", () => {
       ...ACCEPT,
     });
     expect(accepted.status).toBe(201);
-    const { email, passwordToken } = accepted.body as { email: string; passwordToken: unknown };
+    const { email, signInToken } = accepted.body as { email: string; signInToken: unknown };
     expect(email).toBe("baraka@example.com");
-    if (typeof passwordToken !== "string") throw new Error("no password token");
+    if (typeof signInToken !== "string") throw new Error("no sign-in token");
     // Accepting signs nobody in.
     expect((await guest.request("GET", "/api/me")).status).toBe(401);
 
@@ -161,9 +161,14 @@ describe("accepting an invitation to start a business", () => {
     // The link proved the address, so the owner chooses a password with the token the browser was
     // handed, once, and signs in with it into their own business, getting set up (ADR-0018, 5).
     const owner = browser(api);
-    const chosen = { token: passwordToken, newPassword: "bahari beach password" };
+    const chosen = { token: signInToken, newPassword: "bahari beach password" };
     expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
     expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(400);
+    // The token worked once, either way: a password chosen with it ends its passkey sign-in.
+    const late = await browser(api).request("POST", "/api/auth/invitation/sign-in", {
+      token: signInToken,
+    });
+    expect(late.status).toBe(400);
     expect(
       (await signInWithPassword(owner, "baraka@example.com", "bahari beach password")).status,
     ).toBe(200);
@@ -253,11 +258,62 @@ describe("accepting an invitation to start a business", () => {
     });
     expect(accepted.status).toBe(201);
     // They already have a password, so they sign in with it: no token to choose another.
-    expect(accepted.body).toMatchObject({ passwordToken: null });
+    expect(accepted.body).toMatchObject({ signInToken: null });
     expect(await t.db.user.count({ where: { email: "admin@example.com" } })).toBe(1);
     const memberships = await t.db.membership.findMany({
       where: { user: { email: "admin@example.com" } },
     });
     expect(memberships.map((m) => m.role).sort()).toEqual(["admin", "owner"]);
+  });
+});
+
+describe("an invitation's first sign-in, to create a passkey", () => {
+  test("its token signs the browser in once, at the lowest level; a reset link's never does", async () => {
+    await defaults();
+    const c = await staff();
+    const before = api.email.sent.length;
+    await c.request("POST", "/api/invitations/businesses", { email: "baraka@example.com" });
+    const token = await tokenFor("baraka@example.com", before);
+    const accepted = await browser(api).request("POST", "/api/invitations/accept/business", {
+      token,
+      ...ACCEPT,
+    });
+    const { signInToken } = accepted.body as { signInToken: unknown };
+    if (typeof signInToken !== "string") throw new Error("no sign-in token");
+
+    // A reset link emailed to the same person is not an invitation: it signs nobody in.
+    const asked = api.email.sent.length;
+    await browser(api).request("POST", "/api/auth/request-password-reset", {
+      email: "baraka@example.com",
+    });
+    const reset = await api.email.resetTokenFor("baraka@example.com", asked);
+    const refused = browser(api);
+    expect(
+      (await refused.request("POST", "/api/auth/invitation/sign-in", { token: reset })).status,
+    ).toBe(400);
+    expect((await refused.request("GET", "/api/me")).status).toBe(401);
+
+    // The invitation's token signs in, once, as weakly as a password does, until a passkey proves it.
+    const owner = browser(api);
+    const signedIn = await owner.request("POST", "/api/auth/invitation/sign-in", {
+      token: signInToken,
+    });
+    expect(signedIn.status).toBe(200);
+    expect((await owner.request("GET", "/api/me")).status).toBe(200);
+    const user = await t.db.user.findUniqueOrThrow({ where: { email: "baraka@example.com" } });
+    expect(await t.db.session.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
+      signedInWith: "password",
+      provedAt: null,
+    });
+    const again = await browser(api).request("POST", "/api/auth/invitation/sign-in", {
+      token: signInToken,
+    });
+    expect(again.status).toBe(400);
+
+    // A passkey prompt cancelled there leaves the password: the same token still chooses one, which
+    // signs that session out, as every password reset does.
+    const chosen = { token: signInToken, newPassword: "bahari beach password" };
+    expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
+    expect((await owner.request("GET", "/api/me")).status).toBe(401);
   });
 });

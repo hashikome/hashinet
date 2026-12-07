@@ -12,7 +12,7 @@ import {
 } from "@/lib/passwords";
 
 /**
- * Choosing a password with a one-time token (a reset link, or an accepted invitation), then signing in
+ * Choosing a password with a reset link's one-time token, then signing in
  * with it (ADR-0018). Someone with an authenticator app confirms it's them next, on the sign-in page,
  * so setting a password never skips it.
  */
@@ -21,14 +21,11 @@ export function ChoosePassword({
   email,
   title,
   lead,
-  after,
 }: {
   token: string;
   email: string;
   title: string;
   lead: ReactNode;
-  /** Small print under the form; null for none. */
-  after: ReactNode | null;
 }) {
   const router = useRouter();
   const [password, setValue] = useState("");
@@ -94,7 +91,6 @@ export function ChoosePassword({
           {saved ? "Sign in" : "Save and sign in"}
         </button>
       </form>
-      {after === null ? null : <p className="auth-terms auth-rule">{after}</p>}
     </>
   );
 }

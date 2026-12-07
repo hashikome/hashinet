@@ -631,7 +631,8 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
 - [ ] Sign-in with a passkey or a password (ADR-0018), from the prototype approved on 7 December 2026.
   - [x] (2026-12-07) Implemented on `sign-in-password`: Better Auth's email-and-password sign-in in
     place of email codes, resets by emailed link, the "password changed" email, invitations ending
-    with Choose your password, Account and security's Password row, the password asked before the
+    with Create a passkey or Use a password instead (workspace shared sign-in pattern, invite-only),
+    Account and security's Password row, the password asked before the
     authenticator changes. Migration `20261207100000_password_sign_in`. Tests: sign-in and invitation
     integration; 239/239; walked at 390px (sign-in, wrong password, forgot, reset, account, change,
     authenticator setup).

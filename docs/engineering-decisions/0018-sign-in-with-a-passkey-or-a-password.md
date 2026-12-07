@@ -52,10 +52,17 @@ only to reset a password or confirm an address.
      usual. Someone with no password yet (a passkey only) gets one this way.
    - **Your password was changed:** for every change, reset or not; choosing a first password is not one.
    - No email confirms an address: an invitation's link, sent to that address, proves it.
-5. **An invitation ends with choosing a password.** Accepting creates the person and their membership,
-   then hands the browser that accepted it a one-time token for setting the first password; the
-   person chooses one and is signed in. Someone who already signs in to HashiNet is sent to sign in.
-   A passkey is added afterwards, from Account and security.
+5. **An invitation ends with how the person will sign in: a passkey first, or a password instead**
+   (the workspace's shared sign-in pattern, invite-only: a passkey is offered where a person chooses how
+   to sign in, never after a password sign-in). Accepting creates the person and their membership, then
+   hands the browser that accepted it one one-time token, which works once, either way:
+   - **Create a passkey:** the token signs that browser in (`POST /api/auth/invitation/sign-in`, a
+     session as weak as a password's), the passkey is registered there and proves the session, and any
+     password token left for the person is withdrawn. A cancelled prompt leaves the password path open.
+   - **Use a password instead:** the token sets the first password, as a reset link's does, and ends its
+     passkey sign-in; the person then signs in with it, through the authenticator once they have one.
+   Only an invitation's token signs in: a reset link's is stored under another name. Someone who already
+   signs in to HashiNet, with a password or a passkey, gets no token and is sent to sign in.
 6. **Protection is unchanged in kind** (ADR-0011, 9): a session signed in with a password alone is what
    one signed in with an email code was. A role that must protect its sign-in acts only from a session
    that used a passkey, the authenticator or a recovery code. Turning on, replacing or adding to the

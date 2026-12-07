@@ -11,6 +11,7 @@ import type { PrismaClient } from "../database/client.js";
 import type { EmailSender } from "../email/email-sender.js";
 import { letterheadOf } from "../email/layout.js";
 import { captureFailure } from "../observability/telemetry.js";
+import { invitationSignIn, invitationSignInIdentifier } from "./invitation-sign-in.js";
 import { passwordChangedEmail, passwordResetEmail, RESET_LINK_MINUTES } from "./password-emails.js";
 import { consumeResetEmail } from "./password-reset-budget.js";
 import { proofRequired, provedFor } from "./proof.js";
@@ -103,6 +104,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         "/sign-in/email": { window: 60, max: 5 },
         "/request-password-reset": { window: 60, max: 3 },
         "/reset-password": { window: 60, max: 5 },
+        "/invitation/sign-in": { window: 60, max: 5 },
         "/change-password": { window: 60, max: 5 },
         // Both check the password of someone who has one (ADR-0018, 6).
         "/two-factor/enable": { window: 60, max: 5 },
@@ -224,6 +226,13 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         // After hooks run for failures too, with the error as the result: a wrong code proves
         // nothing.
         if (ctx.context.returned instanceof APIError) return;
+        if (ctx.path === "/reset-password" && typeof ctx.body?.token === "string") {
+          // An invitation's token works once, either way: a password chosen with it ends its sign-in.
+          await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+            invitationSignInIdentifier(ctx.body.token),
+          );
+          return;
+        }
         if (ctx.path === "/change-password") {
           const changed = ctx.context.newSession?.user;
           if (changed) tell(passwordChangedEmail(changed.email, new Date(), letterhead));
@@ -267,6 +276,17 @@ export function createAuth({ config, db, email }: AuthDependencies) {
           where: { id: current.session.id, signedInWith: "password" },
           data: { signedInWith: proved, provedAt: new Date(), provedWith: proved },
         });
+        // Someone with no password who makes a passkey, as after an invitation, has no use for a
+        // password link still waiting: its token is withdrawn, so it sets nothing for the rest of
+        // its hour. A reset link's and an invitation's tokens are the only ones holding the bare id.
+        if (
+          proved === "passkey" &&
+          !(await db.account.findFirst({
+            where: { userId: current.user.id, password: { not: null } },
+          }))
+        ) {
+          await db.verification.deleteMany({ where: { value: current.user.id } });
+        }
       }),
     },
     plugins: [
@@ -280,6 +300,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
       // A passkey counts only with user verification (the device unlock), requested and checked
       // at registration and at every sign-in, so it is two factors whatever holds it
       // (ADR-0011, 9). It is bound to the web's host; WebAuthn allows `localhost` without HTTPS.
+      invitationSignIn(),
       passkey({
         rpID: new URL(config.frontendOrigin).hostname,
         rpName: "HashiNet",

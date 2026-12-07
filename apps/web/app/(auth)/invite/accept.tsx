@@ -9,7 +9,7 @@ import {
 } from "@hashinet/types";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
-import { ChoosePassword } from "@/components/people/choose-password";
+import { ChooseSignIn } from "@/components/people/choose-sign-in";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { ROLE_NAME } from "@/lib/nav";
 
@@ -41,10 +41,10 @@ const STEP_OF: Record<string, number> = {
 };
 
 /**
- * Accepting an invitation to start a business (prototype `inviteAccept`): you, the business and its
- * first venue, saved only at the end; then the owner chooses a password, as the link proved their
- * address (ADR-0018, 5), and is signed in. The token is in the link's fragment and goes to the API in
- * a request body, never in an address.
+ * Accepting an invitation (prototype `inviteAccept`, `teamJoin`). To start a business: you, the
+ * business and its first venue, saved only at the end. To join a team: the name. Then how the person
+ * will sign in, a passkey first or a password instead, as the link proved their address (ADR-0018, 5).
+ * The token is in the link's fragment and goes to the API in a request body, never in an address.
  */
 export function AcceptInvitation() {
   const [token, setToken] = useState<string | null>(null);
@@ -169,77 +169,59 @@ export function AcceptInvitation() {
   }
   if (!invite) return <AuthFrame>{null}</AuthFrame>;
 
-  if (created) {
-    const joined =
-      invite.kind === "platform_member"
-        ? "You're on HashiNet's team."
-        : invite.kind === "business_member"
-          ? `You're on ${invite.businessName ?? "the business"}'s team.`
-          : `${v.business} is created.`;
-    // Someone already on HashiNet signs in as they always do.
-    if (created.passwordToken === null) {
-      return (
-        <AuthFrame>
-          <h1>Sign in to carry on</h1>
-          <p className="lead">
-            {joined} Sign in as <b>{created.email}</b>, with your passkey or your password.
-          </p>
-          <a className="btn primary big" href="/sign-in">
-            Sign in
-          </a>
-        </AuthFrame>
-      );
-    }
+  const member = invite.kind === "platform_member" || invite.kind === "business_member";
+  const team =
+    invite.kind === "platform_member" ? "HashiNet" : (invite.businessName ?? "the business");
+  // Someone already on HashiNet signs in as they always do: no passkey offered, no password asked.
+  if (created && created.signInToken === null) {
     return (
       <AuthFrame>
-        <ChoosePassword
-          token={created.passwordToken}
-          email={created.email}
-          title="Choose your password"
-          lead={
-            <>
-              {joined} You&apos;ll sign in as <b>{created.email}</b>.
-            </>
-          }
-          after="You can add a passkey next, from Account and security."
-        />
+        <h1>Sign in to carry on</h1>
+        <p className="lead">
+          {member ? `You're on ${team}'s team.` : `${v.business} is created.`} Sign in as{" "}
+          <b>{created.email}</b>, with your passkey or your password.
+        </p>
+        <a className="btn primary big" href="/sign-in">
+          Sign in
+        </a>
       </AuthFrame>
     );
   }
 
-  // Joining a team, HashiNet's or a business's, asks only for a name.
-  if (invite.kind === "platform_member" || invite.kind === "business_member") {
-    const team =
-      invite.kind === "platform_member" ? "HashiNet" : (invite.businessName ?? "the business");
+  // Joining a team, HashiNet's or a business's, is one screen: the name, then how to sign in.
+  if (member) {
     const role = invite.role === null ? "" : ROLE_NAME[invite.role].toLowerCase();
     return (
       <AuthFrame>
-        <h1>Join {team}&apos;s team</h1>
-        <p className="lead">
-          You were invited as {/^[aeio]/.test(role) ? "an" : "a"} {role}, with <b>{invite.email}</b>
-          .
-        </p>
-        <form
-          className="form"
-          noValidate
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!v.name.trim()) return setErrors({ "person.name": "Your name is required." });
-            if (!token) return;
-            setBusy(true);
+        <ChooseSignIn
+          title={`Join ${team}'s team`}
+          lead={
+            <>
+              You were invited as {/^[aeio]/.test(role) ? "an" : "a"} {role}, with{" "}
+              <b>{invite.email}</b>.
+            </>
+          }
+          email={invite.email}
+          submitWords="Join the team"
+          token={async () => {
+            if (created) return created.signInToken;
+            if (!v.name.trim()) {
+              setErrors({ "person.name": "Your name is required." });
+              return false;
+            }
+            if (!token) return false;
             setErrors({});
             try {
-              setCreated(
-                await api.post<AcceptedInvitation>("/api/invitations/accept/member", {
-                  token,
-                  person: { name: v.name },
-                }),
+              const accepted = await api.post<AcceptedInvitation>(
+                "/api/invitations/accept/member",
+                { token, person: { name: v.name } },
               );
+              setCreated(accepted);
+              return accepted.signInToken;
             } catch (err) {
               if (err instanceof ApiRequestError && err.status === 404) setGone(true);
               else setErrors({ "person.name": messageOf(err) });
-            } finally {
-              setBusy(false);
+              return false;
             }
           }}
         >
@@ -250,6 +232,7 @@ export function AcceptInvitation() {
               className="input"
               autoComplete="name"
               value={v.name}
+              disabled={created !== null}
               onChange={(e) => setV((now) => ({ ...now, name: e.target.value }))}
               aria-invalid={errors["person.name"] ? true : undefined}
               aria-describedby={errors["person.name"] ? "inv-n-note" : undefined}
@@ -260,12 +243,35 @@ export function AcceptInvitation() {
               </div>
             ) : null}
           </div>
-          <button className="btn primary big" type="submit" disabled={busy}>
-            Join the team
-          </button>
-        </form>
+        </ChooseSignIn>
         <p className="auth-terms auth-rule">
           Not you, or not expecting this? Ignore it: nothing changes unless you join.
+        </p>
+      </AuthFrame>
+    );
+  }
+
+  // A business's invitation ends, once the business exists, with how its owner will sign in.
+  if (created) {
+    const signInToken = created.signInToken;
+    return (
+      <AuthFrame>
+        <ChooseSignIn
+          title="Choose how you'll sign in"
+          lead={
+            <>
+              {v.business} is created. You&apos;ll sign in as <b>{created.email}</b>.
+            </>
+          }
+          email={created.email}
+          submitWords="Save and sign in"
+          token={async () => signInToken}
+        >
+          {null}
+        </ChooseSignIn>
+        <p className="auth-terms auth-rule">
+          A passkey uses your device&apos;s fingerprint, face or screen lock, so there&apos;s
+          nothing to remember.
         </p>
       </AuthFrame>
     );
