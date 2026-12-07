@@ -11,6 +11,10 @@ scope, and HashiFi's team for everything, from evidence rather than prose.
 
 ## Decision
 
+- **A management tool, not a view of anyone's account** (owner, 7 December 2026): HashiNet's team
+  reads the platform's log, a business's owner and business managers its log, and a venue manager
+  their venues' part; operators have none. A person's own account history (sign-ins, changes to how
+  they sign in) is the account's, so auth's account page shows it for every product, never HashiNet.
 - **One append-only `audit_logs` table**, written in the same transaction as the change; if the
   audit write fails, the change rolls back. Rows are never edited or deleted by the application.
 - **Each row records:** time (database, UTC), actor (membership id and user id, or null for the
