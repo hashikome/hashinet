@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { KEY_ICON } from "@/components/people/key-icon";
 import { api } from "@/lib/api";
 import { addPasskey, cancelled, passkeysSupported } from "@/lib/passkeys";
 import {
@@ -125,7 +126,14 @@ export function ChooseSignIn({
         ) : (
           <>
             <button className="btn primary big" type="submit" disabled={busy}>
-              {busy ? "Waiting for your device…" : "Create a passkey"}
+              {busy ? (
+                "Waiting for your device…"
+              ) : (
+                <>
+                  {KEY_ICON}
+                  <span>Create a passkey</span>
+                </>
+              )}
             </button>
             <button
               className="btn secondary big"

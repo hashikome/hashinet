@@ -4,29 +4,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
+import { KEY_ICON } from "@/components/people/key-icon";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { cancelled, cancelPasskeyWait, passkeysSupported, signInWithPasskey } from "@/lib/passkeys";
 import { passwordRefusal, signInWithPassword } from "@/lib/passwords";
 
 type Step = "email" | "method" | "password" | "forgot" | "sent" | "totp" | "recover";
-
-const KEY_ICON = (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={1.6}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <circle cx="8" cy="15" r="4" />
-    <path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2" />
-  </svg>
-);
 
 /**
  * Sign-in (ADR-0018, ADR-0011 9): an email, then a passkey or a password; someone with an
