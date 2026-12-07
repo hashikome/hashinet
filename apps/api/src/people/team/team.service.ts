@@ -27,7 +27,7 @@ import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { memberInvitationEmail } from "../invitations/invitation-emails.js";
 import { INVITATION_HOURS, newInvitationToken } from "../invitations/invitation-token.js";
-import { invitationRecordOf, pending } from "../invitations/invitations.service.js";
+import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
 
@@ -132,7 +132,7 @@ export class TeamService {
     }
     // A new invitation replaces a pending one only where the inviter could revoke that one.
     const earlier = await this.db.invitation.findMany({
-      where: { ...pending(), email: input.email, ...workspace(staff) },
+      where: { ...listed(), email: input.email, ...workspace(staff) },
       select: { role: true, venueIds: true },
     });
     if (earlier.some((i) => !outranks(staff.role, i.role) || !reaches(staff, i.venueIds))) {
@@ -143,7 +143,7 @@ export class TeamService {
     const { token, digest } = newInvitationToken();
     const id = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
-        where: { ...pending(), email: input.email, ...workspace(staff) },
+        where: { ...listed(), email: input.email, ...workspace(staff) },
         data: { revokedAt: new Date() },
       });
       const created = await tx.invitation.create({
@@ -313,10 +313,10 @@ export class TeamService {
     return { id: member.id, role: member.role, venueIds: venues };
   }
 
-  /** A pending invitation in the reader's workspace, for a role below theirs, within their venues. */
+  /** A listed invitation in the reader's workspace, for a role below theirs, within their venues. */
   private async ownInvitation(staff: Principal, id: string) {
     const row = await this.db.invitation.findFirst({
-      where: { id, ...workspace(staff), ...pending() },
+      where: { id, ...workspace(staff), ...listed() },
     });
     if (!row) throw notFound();
     if (!outranks(staff.role, row.role)) throw outranked();
@@ -326,7 +326,7 @@ export class TeamService {
 
   private async pendingInvitations(staff: Principal): Promise<InvitationRecord[]> {
     const rows = await this.db.invitation.findMany({
-      where: { ...pending(), ...workspace(staff) },
+      where: { ...listed(), ...workspace(staff) },
       include: { invitedBy: { include: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "desc" },
     });

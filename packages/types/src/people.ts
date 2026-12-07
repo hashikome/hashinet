@@ -114,6 +114,9 @@ export interface InvitationRecord {
   invitedBy: string | null;
   createdAt: Timestamp;
   expiresAt: Timestamp;
+  /** Waiting: its link works until `expiresAt`. Lapsed: it didn't, and is listed 30 days more to be
+   * sent again. Accepted and revoked invitations are never listed. */
+  state: "waiting" | "lapsed";
 }
 
 export interface InvitationList {

@@ -4694,3 +4694,26 @@ body {
   object-fit: cover;
   flex: none;
 }
+/* A listed invitation (components/people/invitation-rows.tsx), as ntumie's: an initial, the email,
+   its role and dates, then its actions; on a phone the actions go under the text. */
+.inv-rows .inv-row {
+  justify-content: flex-start;
+}
+.inv-rows .inv-row > div:not(.actions) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inv-rows .inv-row .sub {
+  display: block;
+}
+@media (max-width: 600px) {
+  .inv-rows .inv-row {
+    flex-wrap: wrap;
+  }
+  .inv-rows .inv-row > .actions {
+    width: 100%;
+    padding-left: 44px;
+    justify-content: flex-start;
+  }
+}

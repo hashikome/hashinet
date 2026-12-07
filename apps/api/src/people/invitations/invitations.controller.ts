@@ -24,8 +24,8 @@ export class InvitationsController {
 
   @Get("businesses")
   @Can("business.read")
-  async pending(): Promise<InvitationList> {
-    return { invitations: await this.invitations.pendingBusinesses() };
+  async listed(): Promise<InvitationList> {
+    return { invitations: await this.invitations.listedBusinesses() };
   }
 
   @Post("businesses")

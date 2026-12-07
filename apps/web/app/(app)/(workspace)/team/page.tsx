@@ -8,6 +8,7 @@ import {
   type VenueRecord,
 } from "@hashinet/types";
 import { type FormEvent, useState } from "react";
+import { InvitationRows } from "@/components/people/invitation-rows";
 import { Dialog } from "@/components/ui/dialog";
 import { Button, CopyText, Field, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
@@ -91,50 +92,14 @@ export default function TeamPage() {
       {team.error ? <LoadFailed error={team.error} retry={team.reload} /> : null}
       {team.data?.invitations.length ? (
         <Panel title={`Invited, not joined yet · ${team.data.invitations.length}`}>
-          <Table
-            cols={[
-              ["Email"],
-              ["Role"],
-              ...(business ? ([["Venues"]] as [string][]) : []),
-              ["Link works until"],
-              [""],
-            ]}
-            rows={team.data.invitations.map((inv) => ({
-              key: inv.id,
-              cells: [
-                <CopyText key="e" text={inv.email} />,
-                ROLE_NAME[inv.role],
-                ...(business ? [venuesOf(inv.venueIds)] : []),
-                when(inv.expiresAt),
-                can("team.manage") ? (
-                  <div className="actions row-actions" key="a">
-                    <Button
-                      onClick={() =>
-                        act(
-                          () => api.post(`/api/team/invitations/${inv.id}/resend`),
-                          `A new link is on its way to ${inv.email}.`,
-                        )
-                      }
-                    >
-                      Resend
-                    </Button>
-                    <Button
-                      kind="danger"
-                      onClick={() =>
-                        act(
-                          () => api.delete(`/api/team/invitations/${inv.id}`),
-                          "Invitation revoked. Its link no longer works.",
-                        )
-                      }
-                    >
-                      Revoke
-                    </Button>
-                  </div>
-                ) : (
-                  ""
-                ),
-              ],
-            }))}
+          <InvitationRows
+            invitations={team.data.invitations}
+            roleOf={(inv) =>
+              `${ROLE_NAME[inv.role]}${business && inv.venueIds.length ? ` at ${venuesOf(inv.venueIds)}` : ""}`
+            }
+            base="/api/team/invitations"
+            mayAct={can("team.manage")}
+            act={act}
           />
         </Panel>
       ) : null}

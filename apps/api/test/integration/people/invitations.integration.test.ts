@@ -89,6 +89,46 @@ describe("inviting a business", () => {
   });
 });
 
+describe("lapsed invitations", () => {
+  test("stay listed 30 days to be sent again, then drop out; only a waiting one is accepted", async () => {
+    const c = await staff();
+    const before = api.email.sent.length;
+    await c.request("POST", "/api/invitations/businesses", { email: "late@example.com" });
+    const token = await tokenFor("late@example.com", before);
+    const lapse = (daysAgo: number) =>
+      t.db.invitation.updateMany({
+        where: { email: "late@example.com" },
+        data: { expiresAt: new Date(Date.now() - daysAgo * 86_400_000) },
+      });
+    const listed = async () =>
+      (
+        (await c.request("GET", "/api/invitations/businesses")).body as {
+          invitations: { id: string; email: string; state: string }[];
+        }
+      ).invitations.filter((i) => i.email === "late@example.com");
+
+    await lapse(2);
+    expect(await listed()).toMatchObject([{ state: "lapsed" }]);
+    // A lapsed link is never accepted.
+    const late = await browser(api).request("POST", "/api/invitations/accept/business", {
+      token,
+      ...ACCEPT,
+    });
+    expect(late.status).toBe(404);
+
+    // Sent again: a new link, waiting for 72 hours.
+    const [lapsed] = await listed();
+    const again = await c.request("POST", `/api/invitations/${lapsed?.id}/resend`);
+    expect(again.status).toBe(200);
+    expect(await listed()).toMatchObject([{ state: "waiting" }]);
+
+    // Lapsed for more than 30 days: no longer listed, and not deleted.
+    await lapse(31);
+    expect(await listed()).toEqual([]);
+    expect(await t.db.invitation.count({ where: { email: "late@example.com" } })).toBe(1);
+  });
+});
+
 describe("accepting an invitation to start a business", () => {
   test("creates the person, business, venue, packages and owner, then the owner signs in", async () => {
     await defaults();

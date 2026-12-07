@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Invitations show where the person will belong, in ntumie's rows (an initial, the email, "role · sent
+  … · expires …" or "lapsed …", Resend and a red Revoke, or Send again): a new business's owner on
+  Businesses, staff and members on Team and People. A lapsed invitation stays listed 30 days to be sent
+  again (`listed()`; each record says `waiting` or `lapsed`); accepted and revoked ones drop out, and
+  none is deleted. Only a waiting one can be accepted.
 - A business's members are its People (menu, page title and help); Team is HashiNet's own staff, and
   Accounts, every account across the platform, is auth's console: the same names in every product.
 - No recovery codes: getting back in is what auth (Zitadel) supports (ADR-0018, 10). The sign-in's

@@ -77,22 +77,22 @@ export class InvitationsService {
     @Inject(BETTER_AUTH) private readonly auth: Auth,
   ) {}
 
-  /** The pending invitations to start a business, newest first. */
-  async pendingBusinesses(): Promise<InvitationRecord[]> {
+  /** The invitations to start a business still listed (waiting, or lately lapsed), newest first. */
+  async listedBusinesses(): Promise<InvitationRecord[]> {
     const rows = await this.db.invitation.findMany({
-      where: { ...pending(), scope: "business", role: "owner", businessId: null },
+      where: { ...listed(), scope: "business", role: "owner", businessId: null },
       include: { invitedBy: { include: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "desc" },
     });
     return rows.map(invitationRecordOf);
   }
 
-  /** Invites someone to start a business. A pending invitation to the same email is replaced. */
+  /** Invites someone to start a business. A listed invitation to the same email is replaced. */
   async inviteBusiness(staff: Principal, email: string): Promise<InvitationRecord> {
     const { token, digest } = newInvitationToken();
     const row = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
-        where: { ...pending(), email, scope: "business", role: "owner", businessId: null },
+        where: { ...listed(), email, scope: "business", role: "owner", businessId: null },
         data: { revokedAt: new Date() },
       });
       const created = await tx.invitation.create({
@@ -118,15 +118,16 @@ export class InvitationsService {
       return created;
     });
     this.send(email, token);
-    const [record] = (await this.pendingBusinesses()).filter((r) => r.id === row.id);
+    const [record] = (await this.listedBusinesses()).filter((r) => r.id === row.id);
     if (!record) throw invitationGone();
     return record;
   }
 
   /** Sends a pending invitation again, with a new link; the old link stops working. */
   async resend(staff: Principal, id: string): Promise<InvitationRecord> {
+    // Waiting, or lapsed in the last 30 days: sending it again gives it a new link and 72 hours.
     const current = await this.db.invitation.findFirst({
-      where: { id, ...pending(), ...NEW_BUSINESS },
+      where: { id, ...listed(), ...NEW_BUSINESS },
     });
     if (!current) throw invitationGone();
     const { token, digest } = newInvitationToken();
@@ -150,7 +151,7 @@ export class InvitationsService {
       );
     });
     this.send(current.email, token);
-    const [record] = (await this.pendingBusinesses()).filter((r) => r.id === id);
+    const [record] = (await this.listedBusinesses()).filter((r) => r.id === id);
     if (!record) throw invitationGone();
     return record;
   }
@@ -158,7 +159,7 @@ export class InvitationsService {
   async revoke(staff: Principal, id: string): Promise<void> {
     await this.db.$transaction(async (tx) => {
       const revoked = await tx.invitation.updateMany({
-        where: { id, ...pending(), ...NEW_BUSINESS },
+        where: { id, ...listed(), ...NEW_BUSINESS },
         data: { revokedAt: new Date() },
       });
       if (revoked.count === 0) throw invitationGone();
@@ -424,10 +425,26 @@ export function invitationRecordOf(row: {
     invitedBy: row.invitedBy?.user.name ?? null,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
+    state: row.expiresAt.getTime() > Date.now() ? "waiting" : "lapsed",
   };
 }
 
 /** An invitation that can still be accepted. */
-export function pending(now = new Date()) {
+function pending(now = new Date()) {
   return { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } };
+}
+
+/** How long a lapsed invitation stays listed, to be sent again (owner, 7 December 2026). */
+const LAPSED_DAYS = 30;
+
+/**
+ * The invitations a list shows: waiting, or lapsed in the last 30 days, so they can be sent again.
+ * Accepted and revoked ones drop out; none is ever deleted. Only a waiting one can be accepted.
+ */
+export function listed(now = new Date()) {
+  return {
+    acceptedAt: null,
+    revokedAt: null,
+    expiresAt: { gt: new Date(now.getTime() - LAPSED_DAYS * 86_400_000) },
+  };
 }

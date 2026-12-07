@@ -1,21 +1,11 @@
 "use client";
 
-import type { BusinessList, InvitationList, InvitationRecord } from "@hashinet/types";
+import type { BusinessList, InvitationList } from "@hashinet/types";
 import { type FormEvent, useState } from "react";
+import { InvitationRows } from "@/components/people/invitation-rows";
 import { Dialog } from "@/components/ui/dialog";
-import {
-  Button,
-  CONDITION,
-  CopyText,
-  Field,
-  Head,
-  Panel,
-  Pill,
-  Table,
-  useToast,
-} from "@/components/ui/ui";
+import { Button, CONDITION, Field, Head, Panel, Pill, Table, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
-import { shortDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
@@ -72,44 +62,13 @@ export default function BusinessesPage() {
       />
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
       {list.data?.invitations.length ? (
-        <Panel title={`Invited, not started yet · ${list.data.invitations.length}`}>
-          <Table
-            cols={[["Owner's email"], ["Invited"], ["Link works until"], [""]]}
-            rows={list.data.invitations.map((inv: InvitationRecord) => ({
-              key: inv.id,
-              cells: [
-                <CopyText key="e" text={inv.email} />,
-                `${shortDate(inv.createdAt)}${inv.invitedBy ? ` by ${inv.invitedBy}` : ""}`,
-                when(inv.expiresAt),
-                mayInvite ? (
-                  <div className="actions row-actions" key="a">
-                    <Button
-                      onClick={() =>
-                        act(
-                          () => api.post(`/api/invitations/${inv.id}/resend`),
-                          `A new link is on its way to ${inv.email}`,
-                        )
-                      }
-                    >
-                      Resend
-                    </Button>
-                    <Button
-                      kind="danger"
-                      onClick={() =>
-                        act(
-                          () => api.delete(`/api/invitations/${inv.id}`),
-                          "Invitation revoked. Its link no longer works.",
-                        )
-                      }
-                    >
-                      Revoke
-                    </Button>
-                  </div>
-                ) : (
-                  ""
-                ),
-              ],
-            }))}
+        <Panel title={`Invited to start a business · ${list.data.invitations.length}`}>
+          <InvitationRows
+            invitations={list.data.invitations}
+            roleOf={() => "Owner of a new business"}
+            base="/api/invitations"
+            mayAct={mayInvite}
+            act={act}
           />
         </Panel>
       ) : null}
