@@ -169,7 +169,7 @@ export class MeController {
 
   /**
    * Removes the authenticator app for someone who lost it, confirmed with the passkey that stays and
-   * goes on protecting their sign-in. Without a passkey, support resets it (`SignInResetService`).
+   * goes on protecting their sign-in. Without one, support removes it, in auth's console (ADR-0018).
    */
   @Post("authenticator/remove")
   @HttpCode(200)

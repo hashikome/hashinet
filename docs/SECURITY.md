@@ -26,11 +26,9 @@ by the session: one that signed in with a password alone reaches only Account an
 owner or manager may get set up for their first 7 days, without anything sellable). Once someone
 has an authenticator it is asked for at every password sign-in, a reset included, and no device is
 trusted to skip it. Turning it on and replacing it also ask for the password of someone who has
-one. There are no recovery codes: a lost phone means a passkey, or support's Reset sign-in, by
-HashiNet's admin and managers after confirming by phone that it's the person, for HashiNet's team
-below them and businesses' owners; it signs the person out everywhere and is audited, and "every way
-in" also clears the password, so only the emailed link gets back in. The person is emailed what was
-done either way, and support never sets a password (ADR-0018, 10). Changing protection, and adding to protection someone already
+one. There are no recovery codes: a lost phone means a passkey, and a second factor is replaced only
+by another second factor, never by email. HashiNet has no support tools for accounts: resetting a
+sign-in is auth's console's, once HashiNet moves onto auth (ADR-0018, 10). Changing protection, and adding to protection someone already
 has, need proof, and the session records when and with which factor (`sessions.proved_at`, `proved_with`). Each change accepts only
 some factors (`apps/api/src/core/auth/proof.ts`, ADR-0011 §9): removing a passkey or adding a factor takes
 any, for 2 hours; replacing the authenticator takes its current code, and removing it takes the

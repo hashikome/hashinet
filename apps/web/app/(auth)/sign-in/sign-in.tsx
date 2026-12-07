@@ -284,7 +284,7 @@ export function SignIn() {
           >
             contact support
           </a>
-          : once they&apos;ve confirmed it&apos;s you, they remove the app.
+          .
         </p>
       </AuthFrame>
     );
@@ -337,13 +337,10 @@ export function SignIn() {
         </p>
         <p>
           <b>Lost your phone with the authenticator app?</b> Sign in with a passkey instead, and
-          remove the app in Account and security. No passkey? Contact HashiNet&apos;s support: once
-          they&apos;ve confirmed it&apos;s you, they remove the app, and you set up a new one.
+          remove the app in Account and security. No passkey? Contact HashiNet&apos;s support.
         </p>
         <p>
-          <b>Lost every way in, or a new email?</b> Contact HashiNet&apos;s support. Once
-          they&apos;ve confirmed it&apos;s you, they remove your passkeys, authenticator app and
-          password, and email you a link to set a new one.
+          <b>Lost every way in, or a new email?</b> Contact HashiNet&apos;s support.
         </p>
         <p>
           <a className="link" href={`mailto:${SUPPORT_EMAIL}?subject=Help%20signing%20in`}>

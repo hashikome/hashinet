@@ -109,9 +109,6 @@ const POLICY = {
   "issue.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
   "issue.work": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
   "team.manage": [...PLATFORM_STAFF, ...BUSINESS_MANAGERS],
-  // Support's step for someone who can't get back in (ADR-0018): HashiNet's admin and managers, for
-  // their team below them and businesses' owners (people/team/sign-in-reset.service.ts).
-  "signin.reset": PLATFORM_STAFF,
   // A venue's way to serving guests (ADR-0013, 2): its owner says how the router should come;
   // HashiNet's admin and managers agree the package, record its payment and schedule the setup.
   "onboarding.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],

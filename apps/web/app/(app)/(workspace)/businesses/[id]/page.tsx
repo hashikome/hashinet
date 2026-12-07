@@ -2,11 +2,10 @@
 
 import type { BusinessDetail, IssueList } from "@hashinet/types";
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
-import { ResetSignInDialog } from "@/components/people/reset-sign-in";
+import { use, useEffect } from "react";
 import { AccessFact, ServiceAccessPanels } from "@/components/platform/service-access";
 import { BusinessMark } from "@/components/ui/icons";
-import { CopyText, Panel, Pill, Table, useToast } from "@/components/ui/ui";
+import { CopyText, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import { issueTitle, venueStatus } from "@/lib/issues";
@@ -23,8 +22,6 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params);
   const { me } = useSession();
   const can = useCan();
-  const toast = useToast();
-  const [resetting, setResetting] = useState(false);
   const data = useLoad("business", async () => {
     const [business, issues] = await Promise.all([
       api.get<BusinessDetail>(`/api/businesses/${id}`),
@@ -51,10 +48,6 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
   }
   if (!data.data || !b) return crumb;
   const open = data.data.issues?.issues ?? [];
-  // The owner's membership, for support's sign-in reset.
-  const ownerSeat = b.owner
-    ? (b.people.find((p) => p.role === "owner" && p.email === b.owner?.email) ?? null)
-    : null;
 
   return (
     <>
@@ -85,23 +78,6 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
                         </>
                       ) : null}
                     </span>
-                    {ownerSeat && can("signin.reset") ? (
-                      <span className="sub">
-                        <button className="link" type="button" onClick={() => setResetting(true)}>
-                          Reset sign-in
-                        </button>
-                      </span>
-                    ) : null}
-                    {resetting && ownerSeat ? (
-                      <ResetSignInDialog
-                        person={ownerSeat}
-                        onClose={() => setResetting(false)}
-                        onDone={(said) => {
-                          setResetting(false);
-                          toast(said);
-                        }}
-                      />
-                    ) : null}
                   </>
                 ) : (
                   <span className="muted">Not accepted yet</span>

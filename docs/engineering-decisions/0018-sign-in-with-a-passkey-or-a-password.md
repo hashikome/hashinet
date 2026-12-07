@@ -1,8 +1,8 @@
 # ADR-0018: Sign-in with a passkey or a password, on Better Auth inside HashiNet
 
 Status: accepted, 7 December 2026, by the owner, from the approved prototype
-(`prototypes/hearth-design/prototype`, amendments of 7 December; no recovery codes and support's
-Reset sign-in, point 10, the same day) and the sign-in pattern every
+(`prototypes/hearth-design/prototype`, amendments of 7 December; getting back in without recovery
+codes, point 10, the same day) and the sign-in pattern every
 Hashikome product now follows (workspace `plans/shared-identity/README.md`, M4). Replaces ADR-0007
 (sign-in with email codes on Better Auth), now removed; its choice is listed below.
 
@@ -87,37 +87,21 @@ only to reset a password or confirm an address.
 10. **Getting back in is what auth (Zitadel) supports; no recovery codes** (owner, 7 December 2026,
     workspace `plans/shared-identity/README.md`): codes must be kept somewhere and found years later,
     which few people manage, and Zitadel offers none.
-    - **Everything short of losing every second factor is the person's own, in the app** (owner,
-      7 December 2026): a forgotten password by the emailed link (the second factor still asked
-      after it); a lost passkey or authenticator replaced with the other one (another passkey, or
-      the app); the password changed. A second factor (a passkey or the app) is replaced only by
-      another second factor or by support, never by email: otherwise the inbox alone would open the
-      account, which Zitadel also refuses. Support is for the rest: someone left with no second
-      factor (their only passkey or app lost), and every way in.
-    - **Lost a passkey:** another passkey, or the password; someone without one, or who forgot it,
-      resets it by the emailed link. A reset is a link only, never a code to type.
-    - **Lost the authenticator app:** sign in with a passkey and remove the app in Account and
-      security, or support removes it.
-    - **Lost every way in:** support removes the passkeys, the app and the password, then a link to
-      set a new password is emailed; only that link gets the person back in, so an old password
-      someone else holds can't add a factor of its own first.
-    - **Support's step** is Reset sign-in (`POST /api/team/:membershipId/sign-in-reset`): HashiNet's
-      admin and managers, for HashiNet's team below them and a business's owner, never themselves or
-      anyone holding a platform role at or above theirs, and only after confirming by phone that it's
-      the person. It removes the authenticator app, or every way in, signs the person out
-      everywhere, and is recorded in the audit log; nothing is removed unless the reset email was
-      handed to the sender. The person is always told: "Your authenticator app was removed", or "Your
-      sign-in was reset" with the link, each saying to email support at once if they didn't ask.
-      Support never sets a password: the person makes every change from the link. After the move to
-      auth, it is support's job in auth's admin panel.
-    - **Only the platform resets a sign-in or changes an email address** (owner, 7 December 2026): a
-      person belongs to the platform, one account with a membership in each business (8), so a
-      business manages memberships (invites, roles, removal) and never someone's sign-in, which
-      may open other businesses, HashiNet's team, and later other Hashikome products.
-    - **HashiNet keeps only what belongs to HashiNet** (owner, 7 December 2026): memberships, roles,
-      venues and its own sign-in screens. Managing accounts (finding any person, resetting a sign-in,
-      changing an email) is auth's service and console, scheduled there for every product; HashiNet
-      builds no more of it. Reset sign-in stays as it is until the move, then goes.
+    - **Everything short of losing every second factor is the person's own, in the app**: a
+      forgotten password by the emailed link, a link only, never a code (the second factor still
+      asked after it); a lost passkey or authenticator replaced with the other one (another passkey,
+      or the app); the password changed. For anyone whose sign-in needs a second factor (HashiNet's
+      team, owners and managers, and anyone who turned the app on), a second factor is replaced only
+      by another or by support, never by email: otherwise the inbox alone would open the account,
+      which Zitadel also refuses. Someone on a password alone can still add their first passkey.
+    - **Support is the platform's, in auth's admin panel and console, never a product's**: a person
+      belongs to the platform, one account with a membership in each business (8), so finding any
+      person, resetting a sign-in and changing an email address are auth's, built once for every
+      product. HashiNet keeps only what belongs to HashiNet: memberships, roles, venues and its own
+      sign-in screens. It has no support tools of its own, and none as a stopgap: until HashiNet
+      moves onto auth, someone who loses every second factor, or every way in, can't be let back in
+      (the owner accepted this while HashiNet has few people, and moves before it has many). Staff
+      keep two ways in meanwhile: a synced passkey and the app, or two passkeys.
 
 ## What must hold
 

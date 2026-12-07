@@ -11,7 +11,7 @@ import { cancelled, passkeysSupported, signInWithPasskey } from "@/lib/passkeys"
 
 /**
  * Lost the phone with the app: remove it, confirmed with the passkey that stays. Without a passkey,
- * HashiNet's support removes it once they've confirmed it's the person (ADR-0018).
+ * it's support's, in auth's console once HashiNet moves there (ADR-0018).
  */
 export function RemoveApp({
   hasPasskey,
@@ -29,8 +29,7 @@ export function RemoveApp({
       <Dialog label="No code to replace it with" onClose={onClose} alert>
         <h2>No code to replace it with?</h2>
         <p className="muted">
-          Without a code from the app or a passkey, HashiNet&apos;s support removes the app once
-          they&apos;ve confirmed it&apos;s you; then you set up a new one.
+          Without a code from the app or a passkey, contact HashiNet&apos;s support.
         </p>
         <div className="dialog-actions">
           <a

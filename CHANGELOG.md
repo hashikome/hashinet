@@ -6,18 +6,16 @@
   "Use a recovery code", the codes after setting up the authenticator and Account and security's
   Recovery codes row are gone; their routes are refused, and sessions that used one count as a
   password's (`20261207200000_no_recovery_codes`). Replacing the authenticator takes its current
-  code only. A lost phone means a passkey, or support: HashiNet's admin and managers get Reset
-  sign-in on their Team page and a business's owner, removing the authenticator app or every way in
-  (passkeys, the app and the password, then a reset link emailed), after confirming by phone that it's the person;
-  the person is signed out everywhere, emailed what was done ("Your authenticator app was removed",
-  or "Your sign-in was reset" with a link to choose a new password), and it is audited
-  (`signin.reset`).
+  code only. A lost phone means a passkey; a second factor is replaced only by another, never by
+  email. Support for accounts is auth's console, once HashiNet moves onto it: the Reset sign-in
+  released in hashinet-09a341d for HashiNet's admin and managers is removed, with its route, emails
+  and buttons, as no product keeps support tools of its own.
 - A bill is overdue from the day after its due date, as the grace period always counted: the access
   rule's `overdueSince`, the access emails, the reminder and the web now all say so ("overdue since
   8 October" for a bill due by 7 October), where the reminder and the rest named the due date itself.
 - Sign-in is a passkey or a password, as approved in the prototype (ADR-0018, replacing ADR-0007's
   email codes): email, then Use a passkey or Use your password, then the authenticator app for whoever
-  has one, or a recovery code. A forgotten password is reset by an emailed link to `/reset-password`
+  has one. A forgotten password is reset by an emailed link to `/reset-password`
   (its token in the fragment, stored hashed, once, for an hour; only to active members, five per person
   per fifteen minutes; signs out everywhere), and every change of password is emailed. An invitation
   ends with how the person will sign in, Create a passkey first or Use a password instead, from one

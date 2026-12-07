@@ -31,13 +31,9 @@ export class CapturingEmailSender implements EmailSender {
     throw new Error(`no email matching ${subject} reached ${to}`);
   }
 
-  /** The token in the newest reset link sent to `to`, by a reset email or support's sign-in reset. */
+  /** The token in the newest reset link sent to `to`. */
   async resetTokenFor(to: string, after = 0): Promise<string> {
-    const mail = await this.waitFor(
-      to,
-      /Reset your HashiNet password|Your HashiNet sign-in was reset/,
-      after,
-    );
+    const mail = await this.waitFor(to, /Reset your HashiNet password/, after);
     const token = mail.text.match(/reset-password#token=([^\s)&]+)/)?.[1] ?? null;
     if (token === null) throw new Error(`no reset link in the email to ${to}`);
     return decodeURIComponent(token);

@@ -556,7 +556,7 @@ const QUESTIONS: Question[] = [
     for: [...MANAGERS, ...PLATFORM],
     area: "Your account",
     q: "I lost the phone with my authenticator",
-    a: "Sign in with your passkey and remove the app in Account and security, then set it up again on your new phone. No passkey? Contact HashiNet's support: once they've confirmed it's you, they remove the app, and you set up a new one when you next sign in.",
+    a: "Sign in with your passkey and remove the app in Account and security, then set it up again on your new phone. No passkey? Contact HashiNet's support.",
   },
   {
     for: PLATFORM,

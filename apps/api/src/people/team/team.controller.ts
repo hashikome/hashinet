@@ -4,16 +4,12 @@ import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
-import { SignInResetService, signInResetInput } from "./sign-in-reset.service.js";
 import { changeRoleInput, inviteMemberInput, TeamService } from "./team.service.js";
 
 /** A workspace's team, HashiNet's or a business's: its people and pending invitations, by rank. */
 @Controller("api/team")
 export class TeamController {
-  constructor(
-    private readonly team: TeamService,
-    private readonly signIn: SignInResetService,
-  ) {}
+  constructor(private readonly team: TeamService) {}
 
   @Get()
   @Can("team.read")
@@ -66,17 +62,5 @@ export class TeamController {
     @Param("membershipId", idParam()) membershipId: string,
   ) {
     await this.team.remove(staff, membershipId);
-  }
-
-  /** Support resets a person's sign-in, for HashiNet's team below the reader or a business's owner. */
-  @Post(":membershipId/sign-in-reset")
-  @HttpCode(204)
-  @Can("signin.reset")
-  async resetSignIn(
-    @CurrentPrincipal() staff: Principal,
-    @Param("membershipId", idParam()) membershipId: string,
-    @Body() body: unknown,
-  ) {
-    await this.signIn.reset(staff, membershipId, parseInput(signInResetInput, body));
   }
 }
