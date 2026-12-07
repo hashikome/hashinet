@@ -345,10 +345,11 @@ join it.
 ### Emails
 
 Every email takes the workspace's email standard (`workspace/templates/email.md`) through one layout,
-`apps/api/src/core/email/layout.ts`, approved in `prototypes/emails` (owner, 7 December 2026). The HTML
-and its plain-text twin go out together, saying the same in the same order; the plain text writes each
-address after its words. No colours of the email's own, so the mail app's light or dark theme shows
-through, and the mail app's default font: only the logo (the ring on its midnight tile, a hosted PNG at
+`apps/api/src/core/email/layout.ts`, approved by the owner on 7 December 2026; each email is a screen
+of the product prototype (`#<person>-email-<id>`). The HTML and its plain-text twin go out together,
+saying the same in the same order; the plain text writes each address after its words. No colours of
+the email's own, so the mail app's light or dark theme shows through, and the mail app's default font:
+only the logo (the ring on its midnight tile, a hosted PNG at
 `/email/logo.png` with the name beside it) and the one action, in ember with midnight text, carry
 colour. The order: the logo; the day the email is about, over its headline; a lead; items, each a
 linked name (an invoice's number, to Billing) over one line of detail; at most one action, full width

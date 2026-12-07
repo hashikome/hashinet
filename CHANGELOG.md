@@ -16,7 +16,7 @@
   gone, and the per-person budget now counts reset emails. Seeded people sign in with
   `hashinet dev password`; `bun run router-sim link` prints the latest reset link.
 
-- Emails take the workspace email standard, as approved in `prototypes/emails`: one layout
+- Emails take the workspace email standard, as approved in the product prototype: one layout
   (`core/email/layout.ts`) draws every email as HTML and its plain-text twin, sent together, with the
   logo, a dated headline, linked items, one action, and the footer (who it was sent to and why, Email
   support, the sign-off with HashiNet's address and the company's copyright). The sender is named
