@@ -642,6 +642,18 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     light and dark. 243/243. No lockout: an infrastructure rate limit slows guessing (owner).
   - [ ] Released, and accepted live: production's first admin sets a password with Forgot your
     password, or signs in with their passkey; an invitation ends with a passkey on a real phone.
+- [ ] No recovery codes; getting back in is what auth (Zitadel) supports (owner, 7 December 2026,
+  workspace `plans/shared-identity/README.md`, 0c76605). Prototype amended (AMENDMENTS 15 to 18),
+  waiting for the owner's approval; then, in one slice:
+  - remove recovery codes from the API (the two-factor plugin's backup-code routes refused, the
+    `recovery_code` sign-in method and its proof dropped, by migration) and the web (the sign-in
+    step, the codes after setup, Account and security's row), with their tests and help;
+  - lost authenticator: Confirm it's you offers a passkey or support; Account and security removes
+    the app with a passkey;
+  - support's Reset sign-in for HashiNet's admin and manager, on their Team page and a business's
+    owner: remove the authenticator app, or every way in (passkeys and app, then a reset link
+    emailed), signing the person out and recording it in the audit log;
+  - ADR-0018 and ADR-0011 rule 9 rewritten to match, and SECURITY.md.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
