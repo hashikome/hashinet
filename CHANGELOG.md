@@ -12,11 +12,12 @@
   per fifteen minutes; signs out everywhere), and every change of password is emailed. An invitation
   ends with how the person will sign in, Create a passkey first or Use a password instead, from one
   one-time token handed to the browser that accepted it (a passkey signs in through
-  `POST /api/auth/invitation/sign-in`, which takes no reset link's token); someone who already signs in
-  is sent to sign in. Account and security gains a Password row (Change,
-  or Set a password by email), and turning on or replacing the authenticator or making new recovery
-  codes asks for the password. Passwords are 12 to 128 characters; password sign-ins are limited per
-  client address. Sessions signed in with an email code count as password sessions
+  `POST /api/auth/invitation/sign-in`, which takes no reset link's token and never signs past an
+  authenticator app); someone who already signs in is sent to sign in. Account and security gains a
+  Password row (Change, or Set a password by email), and turning on or replacing the authenticator or
+  making new recovery codes asks for the password. Passwords are 12 to 128 characters; password
+  sign-ins are limited per client address, with no lockout; auth routes take tokens from request
+  bodies only. Sessions signed in with an email code count as password sessions
   (`20261207100000_password_sign_in`); the sign-in code email, its budget and the email-code routes are
   gone, and the per-person budget now counts reset emails. Seeded people sign in with
   `hashinet dev password`; `bun run router-sim link` prints the latest reset link.

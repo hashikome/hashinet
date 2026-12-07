@@ -62,7 +62,9 @@ only to reset a password or confirm an address.
    - **Use a password instead:** the token sets the first password, as a reset link's does, and ends its
      passkey sign-in; the person then signs in with it, through the authenticator once they have one.
    Only an invitation's token signs in: a reset link's is stored under another name. Someone who already
-   signs in to HashiNet, with a password or a passkey, gets no token and is sent to sign in.
+   signs in to HashiNet, with a password, a passkey or an authenticator app (whose code a sign-in by
+   token would skip), gets no token and is sent to sign in. Tokens are read from request bodies
+   only, never from an address.
 6. **Protection is unchanged in kind** (ADR-0011, 9): a session signed in with a password alone is what
    one signed in with an email code was. A role that must protect its sign-in acts only from a session
    that used a passkey, the authenticator or a recovery code. Turning on, replacing or adding to the

@@ -7,10 +7,14 @@ Everyone signs in with their email and a passkey, or a password, through Better 
 sign-up: `bun run platform:bootstrap` creates the platform's first admin, who sets a password with
 Forgot your password, and an invitation is the only other way in
 ([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)); accepting one hands the
-browser that accepted it a one-time token for choosing the first password. Passwords are 12 to 128
-characters, hashed with scrypt; a wrong password and an unknown address get the same answer.
-Password sign-ins are limited to five a minute per client address (resolved through
-`TRUSTED_PROXIES`), without locking the account. A reset link goes only to someone with an active
+browser that accepted it, for someone new, one one-time token that either signs it in to create a
+passkey (`POST /api/auth/invitation/sign-in`, a session as weak as a password's until the passkey
+proves it) or sets the first password; never for someone with a password, a passkey or an
+authenticator app, and no reset link's token signs in. Tokens are taken from request bodies only.
+Passwords are 12 to 128 characters, hashed with scrypt; a wrong password and an unknown address get
+the same answer. Password sign-ins are limited to five a minute per client address (resolved
+through `TRUSTED_PROXIES`), and repeated tries are slowed by a rate limit at the infrastructure level
+in front of HashiNet, without locking the account. A reset link goes only to someone with an active
 membership, at most five per person per fifteen minutes, and every caller gets the same answer; it
 lives in the link's fragment, works once for an hour, is stored hashed, and setting the password
 signs the person out everywhere. Every change of password is emailed to the person. Only the Better
@@ -22,8 +26,8 @@ by the session: one that signed in with a password alone reaches only Account an
 owner or manager may get set up for their first 7 days, without anything sellable). Once someone
 has an authenticator it is asked for at every password sign-in, a reset included, and no device is
 trusted to skip it. Turning it on, replacing it and making new recovery codes also ask for the
-password of someone who has one. Changing protection, and adding to protection someone already has, need proof, and the session
-records when and with which factor (`sessions.proved_at`, `proved_with`). Each change accepts only
+password of someone who has one. Changing protection, and adding to protection someone already
+has, need proof, and the session records when and with which factor (`sessions.proved_at`, `proved_with`). Each change accepts only
 some factors (`apps/api/src/core/auth/proof.ts`, ADR-0011 §9): removing a passkey or adding a factor takes
 any, for 2 hours; new recovery codes take a passkey or the authenticator, for 2 hours; replacing the
 authenticator takes its current code or a recovery code, and removing it takes the passkey that

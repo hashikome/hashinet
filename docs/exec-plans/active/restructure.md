@@ -54,7 +54,7 @@ those land in their final homes (`sales/payments/providers/`, `sales/sms/provide
   `ROOT` one folder deeper and the two strings naming the sim's own path; `guest-test` 22/22 before
   and after a hub restart that runs the relay from the new path.
 - [x] (2026-11-28) M13 `core/` imports no area. Sign-in infrastructure (Better Auth, its HTTP
-  handler, sign-in codes, which factors a change accepts) to `core/auth/`, the account API to
+  handler, password links, which factors a change accepts) to `core/auth/`, the account API to
   `people/account/`; what a business's service access allows (`sellingStopped`, `pauseOf`) to
   `core/access/service-pause.ts`; the live hub to `network/live/`; the upload helper to `guest/brand/`;
   IPv4 arithmetic to `core/net/`; the router and venue records to their areas (`router-record.ts`,

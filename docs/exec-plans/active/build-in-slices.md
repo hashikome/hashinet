@@ -636,8 +636,12 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     authenticator changes. Migration `20261207100000_password_sign_in`. Tests: sign-in and invitation
     integration; 239/239; walked at 390px (sign-in, wrong password, forgot, reset, account, change,
     authenticator setup).
-  - [ ] finish-work's reviews (code, security), the owner's go to push, release, and acceptance live:
-    production's first admin sets a password with Forgot your password, or signs in with their passkey.
+  - [x] (2026-12-07) finish-work: code and security reviews, their findings fixed (no invitation
+    sign-in past an authenticator app, tokens from request bodies only, the passkey's withdrawal of
+    password links tested, ADR-0004 in Account and security's flow); design checked at 1440 and 390,
+    light and dark. 243/243. No lockout: an infrastructure rate limit slows guessing (owner).
+  - [ ] Released, and accepted live: production's first admin sets a password with Forgot your
+    password, or signs in with their passkey; an invitation ends with a passkey on a real phone.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
