@@ -79,3 +79,21 @@ only to reset a password or confirm an address.
 The separation of identity from memberships is what lets HashiNet move to Zitadel (M4): Better Auth's
 part moves, memberships stay. The methods are Zitadel's (passkey, password with a TOTP second factor,
 recovery codes, a reset link), so people keep them. Revisit this record then.
+
+The move follows the owner's identity decisions of 7 December 2026 (workspace
+`plans/shared-identity/README.md`, "Decisions"):
+
+- HashiNet keeps its own sign-in screens, and its web talks only to its API, as now. The API calls
+  auth.hashikome.com server to server for everything about the account (checking a password, passkey
+  or authenticator code, lockout, creating an account, confirming an email, resets); Better Auth's
+  part then goes.
+- No single sign-on with other products, ever. Behind HashiNet a person has one account shared with
+  the other products they are given, never named as Hashikome's or Shikome Technology's on HashiNet's
+  screens.
+- Nobody signs in with an unconfirmed email. Every HashiNet account already has one: an invitation's
+  link proves it, and `platform:bootstrap` is run by HashiNet's own team.
+- To settle at the move, as these differ from today: lockout is auth's then, so point 7's "no lockout"
+  holds only while HashiNet runs Better Auth; passkeys are bound to `hashinet.hashikome.com` and work
+  on other products only if the move binds them to `hashikome.com`, so passkeys made before it would be
+  added again; and the steps around auth's checks (email confirmed, second factor, what comes next)
+  wait on the sign-in service the workspace plan leaves open. HashiNet adds no copies of them.
