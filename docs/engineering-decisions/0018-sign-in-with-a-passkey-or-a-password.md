@@ -87,6 +87,12 @@ only to reset a password or confirm an address.
 10. **Getting back in is what auth (Zitadel) supports; no recovery codes** (owner, 7 December 2026,
     workspace `plans/shared-identity/README.md`): codes must be kept somewhere and found years later,
     which few people manage, and Zitadel offers none.
+    - **Everything short of a total lockout is the person's own, in the app** (owner, 7 December
+      2026): a forgotten password by the emailed link (the authenticator still asked after it);
+      passkeys added and removed, the authenticator turned on, replaced or removed (with a passkey),
+      and the password changed, each with proof first. Email alone never removes the authenticator:
+      that would leave the account resting on the inbox alone, as Zitadel also refuses. Support is
+      for the rest: a lost authenticator with no passkey, and every way in.
     - **Lost a passkey:** another passkey, or the password; someone without one, or who forgot it,
       resets it by the emailed link. A reset is a link only, never a code to type.
     - **Lost the authenticator app:** sign in with a passkey and remove the app in Account and
