@@ -647,6 +647,16 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   from the API, the database and the web; replacing the authenticator takes its current code; a lost
   phone points to a passkey or support. The Reset sign-in released with it is removed again (owner:
   no support tools in products, not even as a stopgap; support is auth's console). Accepted live next.
+- [ ] Invitations where the person will belong, and Accounts (owner, 7 December 2026, workspace
+  `plans/shared-identity/README.md` 11a6f3d and 837dcaa; prototype AMENDMENTS 24 and 25):
+  - the built web already shows a new business's owner on Businesses and members and staff on
+    People and Team, with no Invitations page; their rows take ntumie's shape (an initial, the
+    email, "role · sent … · expires …" or "lapsed", Resend and a red Revoke, or Send again);
+  - lapsed invitations stay listed 30 days to be sent again (the figure is the owner's to fix);
+    accepted and revoked ones drop out; the one invitations table is never deleted from;
+  - the menu's Platform group moves below Services;
+  - Accounts, view-only with Sign out of HashiNet, opening in place, and finding a waiting
+    invitation by email: built when HashiNet moves onto auth, reading auth's API.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
