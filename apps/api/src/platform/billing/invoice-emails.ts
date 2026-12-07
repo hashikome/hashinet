@@ -1,5 +1,6 @@
 import type { InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
+import { addDays } from "../../core/time/business-day.js";
 import {
   BLANK,
   composeEmail,
@@ -134,7 +135,7 @@ export function reminderEmail(
       items: owed.map((i) =>
         invoiceItem(
           i,
-          `${invoiceSubject(i)} · ${tsh(i.dueTsh)} · ${i.state === "overdue" ? "overdue since" : "due by"} ${longDay(i.dueOn)}`,
+          `${invoiceSubject(i)} · ${tsh(i.dueTsh)} · ${i.state === "overdue" ? `overdue since ${longDay(addDays(i.dueOn, 1))}` : `due by ${longDay(i.dueOn)}`}`,
         ),
       ),
       paragraphs: [

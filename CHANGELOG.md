@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A bill is overdue from the day after its due date, as the grace period always counted: the access
+  rule's `overdueSince`, the access emails, the reminder and the web now all say so ("overdue since
+  8 October" for a bill due by 7 October), where the reminder and the rest named the due date itself.
 - Sign-in is a passkey or a password, as approved in the prototype (ADR-0018, replacing ADR-0007's
   email codes): email, then Use a passkey or Use your password, then the authenticator app for whoever
   has one, or a recovery code. A forgotten password is reset by an emailed link to `/reset-password`

@@ -25,7 +25,7 @@ describe("service access by a business's bills", () => {
     expect(accessByBills([AUGUST_ON_TIME, SEPTEMBER], "2026-11-03")).toEqual({
       access: "grace_period",
       since: "2026-10-08",
-      overdueSince: "2026-10-07",
+      overdueSince: "2026-10-08",
       overdueTsh: 6_140,
       lateBefore: false,
       pausesOn: null,
@@ -40,7 +40,7 @@ describe("service access by a business's bills", () => {
     expect(accessByBills([AUGUST_LATE, SEPTEMBER], "2026-10-21")).toEqual({
       access: "read_only",
       since: "2026-10-21",
-      overdueSince: "2026-10-07",
+      overdueSince: "2026-10-08",
       overdueTsh: 6_140,
       lateBefore: true,
       pausesOn: "2026-10-21",
@@ -52,7 +52,7 @@ describe("service access by a business's bills", () => {
     const october = bill("2026-11-07", 6_530);
     expect(accessByBills([AUGUST_LATE, part, october], "2026-11-10")).toMatchObject({
       access: "read_only",
-      overdueSince: "2026-10-07",
+      overdueSince: "2026-10-08",
       overdueTsh: 3_140 + 6_530,
     });
   });
@@ -63,7 +63,7 @@ describe("service access by a business's bills", () => {
     // September was late, so October's lateness counts as a second time: read-only on 21 November.
     expect(accessByBills([AUGUST_ON_TIME, paidLate, october], "2026-11-21")).toMatchObject({
       access: "read_only",
-      overdueSince: "2026-11-07",
+      overdueSince: "2026-11-08",
     });
   });
 });

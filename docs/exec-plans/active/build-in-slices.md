@@ -500,7 +500,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     for Fees. Prototyped 27 November (Juma's home): only months' fees count, never one-off
     charges; "late before" is an earlier month's fees paid after its due date. The notice is an issue,
     as everything that needs someone is (owner, 27 November): the owner's bill issue becomes "Selling
-    is paused" ("Your bill of TSh 6,140 has been overdue since 7 October. Pay it to sell again.
+    is paused" ("Your bill of TSh 6,140 has been overdue since 8 October. Pay it to sell again.
     Vouchers already sold keep working."), in Issues and the Overview banner, closing itself once
     paid; managers get "Selling pauses on 21 October", then "Selling is paused", without the amount
     and saying who pays; operators have no Issues and find out from Sell. Read-only pauses Sell (its

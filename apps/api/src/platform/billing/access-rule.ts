@@ -18,7 +18,7 @@ export type AccessByBills =
       access: "grace_period" | "read_only";
       /** The first day it held. */
       since: string;
-      /** The oldest overdue bill's due date. */
+      /** The first day the oldest overdue bill was overdue: the day after its due date. */
       overdueSince: string;
       overdueTsh: number;
       /** An earlier month was paid after its due date. */
@@ -58,12 +58,12 @@ export function accessByBills(bills: FeesBill[], today: string): AccessByBills {
   });
   const pausesOn = lateBefore ? addDays(oldest.dueOn, READ_ONLY_AFTER_DAYS) : null;
   const facts = {
-    overdueSince: oldest.dueOn,
+    overdueSince: addDays(oldest.dueOn, 1),
     overdueTsh: overdue.reduce((sum, b) => sum + b.totalTsh - paidOf(b), 0),
     lateBefore,
     pausesOn,
   };
   return pausesOn !== null && today >= pausesOn
     ? { access: "read_only", since: pausesOn, ...facts }
-    : { access: "grace_period", since: addDays(oldest.dueOn, 1), ...facts };
+    : { access: "grace_period", since: facts.overdueSince, ...facts };
 }
