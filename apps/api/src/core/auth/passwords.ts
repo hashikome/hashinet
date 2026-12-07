@@ -55,7 +55,7 @@ export async function withdrawPasswordLinks(
 
 /**
  * Whether `password` is the person's, or they have none to give (a passkey only). Better Auth asks for
- * it before turning on the authenticator or making recovery codes (ADR-0018, 6); HashiNet asks the
+ * it before turning on the authenticator (ADR-0018, 6); HashiNet asks the
  * same before replacing the app, so a wrong password stops the replacement before the old app goes.
  */
 export async function passwordConfirms(

@@ -65,13 +65,12 @@ export interface MyPasskey {
 }
 
 /** The factors that prove a session is the person's own. */
-export type ProofFactor = "passkey" | "authenticator" | "recovery_code";
+export type ProofFactor = "passkey" | "authenticator";
 
 /** The changes to protection that ask for proof first (ADR-0011, 9). */
 export type ProofAction =
   | "add"
   | "removePasskey"
-  | "newRecoveryCodes"
   | "replaceAuthenticator"
   | "removeAuthenticator";
 

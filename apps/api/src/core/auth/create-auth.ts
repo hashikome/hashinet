@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { passkey } from "@better-auth/passkey";
 import type { ProofAction } from "@hashinet/types";
 import { betterAuth } from "better-auth";
@@ -109,9 +108,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         "/change-password": { window: 60, max: 5 },
         // Both check the password of someone who has one (ADR-0018, 6).
         "/two-factor/enable": { window: 60, max: 5 },
-        "/two-factor/generate-backup-codes": { window: 60, max: 5 },
         "/two-factor/verify-totp": { window: 60, max: 5 },
-        "/two-factor/verify-backup-code": { window: 60, max: 5 },
       },
     },
     databaseHooks: {
@@ -171,14 +168,6 @@ export function createAuth({ config, db, email }: AuthDependencies) {
           // A changed password signs out every other session (ADR-0018, 3).
           return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
         }
-        if (ctx.path === "/two-factor/verify-backup-code" && typeof ctx.body?.code === "string") {
-          // Recovery codes are read off paper: any case, spaces or a missing dash still match.
-          return {
-            context: {
-              body: { ...ctx.body, code: normalRecoveryCode(ctx.body.code), trustDevice: false },
-            },
-          };
-        }
         if (ctx.path.startsWith("/two-factor/verify-") && ctx.body?.trustDevice === true) {
           // HashiNet trusts no device to skip the authenticator (`withoutTrustedDevices`).
           return { context: { body: { ...ctx.body, trustDevice: false } } };
@@ -195,7 +184,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         }
         const changes = CHANGES_PROTECTION.get(ctx.path);
         if (changes) {
-          // Removing a passkey or making new recovery codes asks for proof first, from a factor
+          // Removing a passkey asks for proof first, from a factor
           // that change accepts (ADR-0011, 9; `proof.ts`).
           const current = await getSessionFromCtx(ctx);
           if (!current || !(await provedFor(db, current.session.id, changes))) {
@@ -239,7 +228,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
           if (changed) tell(passwordChangedEmail(changed.email, new Date(), letterhead));
           return;
         }
-        // A passkey, an authenticator code or a recovery code proves the session afresh, whether it
+        // A passkey or an authenticator code proves the session afresh, whether it
         // signs in or confirms a change.
         if (PROVES.has(ctx.path)) {
           const proving = await getSessionFromCtx(ctx);
@@ -285,7 +274,8 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         twoFactor({
           issuer: "HashiNet",
           allowPasswordless: true,
-          backupCodeOptions: { customBackupCodesGenerate: recoveryCodes },
+          // No recovery codes (ADR-0018): none are made, and their routes are refused.
+          backupCodeOptions: { customBackupCodesGenerate: () => [] },
         }),
       ),
       invitationSignIn(),
@@ -309,32 +299,8 @@ const ADDS_PROTECTION: ReadonlySet<string> = new Set([
   "/passkey/verify-registration",
 ]);
 
-/** Letters and digits that can't be mistaken for one another on paper: no 0, O, 1, I or L. */
-const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-/** Eight recovery codes such as K7QM-2XFD (40 bits each), each working once. */
-function recoveryCodes(): string[] {
-  return Array.from({ length: 8 }, () => {
-    const chars = Array.from(
-      { length: 8 },
-      () => RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)],
-    );
-    return `${chars.slice(0, 4).join("")}-${chars.slice(4).join("")}`;
-  });
-}
-
-/** A recovery code as typed, in the form it was issued. */
-function normalRecoveryCode(typed: string): string {
-  const clean = typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : typed.trim();
-}
-
 /** The ways of signing in that prove protection; anything else proves nothing. */
-const PROVING_METHODS: ReadonlySet<SignInMethod> = new Set([
-  "authenticator",
-  "recovery_code",
-  "passkey",
-]);
+const PROVING_METHODS: ReadonlySet<SignInMethod> = new Set(["authenticator", "passkey"]);
 
 /**
  * The routes whose success proves the person's protection. Registering a passkey is not one:
@@ -342,14 +308,12 @@ const PROVING_METHODS: ReadonlySet<SignInMethod> = new Set([
  */
 const PROVES: ReadonlySet<string> = new Set([
   "/two-factor/verify-totp",
-  "/two-factor/verify-backup-code",
   "/passkey/verify-authentication",
 ]);
 
 /** The routes that change the protection a person already has, and the change each one is. */
 const CHANGES_PROTECTION: ReadonlyMap<string, ProofAction> = new Map([
   ["/passkey/delete-passkey", "removePasskey"],
-  ["/two-factor/generate-backup-codes", "newRecoveryCodes"],
 ]);
 
 /** The credential a passkey ceremony answered with, from the request body; null if none. */
@@ -422,7 +386,6 @@ const SIGN_IN_METHODS: ReadonlySet<SignInMethod> = new Set([
   "password",
   "authenticator",
   "passkey",
-  "recovery_code",
 ]);
 
 /**
@@ -432,7 +395,6 @@ const SIGN_IN_METHODS: ReadonlySet<SignInMethod> = new Set([
  */
 function signInMethodOf(path: string | undefined): SignInMethod {
   if (path === "/two-factor/verify-totp") return "authenticator";
-  if (path === "/two-factor/verify-backup-code") return "recovery_code";
   if (path?.startsWith("/passkey/")) return "passkey";
   return "password";
 }

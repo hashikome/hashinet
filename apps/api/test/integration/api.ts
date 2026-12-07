@@ -191,7 +191,8 @@ export async function enrollAuthenticatorFor(api: Api, c: Client, email: string)
   });
   expect(enabled.status).toBe(200);
   const { totpURI, backupCodes } = enabled.body as { totpURI: string; backupCodes: string[] };
-  expect(backupCodes.length).toBeGreaterThan(0);
+  // No recovery codes (ADR-0018): setting up the app makes none.
+  expect(backupCodes).toEqual([]);
   const verified = await c.request("POST", "/api/auth/two-factor/verify-totp", {
     code: totp(totpURI),
   });

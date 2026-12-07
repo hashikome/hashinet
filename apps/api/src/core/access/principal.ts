@@ -10,7 +10,7 @@ export type AccessLevel =
   /** Only Account and security: protect the sign-in, or sign in with the protection there is. */
   | "account";
 
-export type SignInMethod = "password" | "authenticator" | "passkey" | "recovery_code";
+export type SignInMethod = "password" | "authenticator" | "passkey";
 
 /** Who is calling and as what: the session's active membership. Authorization reads only this. */
 export interface Principal {
@@ -53,7 +53,7 @@ export interface ProtectionFacts {
 
 /**
  * ADR-0011, 9, judged by the session as well as the person. A session signed in with an
- * authenticator, a passkey or a recovery code may act. A password alone may not, for a role
+ * authenticator or a passkey may act. A password alone may not, for a role
  * that must protect its sign-in: such a person reaches only Account and security, except a
  * business owner or manager with no protection yet, who may get set up in their first 7 days.
  */

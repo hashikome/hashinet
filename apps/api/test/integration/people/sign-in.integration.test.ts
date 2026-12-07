@@ -104,6 +104,9 @@ describe("sign-in", () => {
       ["GET", "/api/auth/reset-password/some-token?callbackURL=https://evil.example", null],
       ["POST", "/api/auth/two-factor/disable", {}],
       ["POST", "/api/auth/two-factor/get-totp-uri", {}],
+      // No recovery codes (ADR-0018).
+      ["POST", "/api/auth/two-factor/generate-backup-codes", { password: "p" }],
+      ["POST", "/api/auth/two-factor/verify-backup-code", { code: "K7QM-2XFD" }],
       ["POST", "/api/auth/update-user", { name: "x" }],
       ["POST", "/api/auth/change-email", { newEmail: "y@example.com" }],
       ["POST", "/api/auth/passkey/update-passkey", { id: "x", name: "x" }],
@@ -412,36 +415,6 @@ describe("passkeys", () => {
   });
 });
 
-describe("recovery codes", () => {
-  test("new codes need a protected session, and a code signs in once", async () => {
-    await platformMember(t.db, { email: "rc@example.com", name: "Rc", role: "admin" });
-    const first = client();
-    await enrollAuthenticator(first, "rc@example.com");
-    const made = await first.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-      password: TEST_PASSWORD,
-    });
-    expect(made.status).toBe(200);
-    const codes = (made.body as { backupCodes: string[] }).backupCodes;
-    expect(codes.length).toBeGreaterThan(0);
-
-    const c = client();
-    expect((await signIn(c, "rc@example.com")).body).toMatchObject({ twoFactorRedirect: true });
-    const used = await c.request("POST", "/api/auth/two-factor/verify-backup-code", {
-      code: codes[0],
-    });
-    expect(used.status).toBe(200);
-    // A recovery code is proof enough: the session may act.
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ active: { access: "full" } });
-
-    const again = client();
-    await signIn(again, "rc@example.com");
-    const reused = await again.request("POST", "/api/auth/two-factor/verify-backup-code", {
-      code: codes[0],
-    });
-    expect(reused.status).toBe(401);
-  });
-});
-
 describe("authenticator app", () => {
   test("an admin without one reaches only Account and security", async () => {
     await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
@@ -507,7 +480,7 @@ describe("proof lasts 2 hours, and a wrong code proves nothing", () => {
     });
   });
 
-  test("new recovery codes after 2 hours ask again; an authenticator code proves it afresh", async () => {
+  test("adding a factor after 2 hours asks again; an authenticator code proves it afresh", async () => {
     await platformMember(t.db, { email: "late@example.com", name: "Late", role: "admin" });
     const c = client();
     const uri = await enrollAuthenticator(c, "late@example.com");
@@ -515,22 +488,16 @@ describe("proof lasts 2 hours, and a wrong code proves nothing", () => {
       protection: { provedUntil: expect.any(String) },
     });
     await t.db.session.updateMany({ data: { provedAt: new Date(Date.now() - 3 * 3_600_000) } });
-    const refused = await c.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-      password: TEST_PASSWORD,
-    });
+    const refused = await c.request("GET", "/api/auth/passkey/generate-register-options");
     expect(refused.status).toBe(403);
     expect(refused.body).toMatchObject({ code: "PROOF_REQUIRED" });
 
     await Bun.sleep(1000); // a fresh 30-second step is not needed, but the code must not repeat
     const proved = await c.request("POST", "/api/auth/two-factor/verify-totp", { code: totp(uri) });
     expect(proved.status).toBe(200);
-    expect(
-      (
-        await c.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-          password: TEST_PASSWORD,
-        })
-      ).status,
-    ).toBe(200);
+    expect((await c.request("GET", "/api/auth/passkey/generate-register-options")).status).toBe(
+      200,
+    );
   });
 
   test("replacing the authenticator: proof first, then the old one stops and a new one is set up", async () => {
@@ -590,32 +557,6 @@ describe("proof lasts 2 hours, and a wrong code proves nothing", () => {
   });
 });
 
-describe("recovery codes are read off paper", () => {
-  test("eight unambiguous codes, accepted in any case and spacing", async () => {
-    await platformMember(t.db, { email: "paper@example.com", name: "Paper", role: "admin" });
-    const first = client();
-    await enrollAuthenticator(first, "paper@example.com");
-    const codes = (
-      (
-        await first.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-          password: TEST_PASSWORD,
-        })
-      ).body as {
-        backupCodes: string[];
-      }
-    ).backupCodes;
-    expect(codes).toHaveLength(8);
-    for (const code of codes) expect(code).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
-
-    const c = client();
-    await signIn(c, "paper@example.com");
-    const typed = ` ${codes[1]?.toLowerCase().replace("-", " ")} `;
-    expect(
-      (await c.request("POST", "/api/auth/two-factor/verify-backup-code", { code: typed })).status,
-    ).toBe(200);
-  });
-});
-
 describe("adding a factor needs fresh proof", () => {
   test("a session that signed in with protection hours ago cannot add a factor until it proves again", async () => {
     const person = await businessMember(t.db, {
@@ -662,10 +603,8 @@ describe("adding a factor needs fresh proof", () => {
 
 describe("each change takes its own proof (ADR-0011, 9)", () => {
   const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
-  const proveWith = (
-    provedWith: "passkey" | "authenticator" | "recovery_code",
-    provedAt = new Date(),
-  ) => t.db.session.updateMany({ data: { provedWith, provedAt } });
+  const proveWith = (provedWith: "passkey" | "authenticator", provedAt = new Date()) =>
+    t.db.session.updateMany({ data: { provedWith, provedAt } });
   const addPasskey = (userId: string) =>
     t.db.passkey.create({
       data: {
@@ -679,34 +618,7 @@ describe("each change takes its own proof (ADR-0011, 9)", () => {
       },
     });
 
-  test("new recovery codes take a passkey or the app, never a recovery code", async () => {
-    await platformMember(t.db, { email: "codes@example.com", name: "Codes", role: "admin" });
-    const c = client();
-    await enrollAuthenticator(c, "codes@example.com");
-
-    await proveWith("recovery_code");
-    const refused = await c.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-      password: TEST_PASSWORD,
-    });
-    expect(refused.status).toBe(403);
-    expect(refused.body).toMatchObject({ code: "PROOF_REQUIRED" });
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      protection: {
-        proof: { newRecoveryCodes: { needed: true, accepts: ["passkey", "authenticator"] } },
-      },
-    });
-
-    await proveWith("passkey");
-    expect(
-      (
-        await c.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-          password: TEST_PASSWORD,
-        })
-      ).status,
-    ).toBe(200);
-  });
-
-  test("replacing the app takes its code or a recovery code, given just now; a passkey can't", async () => {
+  test("replacing the app takes its code, given just now; a passkey can't", async () => {
     await platformMember(t.db, { email: "rep@example.com", name: "Rep", role: "admin" });
     const c = client();
     await enrollAuthenticator(c, "rep@example.com");
@@ -724,13 +636,13 @@ describe("each change takes its own proof (ADR-0011, 9)", () => {
     expect((await c.request("GET", "/api/me")).body).toMatchObject({
       protection: {
         proof: {
-          replaceAuthenticator: { needed: true, accepts: ["authenticator", "recovery_code"] },
+          replaceAuthenticator: { needed: true, accepts: ["authenticator"] },
         },
       },
     });
     expect(await t.db.twoFactor.count()).toBe(1);
 
-    await proveWith("recovery_code");
+    await proveWith("authenticator");
     expect(
       (await c.request("POST", "/api/me/authenticator/replace", { password: TEST_PASSWORD }))
         .status,
@@ -781,12 +693,8 @@ describe("each change takes its own proof (ADR-0011, 9)", () => {
     const c = client();
     await enrollAuthenticator(c, "bare@example.com");
     await t.db.session.updateMany({ data: { provedAt: new Date(), provedWith: null } });
-    expect(
-      (
-        await c.request("POST", "/api/auth/two-factor/generate-backup-codes", {
-          password: TEST_PASSWORD,
-        })
-      ).status,
-    ).toBe(403);
+    expect((await c.request("GET", "/api/auth/passkey/generate-register-options")).status).toBe(
+      403,
+    );
   });
 });

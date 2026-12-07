@@ -19,8 +19,6 @@ const ALLOWED = new Set([
   "POST /sign-out",
   "POST /two-factor/enable",
   "POST /two-factor/verify-totp",
-  "POST /two-factor/verify-backup-code",
-  "POST /two-factor/generate-backup-codes",
   "GET /passkey/generate-register-options",
   "POST /passkey/verify-registration",
   "GET /passkey/generate-authenticate-options",

@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = [
   "profile.update",
   "authenticator.remove",
   "authenticator.replace",
+  "signin.reset",
   "venue.create",
   "venue.update",
   "venue.delete",

@@ -16,8 +16,8 @@ const facts = (over: Partial<Parameters<typeof accessLevel>[0]>) => ({
 });
 
 describe("sign-in protection (ADR-0011, 9)", () => {
-  test("a session signed in with an authenticator, a passkey or a recovery code may act", () => {
-    for (const signedInWith of ["authenticator", "passkey", "recovery_code"] as const) {
+  test("a session signed in with an authenticator or a passkey may act", () => {
+    for (const signedInWith of ["authenticator", "passkey"] as const) {
       expect(accessLevel(facts({ signedInWith, personProtected: true }))).toBe("full");
     }
   });

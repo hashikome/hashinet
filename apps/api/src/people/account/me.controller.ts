@@ -147,8 +147,8 @@ export class MeController {
 
   /**
    * Starts replacing the authenticator app: the old one stops working, and the person sets up the
-   * new one at once with `POST /api/auth/two-factor/enable`. It needs a code from the old app or a
-   * recovery code, given just now. Left half done, the session simply asks for protection again:
+   * new one at once with `POST /api/auth/two-factor/enable`. It needs a code from the old app, given
+   * just now. Left half done, the session simply asks for protection again:
    * never a way around it.
    */
   @Post("authenticator/replace")
@@ -168,8 +168,8 @@ export class MeController {
   }
 
   /**
-   * Removes the authenticator app for someone who has neither it nor a recovery code, confirmed
-   * with the passkey that stays and goes on protecting their sign-in. Its recovery codes go with it.
+   * Removes the authenticator app for someone who lost it, confirmed with the passkey that stays and
+   * goes on protecting their sign-in. Without a passkey, support resets it (`SignInResetService`).
    */
   @Post("authenticator/remove")
   @HttpCode(200)
@@ -192,7 +192,7 @@ export class MeController {
     }
   }
 
-  /** The app's secret and recovery codes go; signing in no longer asks for its code. */
+  /** The app's secret goes; signing in no longer asks for its code. */
   private async dropAuthenticator(
     principal: Principal,
     action: "authenticator.replace" | "authenticator.remove",

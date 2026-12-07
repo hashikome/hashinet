@@ -1,20 +1,19 @@
 import { PROOF_HOURS, type ProofAction, type ProofFactor, type ProofRule } from "@hashinet/types";
 import type { PrismaClient } from "../database/client.js";
 
-const ANY: ProofFactor[] = ["passkey", "authenticator", "recovery_code"];
+const ANY: ProofFactor[] = ["passkey", "authenticator"];
 
 /**
  * What each change to protection accepts as proof, and for how long a proof counts (ADR-0011, 9).
- * Replacing the authenticator takes the old app's code or a recovery code: a passkey alone could
- * swap the app for one an intruder holds. New recovery codes take a passkey or the app, never a
- * recovery code: someone making new ones has lost or used up the old. Removing the authenticator
- * takes the passkey that stays. Both of those last only minutes, so they are asked for each time.
+ * Replacing the authenticator takes the old app's code: a passkey alone could swap the app for one
+ * an intruder holds. Removing the authenticator takes the passkey that stays. Both last only minutes,
+ * so they are asked for each time. There are no recovery codes: someone who lost the app signs in
+ * with a passkey and removes it, or support resets their sign-in (ADR-0018).
  */
 const RULES: Record<ProofAction, { accepts: ProofFactor[]; holdsMinutes: number }> = {
   add: { accepts: ANY, holdsMinutes: PROOF_HOURS * 60 },
   removePasskey: { accepts: ANY, holdsMinutes: PROOF_HOURS * 60 },
-  newRecoveryCodes: { accepts: ["passkey", "authenticator"], holdsMinutes: PROOF_HOURS * 60 },
-  replaceAuthenticator: { accepts: ["authenticator", "recovery_code"], holdsMinutes: 5 },
+  replaceAuthenticator: { accepts: ["authenticator"], holdsMinutes: 5 },
   removeAuthenticator: { accepts: ["passkey"], holdsMinutes: 5 },
 };
 
@@ -67,11 +66,9 @@ export async function provedFor(
 }
 
 const ASKS: Record<ProofAction, string> = {
-  add: "Confirm it's you with your passkey, authenticator app or a recovery code.",
-  removePasskey: "Confirm it's you with your passkey, authenticator app or a recovery code.",
-  newRecoveryCodes: "Confirm it's you with your passkey or authenticator app.",
-  replaceAuthenticator:
-    "Confirm it's you with a code from your current authenticator app or a recovery code.",
+  add: "Confirm it's you with your passkey or authenticator app.",
+  removePasskey: "Confirm it's you with your passkey or authenticator app.",
+  replaceAuthenticator: "Confirm it's you with a code from your current authenticator app.",
   removeAuthenticator: "Confirm it's you with your passkey.",
 };
 
