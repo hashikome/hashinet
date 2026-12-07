@@ -73,7 +73,7 @@ const PROTECT_OPERATOR: Guide = {
   gist: "An authenticator app or a passkey, if you like.",
   steps: [
     <>
-      Your email code is enough, but you can add more. Open <b>Account and security</b>.
+      Your password is enough, but you can add more. Open <b>Account and security</b>.
     </>,
     "Set up an authenticator: scan the code with its app and enter the 6 digits it shows.",
     "Save your recovery codes somewhere safe. Each one signs you in once without the app.",
@@ -210,7 +210,7 @@ const COUNTER: Guide[] = [
         "Enter their email address.",
         choice,
         "For a venue role, tick the venues they work at.",
-        "Send it. They sign in with a code sent to their email; until then it waits on Team.",
+        "Send it. They open the link in the email and choose a password; until then it waits on Team.",
       ],
       wrong: [
         [
@@ -349,7 +349,7 @@ const GUIDES: Guide[] = [
         Open <b>Team</b> under Platform and tap <b>Invite someone</b>.
       </>,
       "Enter their email and choose the role. You can give only roles below your own.",
-      "They give their name, sign in with a code, and protect their sign-in before they start.",
+      "They give their name, choose a password, and protect their sign-in before they start.",
     ],
     wrong: [
       [
@@ -434,7 +434,7 @@ const GUIDES: Guide[] = [
         Open <b>Businesses</b> and tap <b>Invite a business</b>.
       </>,
       "Enter the owner's email. The link in the email works once, for 72 hours.",
-      "They give their details, the business and its first venue, then sign in with a code.",
+      "They give their details, the business and its first venue, then choose a password.",
     ],
     wrong: [
       [
@@ -552,7 +552,7 @@ const QUESTIONS: Question[] = [
     for: ["operator"],
     area: "Your account",
     q: "Do I need an authenticator app?",
-    a: "No. Your email code is enough. You can add one in Account and security if you like.",
+    a: "No. Your password is enough. You can add one in Account and security if you like.",
   },
   {
     for: [...MANAGERS, ...PLATFORM],

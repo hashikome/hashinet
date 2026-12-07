@@ -210,8 +210,8 @@ function InviteDialog({ onClose, onSent }: { onClose: () => void; onSent: () => 
     <Dialog label="Invite a business" onClose={onClose}>
       <h2>Invite a business</h2>
       <p className="muted">
-        Its owner opens the invitation, gives their details and the first venue, then signs in with
-        a code. Nothing is created until they do.
+        Its owner opens the invitation, gives their details and the first venue, then chooses a
+        password. Nothing is created until they do.
       </p>
       <form className="form" onSubmit={send} noValidate>
         <Field

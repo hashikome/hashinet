@@ -86,7 +86,7 @@ Accounting-Responses among the accepts.
 ```bash
 bun run router-sim reset && bun run router-sim bootstrap && bun run router-sim setup   # once
 bun run router-sim demo          # starts everything and prints the links
-bun run router-sim code          # the latest emailed sign-in code
+bun run router-sim link          # the latest emailed reset link, to choose a password
 ```
 
 `demo` runs router 1, its guest VM, the API on the sim database and the web on port 3006, in LAN

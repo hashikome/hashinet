@@ -64,9 +64,9 @@ access, sign-in, invitations) and [redesign-admin](docs/exec-plans/active/redesi
   (ADR-0002); no `console.log` in application code once M4 lands.
 - Email through Resend. Queues, where needed, are BullMQ on Redis with PostgreSQL
   authoritative.
-- Sign-in is Better Auth inside HashiNet, with email codes
-  ([ADR-0007](docs/engineering-decisions/0007-sign-in-with-better-auth.md)); passkeys sign in on their own;
-  platform staff, owners and managers follow an email code with an authenticator code (ADR-0011). Its tables hold identity and sessions; `memberships` hold
+- Sign-in is Better Auth inside HashiNet: a passkey, or a password then the authenticator app for whoever
+  has one; email only resets a password ([ADR-0018](docs/engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md));
+  platform staff, owners and managers protect their sign-in with a passkey or the authenticator (ADR-0011). Its tables hold identity and sessions; `memberships` hold
   each person's role per scope and their venues. Read authorization only from the session's active
   membership, through the one policy in `apps/api/src/core/access/`.
 - Conventional Commits: `feat(api): ...`, `fix(web): ...`, `docs: ...`, `chore: ...`.

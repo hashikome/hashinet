@@ -10,7 +10,7 @@ import { cancelled, passkeysSupported, signInWithPasskey } from "@/lib/passkeys"
 /** What a flow does, and so its title, its steps and the proof it asks for. */
 export type Kind = "setup" | "replace" | "codes" | "remove" | "passkey";
 
-export type Step = "confirm" | "scan" | "codes" | "add" | "try";
+export type Step = "confirm" | "password" | "scan" | "codes" | "add" | "try";
 
 export interface Flow {
   kind: Kind;
@@ -22,10 +22,18 @@ export interface Flow {
   passkey?: MyPasskey;
   totpURI?: string;
   codes?: string[];
+  /** The person's password, once given, for the changes Better Auth asks it for (ADR-0018, 6). */
+  password?: string;
+  /** Why the password step is shown again: the last one given wasn't right. */
+  passwordError?: string;
 }
+
+/** The changes that ask for the password of someone who has one. */
+export const ASKS_PASSWORD: ReadonlySet<Kind> = new Set(["setup", "replace", "codes"]);
 
 const STEP_NAME: Record<Step, string> = {
   confirm: "Confirm it's you",
+  password: "Your password",
   scan: "Scan and verify",
   codes: "Save recovery codes",
   add: "Add it",
@@ -249,5 +257,57 @@ export function Confirm({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** The person's password, asked before a change Better Auth confirms with it. */
+export function PasswordStep({
+  error,
+  busy,
+  onPassword,
+}: {
+  error: string;
+  busy: boolean;
+  onPassword: (password: string) => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState("");
+  const shown = problem || error;
+  return (
+    <form
+      className="form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!password) return setProblem("Enter your password.");
+        setProblem("");
+        onPassword(password);
+      }}
+    >
+      <p className="muted">Enter your password to make this change.</p>
+      <div className="field">
+        <label htmlFor="flow-pw">Password</label>
+        <input
+          id="flow-pw"
+          className="input"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-invalid={shown ? true : undefined}
+          aria-describedby={shown ? "flow-pw-error" : undefined}
+        />
+        {shown ? (
+          <div className="hint danger" id="flow-pw-error" role="alert">
+            {shown}
+          </div>
+        ) : null}
+      </div>
+      <div className="actions">
+        <Button kind="primary" type="submit" busy={busy}>
+          Continue
+        </Button>
+      </div>
+    </form>
   );
 }

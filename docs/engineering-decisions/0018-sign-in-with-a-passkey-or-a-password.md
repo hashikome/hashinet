@@ -1,0 +1,80 @@
+# ADR-0018: Sign-in with a passkey or a password, on Better Auth inside HashiNet
+
+Status: accepted, 7 December 2026, by the owner, from the approved prototype
+(`prototypes/hearth-design/prototype`, amendments of 7 December) and the sign-in pattern every
+Hashikome product now follows (workspace `plans/shared-identity/README.md`, M4). Replaces ADR-0007
+(sign-in with email codes on Better Auth), now removed; its choice is listed below.
+
+## Context
+
+Only people with a membership sign in to HashiNet: Hashikome's platform staff and the people of each
+business ([ADR-0011](0011-platform-and-business-scopes.md)). Guests never have accounts; a voucher is
+their access. HashiNet signed people in with a passkey, or with an emailed 6-digit code followed by
+an authenticator app for anyone who had one.
+
+An emailed code made the inbox the way in: email is not an authenticator, every sign-in cost an email
+and waited on its delivery, and Zitadel, which the products move to (workspace plan, M4), treats an
+email code as a second factor only. The owner settled one pattern for every product on 7 December 2026:
+a passkey first, a password as the fallback, the authenticator app as the second factor, and email
+only to reset a password or confirm an address.
+
+## Options considered
+
+- **Email codes, then the authenticator** (ADR-0007, replaced). No password to store or reset, but
+  the inbox signs people in, each sign-in sends an email, and it is not a method Zitadel offers.
+- **A shared Hashikome identity service now.** Zitadel is being set up for the handbook first, then
+  Soko; HashiNet moves when it fits (M4). Waiting would keep email codes until then.
+- **A passkey or a password, on Better Auth, with the methods Zitadel supports**, so the screens and
+  the people's credentials carry over when HashiNet moves.
+
+## Decision
+
+1. **Better Auth runs in `apps/api`** with its passkey and two-factor plugins and its email-and-password
+   sign-in. No self-registration: a person is invited from a Team page, and only invited people with
+   an active membership sign in. No sign-in by an emailed code or link, no SMS, no third-party sign-in.
+2. **After the email, the same choice for every address**, so no step reveals whether an account
+   exists or has a passkey:
+   - **A passkey**, which signs in on its own: the server requires the device's PIN or biometric
+     (WebAuthn user verification), and it cannot be phished. The email field also offers saved
+     passkeys through the browser's autofill.
+   - **A password**, then the code from an authenticator app (TOTP) for anyone who has turned one on,
+     or a single-use recovery code instead. No device is ever trusted to skip the second factor.
+   A wrong password and an unknown address get the same answer.
+3. **Passwords** are 12 to 128 characters, hashed by Better Auth (scrypt). There is no rule on
+   their make-up; the help suggests a few words together. A password is set or changed, never
+   removed. Changing it asks for the current one and signs out the person's other sessions.
+4. **Email only for resets and for telling the person**, from a named sender with Reply-To set to
+   support, on the shared layout:
+   - **Reset your password:** a link to `/reset-password`, its token in the fragment, working once for
+     one hour; tokens are stored hashed. Sent only to someone with an active membership, at most 5 to
+     one person in 15 minutes whatever address asks. Every request gets the same answer. Setting the
+     new password signs the person out everywhere, then signs them in through the authenticator as
+     usual. Someone with no password yet (a passkey only) gets one this way.
+   - **Your password was changed:** for every change, reset or not.
+   - No email confirms an address: an invitation's link, sent to that address, proves it.
+5. **An invitation ends with choosing a password.** Accepting creates the person and their membership,
+   then hands the browser that accepted it a one-time token for setting the first password; the
+   person chooses one and is signed in. Someone who already signs in to HashiNet is sent to sign in.
+   A passkey is added afterwards, from Account and security.
+6. **Protection is unchanged in kind** (ADR-0011, 9): a session signed in with a password alone is what
+   one signed in with an email code was. A role that must protect its sign-in acts only from a session
+   that used a passkey, the authenticator or a recovery code. Turning on, replacing or adding to the
+   authenticator, and making new recovery codes, also ask for the password of someone who has one:
+   Better Auth's own check, kept.
+7. **Limits:** Better Auth's rate limits are on in every environment and kept in PostgreSQL: 5 password
+   sign-ins, 3 reset requests and 5 resets a minute from one client address. Wrong passwords do not
+   lock the account, which would let anyone lock an owner out; a password alone never lets a role
+   that must protect act, and operators may turn the authenticator on. Breached-password checks are not
+   used: they send part of each password's hash to a third party.
+8. **Authentication and authorization stay separate tables.** Better Auth's `users`, `sessions`,
+   `accounts` and `verifications` hold the identity, sessions, password hashes and reset tokens;
+   memberships hold what HashiNet decides: role, scope and venues (ADR-0011), keyed by the user's id.
+   HashiNet reads authorization only from memberships and does not use Better Auth's organization
+   plugin. Routes the library offers that HashiNet does not use are refused (`auth-http.ts`).
+9. Versions: the newest stable Better Auth, pinned (1.7.22 at this decision).
+
+## What must hold
+
+The separation of identity from memberships is what lets HashiNet move to Zitadel (M4): Better Auth's
+part moves, memberships stay. The methods are Zitadel's (passkey, password with a TOTP second factor,
+recovery codes, a reset link), so people keep them. Revisit this record then.

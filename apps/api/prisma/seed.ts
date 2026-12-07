@@ -2,6 +2,7 @@
 // example.com addresses, so the screens can be checked against it. Safe to run again.
 // Run with `bun run db:seed`. Production starts from `bun run platform:bootstrap` instead.
 import type { BusinessRole, Region } from "@hashinet/types";
+import { hashPassword } from "better-auth/crypto";
 import { loadConfig } from "../src/core/config/config.js";
 import { createPrismaClient } from "../src/core/database/client.js";
 import { copyToBusiness, copyToVenue } from "../src/guest/portal/copy-down.js";
@@ -170,11 +171,22 @@ await business(
   ["baraka@example.com", "Baraka Mollel"],
 );
 
+// Every seeded person signs in with the same password, which only development knows (ADR-0018).
+const DEV_PASSWORD = "hashinet dev password";
+const hashed = await hashPassword(DEV_PASSWORD);
+for (const user of await db.user.findMany({
+  where: { accounts: { none: { providerId: "credential" } } },
+})) {
+  await db.account.create({
+    data: { userId: user.id, providerId: "credential", accountId: user.id, password: hashed },
+  });
+}
+
 const counts = {
   businesses: await db.business.count(),
   venues: await db.venue.count(),
   memberships: await db.membership.count(),
   packages: await db.package.count(),
 };
-console.log(`Seeded: ${JSON.stringify(counts)}`);
+console.log(`Seeded: ${JSON.stringify(counts)}. Everyone's password: "${DEV_PASSWORD}".`);
 await db.$disconnect();

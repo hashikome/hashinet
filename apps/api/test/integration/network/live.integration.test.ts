@@ -7,7 +7,7 @@ import {
   type Client,
   enrollAuthenticatorFor,
   FRONTEND_ORIGIN,
-  signInWithCode,
+  signIn,
   useApi,
 } from "../api.js";
 import { useTestDatabase } from "../harness.js";
@@ -64,12 +64,12 @@ describe("live view", () => {
     await expect(connect(null)).rejects.toThrow("401");
     await businessMember(t.db, { email: "m@example.com", name: "M", role: "venue_manager" });
     const m = browser(api);
-    await signInWithCode(api, m, "m@example.com");
+    await signIn(api, m, "m@example.com");
     await expect(connect(m, "https://evil.example")).rejects.toThrow("403");
 
     await platformMember(t.db, { email: "new@example.com", name: "New", role: "admin" });
     const unenrolled = browser(api);
-    await signInWithCode(api, unenrolled, "new@example.com");
+    await signIn(api, unenrolled, "new@example.com");
     await expect(connect(unenrolled)).rejects.toThrow("401");
   });
 
@@ -129,7 +129,7 @@ describe("live view", () => {
       role: "venue_manager",
     });
     const m = browser(api);
-    await signInWithCode(api, m, "m@example.com");
+    await signIn(api, m, "m@example.com");
     const socket = await connect(m);
     await t.db.membership.update({ where: { id }, data: { status: "removed" } });
     await api.app.get(LiveHub).revalidate();

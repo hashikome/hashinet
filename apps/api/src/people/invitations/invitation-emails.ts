@@ -58,9 +58,7 @@ export function memberInvitationEmail(
       preview: `You've been invited as ${ROLE_WORDS[role] ?? role}.`,
       title: business === null ? "Join HashiNet's team" : `Join ${business} on HashiNet`,
       lead: [`You've been invited to join ${team} as ${ROLE_WORDS[role] ?? role}.`],
-      paragraphs: [
-        ["Open the invitation to give your name, then sign in with a code sent to this address."],
-      ],
+      paragraphs: [["Open the invitation to give your name and choose your password."]],
       action: { words: "Open the invitation", link },
       after: WORKS,
       reason: `because you were invited to ${team} on HashiNet.`,

@@ -126,10 +126,10 @@ guard enforces the authenticator app for platform roles, owners and managers (AD
 its two-factor plugin. Registration and sign-in request `userVerification: "required"`, and
 verification sets `requireUserVerification: true`, so a passkey is two factors (possession and the
 device unlock) whichever authenticator holds it: the platform's, a phone's, or a password manager such
-as 1Password (ADR-0011, 9). Sign-in: email, then a choice of passkey (complete on its own) or an emailed
-code; after a code, the authenticator code for platform roles, owners, managers and anyone who turned
-it on (ADR-0011, 9); a recovery code signs in on its own. Protection (an authenticator or a passkey) is
-set up from Account and security. A session from an email code alone, for a role that needs protection,
+as 1Password (ADR-0011, 9). Sign-in (ADR-0018, since 7 December 2026 in place of an emailed code):
+email, then a choice of passkey (complete on its own) or a password; after a password, the
+authenticator code for anyone who turned it on, or a recovery code. Protection (an authenticator or a
+passkey) is set up from Account and security. A session from a password alone, for a role that needs protection,
 reaches only Account and security, except a business owner's or manager's within 7 days of
 their membership starting, which can get set up but not start serving or sell (ADR-0011, 9). Setting up the
 authenticator shows recovery codes once. The email field offers passkey
@@ -148,9 +148,10 @@ number; the business: name and address, its region chosen from the 31 and its ar
 venue: name and location, which can copy the business address). How they would like its router to
 come (a preference, or not sure yet) is the first thing the owner's overview asks after sign-in, and nothing is saved until the last. The email is never a field. Acceptance creates or resolves the person, the business,
 its venue, default packages and owner membership, or the membership and venues, then marks the
-invitation accepted. It never signs in: the screen goes straight to an email code, as ordinary
-sign-in, and that code opens the new business's own overview directly, with its getting-ready
-checklist; no welcome screen sits between. Platform staff "Invite a business" from Businesses with only the owner's email; pending
+invitation accepted. It never signs in: the browser that accepted is handed a one-time token, the
+person chooses a password with it (ADR-0018, 5), and signing in opens the new business's own overview
+directly, with its getting-ready checklist; no welcome screen sits between. Someone who already has a
+password signs in as usual. Platform staff "Invite a business" from Businesses with only the owner's email; pending
 invitations show there with Resend and Revoke. Team pages list people and pending invitations
 together. The owner's Business profile page sets the logo. Every change audited.
 

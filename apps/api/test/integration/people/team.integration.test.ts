@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
 
@@ -71,7 +71,7 @@ describe("HashiNet's team", () => {
     ).toBe(404);
 
     const asha = browser(api);
-    await signInWithCode(api, asha, "asha@example.com");
+    await signIn(api, asha, "asha@example.com");
     expect((await asha.request("GET", "/api/me")).body).toMatchObject({
       name: "Asha Komba",
       active: { scope: "platform", role: "manager" },
@@ -240,7 +240,7 @@ describe("a business's team", () => {
     expect(accepted.status).toBe(201);
 
     const musa = browser(api);
-    await signInWithCode(api, musa, "musa@example.com");
+    await signIn(api, musa, "musa@example.com");
     expect((await musa.request("GET", "/api/me")).body).toMatchObject({
       active: { scope: "business", role: "venue_operator", venueIds: [kijiwe.id] },
     });

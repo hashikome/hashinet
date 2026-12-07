@@ -45,7 +45,7 @@ export class ResendEmailSender implements EmailSender {
 
 /**
  * Development without Resend: each message becomes two files in the outbox directory, its text
- * (where a sign-in code can be read) and its HTML, to open in a browser. Never in logs, which
+ * (where a reset link can be read) and its HTML, to open in a browser. Never in logs, which
  * redact codes anyway.
  */
 export class OutboxEmailSender implements EmailSender {

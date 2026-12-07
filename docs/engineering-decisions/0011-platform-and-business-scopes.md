@@ -3,8 +3,8 @@
 Status: accepted, 3 November 2026; sign-in protection by role settled on 4 November 2026; the platform's
 top role named admin on 11 November 2026; the 2-hour proof widened to adding a factor on 13 November
 2026; operators' handed-only reach and exclusive moves on 13 November 2026; proof by the factor each change
-accepts on 27 November 2026. Replaces the admin and manager roles of ADR-0007, which keeps
-sign-in itself.
+accepts on 27 November 2026; a password in place of the email code on 7 December 2026 (ADR-0018).
+Replaces the admin and manager roles of the earlier ADR-0007; sign-in itself is ADR-0018's.
 
 ## Context
 
@@ -83,14 +83,14 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
    person rather than a second identity.
 8. **Authorization comes only from the active membership**, decided in one policy in the API: may
    this role take this action in this scope. The web shows what the API returns and never infers access from
-   what it renders (ADR-0003). Better Auth keeps identity and sessions (ADR-0007); memberships hold
+   what it renders (ADR-0003). Better Auth keeps identity and sessions (ADR-0018); memberships hold
    what HashiFi decides.
-9. **Sign-in protection** (ADR-0007). Every platform role, and business owners and managers, protect
+9. **Sign-in protection** (ADR-0018). Every platform role, and business owners and managers, protect
    their sign-in with an authenticator app or a passkey, whichever membership is active: once the
-   authenticator is on, their email code is always followed by its code, and a passkey signs in on its
+   authenticator is on, their password is always followed by its code, and a passkey signs in on its
    own. Both are set up from Account and security, not during sign-in (7 November 2026). Only a session
-   signed in with one of them can act; a session from an email code alone reaches only Account and
-   security, so an email account that is taken over can do no harm. Until a person has one: platform
+   signed in with one of them can act; a session from a password alone reaches only Account and
+   security, so a stolen password, or an email account taken over to reset it, can do no harm. Until a person has one: platform
    staff reach only Account and security; a business's owner or manager can get set up for 7 days
    (onboarding, packages, portal, team), but no venue starts serving and nothing is sold, and after
    the 7 days only Account and security opens. Setting up the authenticator shows the recovery codes once.
@@ -112,7 +112,7 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
    A passkey counts only with user verification (the device unlock: fingerprint, face, PIN, or a
    password manager's unlock): it is requested as required when a passkey is created and when it signs
    in, and the API rejects any assertion without the user-verified flag (7 November 2026). Business operators sign in
-   with the email code alone unless they turn the authenticator on. Anyone may add passkeys. Losing
+   with the password alone unless they turn the authenticator on. Anyone may add passkeys. Losing
    the phone means a recovery code, or a platform admin or manager resetting the authenticator after
    confirming the person, which signs them out everywhere.
 10. **Default packages.** A new business starts with the platform's default packages, which the

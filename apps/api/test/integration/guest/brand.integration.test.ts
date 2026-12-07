@@ -5,7 +5,7 @@ import type { GuestContext, PortalEditor, PortalLook } from "@hashinet/types";
 import sharp from "sharp";
 import { Logos } from "../../../src/guest/brand/logos.js";
 import { HASHINET_COLOURS, HASHINET_PORTAL } from "../../../src/guest/portal/portal-input.js";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, sellingVenue, testBusinessId } from "../people.js";
 
@@ -196,7 +196,7 @@ describe("a business's and its venues' portals", () => {
     });
     await t.db.membershipVenue.create({ data: { membershipId: id, venueId: mine } });
     const m = browser(api);
-    await signInWithCode(api, m, "m@example.com");
+    await signIn(api, m, "m@example.com");
     expect((await m.request("PUT", `/api/venues/${mine}/portal`, LOOK)).status).toBe(200);
     for (const [method, path] of [
       ["GET", `/api/venues/${theirs}/portal`],
@@ -217,7 +217,7 @@ describe("a business's and its venues' portals", () => {
     });
     await t.db.membershipVenue.create({ data: { membershipId: op, venueId: mine } });
     const o = browser(api);
-    await signInWithCode(api, o, "op@example.com");
+    await signIn(api, o, "op@example.com");
     expect((await o.request("GET", `/api/venues/${mine}/portal`)).status).toBe(403);
   });
 
@@ -323,7 +323,7 @@ describe("a business's and its venues' portals", () => {
     expect((await bm.request("GET", "/api/business")).body).toMatchObject({ name: "Zuhura Cafes" });
     expect((await bm.request("PUT", "/api/business", saved.body)).status).toBe(403);
     const vm = browser(api);
-    await signInWithCode(api, vm, "vm@example.com");
+    await signIn(api, vm, "vm@example.com");
     expect((await vm.request("GET", "/api/business")).status).toBe(403);
     const actions = (await t.db.auditLog.findMany()).map((a) => a.action);
     expect(actions).toContain("business.profile.update");

@@ -58,10 +58,10 @@ bun run dev
 ```
 
 Sign in as a seeded person (the prototype's personas, such as `paul@example.com` or
-`neema@example.com`) or create the platform admin with
-`bun run --filter @hashinet/api platform:bootstrap --email you@example.com --name "You"`. Without
-`RESEND_API_KEY`, sign-in codes are written to `data/email/`. Admins set up an
-authenticator app at first sign-in.
+`neema@example.com`) with the password `hashinet dev password`, or create the platform admin with
+`bun run --filter @hashinet/api platform:bootstrap --email you@example.com --name "You"` and set
+their password with Forgot your password. Without `RESEND_API_KEY`, emails, reset links included, are
+written to `data/email/`. Admins set up an authenticator app or a passkey at first sign-in.
 
 `bun run verify` runs every check CI runs.
 

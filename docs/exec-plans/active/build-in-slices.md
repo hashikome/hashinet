@@ -944,7 +944,7 @@ Not started.
 **Slice 1, one owner, one venue, selling.** For Paul's home and owners like Juma.
 Backend: business-scopes M1 (the baseline schema with businesses, memberships, invitations and
 business packages; `staff` and its module removed), M2 (the access policy, `GET /api/me` with
-capabilities, sign-in with email codes, passkeys and the authenticator, the session-based protection
+capabilities, sign-in with passkeys, passwords (ADR-0018) and the authenticator, the session-based protection
 rule, recovery codes, the audit log), the part of M3 that invites a new business's owner and accepts
 it, and M4 (packages per business). Routers: the existing setup (bootstrap script, background setup,
 readiness) moves under the access policy for the platform admin, so Paul's home router is set up
@@ -1240,5 +1240,5 @@ previous build to fall back to.
 - `@hashinet/types` carries every API contract; the web never imports Prisma.
 - `GET /api/me` returns the person, their memberships and the active membership's capabilities; the
   web draws navigation and buttons from them (business-scopes M2).
-- Better Auth for sign-in (ADR-0007) with its passkey and two-factor plugins (ADR-0011 §9).
+- Better Auth for sign-in (ADR-0018) with its passkey, password and two-factor plugins (ADR-0011 §9).
 - Snippe (payments) and BRIQ (SMS) only in slice 6.

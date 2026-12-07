@@ -13,7 +13,7 @@ export function AddPasskey({ onAdded }: { onAdded: () => Promise<void> }) {
   return (
     <>
       <p className="muted">
-        Sign in with this device&apos;s fingerprint, face or PIN, without an email code. Your
+        Sign in with this device&apos;s fingerprint, face or PIN, without your password. Your
         device, or your password manager, asks to save it next; it&apos;s named for this device and
         browser.
       </p>
@@ -74,7 +74,7 @@ export function TryPasskey({
           <b>It works.</b>
         </p>
         <p className="muted">
-          {name} signed you in. Next time, choose it instead of an email code.
+          {name} signed you in. Next time, choose it instead of your password.
         </p>
         <div className="dialog-actions">
           <Button kind="primary" onClick={onDone}>

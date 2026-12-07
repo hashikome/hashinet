@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import type { LogRecord } from "@logtape/logtape";
 import { initializeTelemetry } from "../../../src/core/observability/telemetry.js";
-import { browser, FRONTEND_ORIGIN, requestSignInCode, signInWithCode, useApi } from "../api.js";
+import { browser, FRONTEND_ORIGIN, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember } from "../people.js";
 
@@ -50,13 +50,13 @@ describe("HTTP wide events", () => {
     ]);
 
     from = records.length;
-    await requestSignInCode(c, "m@example.com");
+    await c.request("POST", "/api/auth/request-password-reset", { email: "m@example.com" });
     expect((await eventsSince(from, 1))[0]).toMatchObject({
-      "http.route": "/api/auth/email-otp/send-verification-otp",
+      "http.route": "/api/auth/request-password-reset",
       "http.status_code": 200,
     });
 
-    await signInWithCode(api, c, "m@example.com");
+    await signIn(api, c, "m@example.com");
     from = records.length;
     const missing = "01a18895-f25f-7622-b47d-8a428187786f";
     await c.request("GET", `/api/venues/${missing}?mac=AA:BB:CC:DD:EE:FF`);
@@ -83,7 +83,7 @@ describe("caching", () => {
       role: "venue_operator",
     });
     const musa = browser(api);
-    await signInWithCode(api, musa, "musa@example.com");
+    await signIn(api, musa, "musa@example.com");
     const as = (path: string, extra: Record<string, string> = {}) =>
       fetch(`${api.url}${path}`, {
         headers: { Cookie: musa.cookieHeader(), Origin: FRONTEND_ORIGIN, ...extra },

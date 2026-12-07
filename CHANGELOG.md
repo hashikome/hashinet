@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Sign-in is a passkey or a password, as approved in the prototype (ADR-0018, replacing ADR-0007's
+  email codes): email, then Use a passkey or Use your password, then the authenticator app for whoever
+  has one, or a recovery code. A forgotten password is reset by an emailed link to `/reset-password`
+  (its token in the fragment, stored hashed, once, for an hour; only to active members, five per person
+  per fifteen minutes; signs out everywhere), and every change of password is emailed. An invitation
+  ends with Choose your password, from a one-time token handed to the browser that accepted it;
+  someone who already signs in is sent to sign in. Account and security gains a Password row (Change,
+  or Set a password by email), and turning on or replacing the authenticator or making new recovery
+  codes asks for the password. Passwords are 12 to 128 characters; password sign-ins are limited per
+  client address. Sessions signed in with an email code count as password sessions
+  (`20261207100000_password_sign_in`); the sign-in code email, its budget and the email-code routes are
+  gone, and the per-person budget now counts reset emails. Seeded people sign in with
+  `hashinet dev password`; `bun run router-sim link` prints the latest reset link.
+
 - Emails take the workspace email standard, as approved in `prototypes/emails`: one layout
   (`core/email/layout.ts`) draws every email as HTML and its plain-text twin, sent together, with the
   logo, a dated headline, linked items, one action, and the footer (who it was sent to and why, Email
@@ -460,4 +474,4 @@
   accounts use `example.com`. The API refuses to start without `ENCRYPTION_KEY`.
 - Decided: email through Resend, BullMQ on Redis for queues, and sign-in from the shared
   Hashikome identity service; on 29 October replaced by sign-in with Better Auth inside HashiFi
-  ([ADR-0007](docs/engineering-decisions/0007-sign-in-with-better-auth.md)).
+  (ADR-0007, since replaced by [ADR-0018](docs/engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md)).

@@ -1,9 +1,15 @@
 import type { ServiceAccess, ServiceAccessReason } from "@hashinet/types";
 import { sellingStopped } from "../../core/access/service-pause.js";
 import type { EmailMessage } from "../../core/email/email-sender.js";
-import { BLANK, composeEmail, type EmailBody, type Letterhead } from "../../core/email/layout.js";
+import {
+  BLANK,
+  composeEmail,
+  datelineOf,
+  type EmailBody,
+  type Letterhead,
+} from "../../core/email/layout.js";
 import { type AccessByBills } from "./access-rule.js";
-import { BILLING, datelineOf, longDay, ownerReason, tsh } from "./invoice-emails.js";
+import { BILLING, longDay, ownerReason, tsh } from "./invoice-emails.js";
 
 /** What each state means for the business, in its owner's words. */
 const MEANS: Record<ServiceAccess, string> = {

@@ -545,7 +545,7 @@ and admin are presented by `apps/web`, and releases go GitHub CI → GHCR → Do
 - Decision: staff sign in with Better Auth inside HashiNet, as in ntumie.; the shared
   identity service (the earlier decision, 2026-10-28) is deferred until a concrete
   cross-product need. M4 no longer waits on a workspace plan.
-  Rationale: [ADR-0007](../../engineering-decisions/0007-sign-in-with-better-auth.md): only a
+  Rationale: ADR-0007 (since replaced by [ADR-0018](../../engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md)): only a
   handful of staff sign in, who use no other product; Better Auth is already the shared part,
   and keeping its tables apart from `admin_users` keeps the service possible later.
   Date/Author: 2026-10-29 / Paul
@@ -649,7 +649,7 @@ The seed uses invented data.
 
 ### M4 NestJS API
 
-Sign-in first ([ADR-0007](../../engineering-decisions/0007-sign-in-with-better-auth.md)):
+Sign-in first (ADR-0007 (since replaced by [ADR-0018](../../engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md))):
 Better Auth (newest stable, pinned) with email one-time codes through Resend, sign-up
 disabled, its tables (`users`, `sessions`, `accounts`, `verifications`) beside `staff`, which
 shares the user's id and holds role, status and venue scope. Team management creates both.

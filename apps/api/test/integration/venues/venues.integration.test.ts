@@ -4,7 +4,7 @@ import {
   type Client,
   enrollAuthenticatorFor,
   FRONTEND_ORIGIN,
-  signInWithCode,
+  signIn,
   useApi,
 } from "../api.js";
 import { useTestDatabase } from "../harness.js";
@@ -45,7 +45,7 @@ describe("venues", () => {
 
     await platformMember(t.db, { email: "new-admin@example.com", name: "New", role: "admin" });
     const unenrolled = browser(api);
-    await signInWithCode(api, unenrolled, "new-admin@example.com");
+    await signIn(api, unenrolled, "new-admin@example.com");
     const held = await unenrolled.request("GET", "/api/venues");
     expect(held.status).toBe(403);
     expect(held.body).toMatchObject({ code: "PROTECTION_REQUIRED" });

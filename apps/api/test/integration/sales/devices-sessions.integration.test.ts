@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { RouterSync } from "../../../src/network/monitor/router-sync.js";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, testBusinessId } from "../people.js";
 
@@ -206,7 +206,7 @@ describe("blocking is a business's own", () => {
       venueIds: [w.mine.id],
     });
     const musa = browser(api);
-    await signInWithCode(api, musa, "musa@example.com");
+    await signIn(api, musa, "musa@example.com");
     const blocked = await musa.request("PUT", `/api/devices/${w.phone.id}/status`, {
       status: "blocked",
     });

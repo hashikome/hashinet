@@ -76,7 +76,7 @@ export function ProtectGate() {
       <>
         <Head
           title="Sign in with your passkey"
-          sub="An email code alone reaches only Account and security"
+          sub="A password alone reaches only Account and security"
         />
         <Panel title="One of these, then you can carry on">
           <p className="muted" style={{ marginBottom: 12 }}>
@@ -105,8 +105,8 @@ export function ProtectGate() {
       />
       <Panel title="One of these, then you can start">
         <p className="muted" style={{ marginBottom: 12 }}>
-          An authenticator app confirms each sign-in after the email code; a passkey signs you in
-          with one tap. Either one means an email code alone can&apos;t get into your account.
+          An authenticator app confirms each sign-in after your password; a passkey signs you in
+          with one tap. Either one means a password alone can&apos;t get into your account.
         </p>
         <ProtectChoices />
       </Panel>
@@ -123,7 +123,7 @@ export function ProtectNotice() {
   return (
     <Attention title="Protect your sign-in before you start serving" action={<ProtectChoices />}>
       Set up an authenticator app or add a passkey. Until then no venue goes live, so someone who
-      gets hold of an email code can&apos;t sell or change what guests get. {days}{" "}
+      gets hold of your password can&apos;t sell or change what guests get. {days}{" "}
       {days === 1 ? "day" : "days"} left to get set up; after that, only Account and security opens.
     </Attention>
   );

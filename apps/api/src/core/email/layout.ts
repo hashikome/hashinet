@@ -1,4 +1,5 @@
 import type { AppConfig } from "../config/config.js";
+import { BUSINESS_TIME_ZONE } from "../time/business-day.js";
 import type { EmailMessage } from "./email-sender.js";
 
 /**
@@ -76,6 +77,38 @@ const MIDNIGHT = "#0D1B2A";
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 /** The logo, served by the web as an image: mail apps don't draw SVG. */
 const LOGO_PATH = "/email/logo.png";
+
+/** "Tuesday 1 December 2026": the business day an email is about, over its headline. */
+export function datelineOf(instant: Date): string {
+  const part = partsOf(instant, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return `${part.weekday} ${part.day} ${part.month} ${part.year}`;
+}
+
+/** "19:05 on 9 December 2026": when something happened, in business time. */
+export function momentOf(instant: Date): string {
+  const part = partsOf(instant, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return `${part.hour}:${part.minute} on ${part.day} ${part.month} ${part.year}`;
+}
+
+function partsOf(instant: Date, options: Intl.DateTimeFormatOptions): Record<string, string> {
+  return Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: BUSINESS_TIME_ZONE, ...options })
+      .formatToParts(instant)
+      .map((p) => [p.type, p.value]),
+  );
+}
 
 const ownerLine = () =>
   `© ${new Date().getUTCFullYear()} Shikome Technology Limited, Dar es Salaam, Tanzania.`;

@@ -8,6 +8,8 @@ import { ConflictException, Inject, Injectable, NotFoundException } from "@nestj
 import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
+import { type Auth, BETTER_AUTH } from "../../core/auth/create-auth.js";
+import { firstPasswordToken } from "../../core/auth/passwords.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -72,6 +74,7 @@ export class InvitationsService {
     @Inject(EMAIL_SENDER) private readonly email: EmailSender,
     private readonly onboarding: OnboardingService,
     private readonly billing: BillingSettings,
+    @Inject(BETTER_AUTH) private readonly auth: Auth,
   ) {}
 
   /** The pending invitations to start a business, newest first. */
@@ -206,10 +209,10 @@ export class InvitationsService {
    * Accepts an invitation to a team, HashiNet's or a business's, in one transaction: the token is
    * claimed first; the person is found or created, and their membership in that workspace made or
    * given back, with the invitation's venues for a venue role (those the business still has). It
-   * never signs anyone in.
+   * never signs anyone in; someone with no password yet is handed a token to choose one.
    */
   async acceptMember(input: z.infer<typeof acceptMemberInput>): Promise<AcceptedInvitation> {
-    return this.db.$transaction(async (tx) => {
+    const accepted = await this.db.$transaction(async (tx) => {
       const now = new Date();
       const digest = digestOf(input.token);
       const claimed = await tx.invitation.updateMany({
@@ -267,17 +270,19 @@ export class InvitationsService {
         },
         tx,
       );
-      return { email: invitation.email, businessId: invitation.businessId };
+      return { email: invitation.email, businessId: invitation.businessId, userId: user.id };
     });
+    return this.withPasswordToken(accepted);
   }
 
   /**
    * Accepts an invitation to start a business, in one transaction: the token is claimed first,
-   * so two acceptances of one link never both create a business. It never signs anyone in.
+   * so two acceptances of one link never both create a business. It never signs anyone in; someone
+   * with no password yet is handed a token to choose one.
    */
   async acceptBusiness(input: z.infer<typeof acceptBusinessInput>): Promise<AcceptedInvitation> {
     const { terms } = await this.billing.get();
-    return this.db.$transaction(async (tx) => {
+    const accepted = await this.db.$transaction(async (tx) => {
       const now = new Date();
       const digest = digestOf(input.token);
       const claimed = await tx.invitation.updateMany({
@@ -368,8 +373,22 @@ export class InvitationsService {
         },
         tx,
       );
-      return { email: invitation.email, businessId: business.id };
+      return { email: invitation.email, businessId: business.id, userId: user.id };
     });
+    return this.withPasswordToken(accepted);
+  }
+
+  /** The answer to an acceptance: after it commits, a first-password token for whoever needs one. */
+  private async withPasswordToken(accepted: {
+    email: string;
+    businessId: string | null;
+    userId: string;
+  }): Promise<AcceptedInvitation> {
+    return {
+      email: accepted.email,
+      businessId: accepted.businessId,
+      passwordToken: await firstPasswordToken(this.auth, accepted.userId),
+    };
   }
 
   /** Sends the email without waiting on it; a failure is recorded, and Resend sends a new link. */

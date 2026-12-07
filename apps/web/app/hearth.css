@@ -966,6 +966,10 @@ select.input {
   color: var(--muted-fg);
   margin-top: 4px;
 }
+/* A field's error, under it: red, never the hint's muted grey. */
+.hint.danger {
+  color: var(--destructive);
+}
 .check {
   display: flex;
   gap: 8px;
@@ -1243,6 +1247,13 @@ pre.csv {
   font-size: 13.5px;
   color: var(--foreground);
   font-weight: 500;
+}
+/* A field's label with a link at its end: "Password" and "Forgot your password?". */
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
 }
 .auth-help {
   font-size: 14px;

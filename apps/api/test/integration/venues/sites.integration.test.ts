@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { IssueList, VenueSites } from "@hashinet/types";
 import { openHosts } from "../../../src/venues/sites/open-sites.js";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
 
@@ -15,7 +15,7 @@ async function signedIn(
 ): Promise<Client> {
   await businessMember(t.db, { email, name: email, role, venueIds });
   const c = browser(api);
-  if (role === "venue_operator") await signInWithCode(api, c, email);
+  if (role === "venue_operator") await signIn(api, c, email);
   else await enrollAuthenticatorFor(api, c, email);
   return c;
 }

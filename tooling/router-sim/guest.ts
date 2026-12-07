@@ -206,15 +206,22 @@ export async function startApi(
   throw new Error("The API did not start");
 }
 
-/** The latest sign-in code the API wrote to the outbox: there is no real email in development. */
-export function latestCode(): void {
+/** A reset link in the API's outbox (there is no real email in development). */
+const RESET_LINK = /\S+\/reset-password#token=\S+/;
+
+/** The latest password-reset link the API wrote to the outbox, to choose a password with. */
+export function latestResetLink(): void {
   const outbox = join(ROOT, "data", "email");
   const newest = readdirSync(outbox)
+    .filter((name) => name.endsWith(".txt"))
     .map((name) => ({ name, time: statSync(join(outbox, name)).mtimeMs }))
     .sort((a, b) => b.time - a.time)
     .map(({ name }) => readFileSync(join(outbox, name), "utf8"))
-    .find((text) => /\b\d{6}\b/.test(text));
-  console.log(newest?.match(/\b\d{6}\b/)?.[0] ?? "No code yet: ask for one on the sign-in page.");
+    .find((text) => RESET_LINK.test(text));
+  console.log(
+    newest?.match(RESET_LINK)?.[0] ??
+      "No link yet: on the sign-in page, choose Use your password, then Forgot your password?",
+  );
 }
 
 /**
@@ -317,7 +324,8 @@ export async function demo(): Promise<void> {
 HashiNet is running. Stop with Ctrl-C.
 
   Admin    http://localhost:3006
-           Sign in as ${email}. Get the emailed code with: bun run router-sim code
+           Sign in as ${email}: Use your password, then Forgot your password? the first time,
+           and open the emailed link from: bun run router-sim link
   Guest    http://localhost:3006/join#${fragment}
            A voucher to try: ${code}
 `);

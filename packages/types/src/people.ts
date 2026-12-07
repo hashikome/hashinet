@@ -40,6 +40,10 @@ export interface Me {
     required: boolean;
     authenticator: boolean;
     passkeys: number;
+    /** Whether the person has a password (ADR-0018); someone with only a passkey has none yet. */
+    password: boolean;
+    /** When the password was last set; null without one. */
+    passwordChangedAt: Timestamp | null;
     /** While `access` is `setup`: when the 7 days to get set up without protection end. */
     setupEndsAt: Timestamp | null;
     /** Until when this session's proof holds for the 2-hour changes; null when it has none. */
@@ -169,4 +173,7 @@ export interface AcceptedInvitation {
   email: string;
   /** The new business, for an owner; null for HashiNet's team. */
   businessId: string | null;
+  /** For someone with no password yet: a one-time token for choosing one, spent at
+   * `POST /api/auth/reset-password` (ADR-0018, 5). Null for someone who has one: they sign in. */
+  passwordToken: string | null;
 }

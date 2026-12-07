@@ -7,7 +7,7 @@ import { PrismaService } from "../database/prisma.service.js";
 import { EMAIL_SENDER, type EmailSender } from "../email/email-sender.js";
 import { BETTER_AUTH, createAuth } from "./create-auth.js";
 
-/** Sign-in (Better Auth, ADR-0007) and the access guard every route passes. */
+/** Sign-in (Better Auth, ADR-0018) and the access guard every route passes. */
 @Global()
 @Module({
   providers: [

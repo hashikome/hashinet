@@ -12,8 +12,18 @@ import { useLoad } from "@/lib/load";
 import { passkeysSupported } from "@/lib/passkeys";
 import { useSession } from "@/lib/session";
 import { Codes, RemoveApp, Scan } from "./authenticator-flows";
-import { ACTION, Confirm, type Flow, FlowCard, type Kind, type Step } from "./flows";
+import {
+  ACTION,
+  ASKS_PASSWORD,
+  Confirm,
+  type Flow,
+  FlowCard,
+  type Kind,
+  PasswordStep,
+  type Step,
+} from "./flows";
 import { AddPasskey, TryPasskey } from "./passkey-flows";
+import { ChangePassword } from "./password-flows";
 
 const loadPasskeys = () => api.get<MyPasskey[]>("/api/me/passkeys");
 
@@ -33,9 +43,10 @@ export default function SignInSettingsPage() {
 }
 
 /**
- * How the person signs in (prototype `accountSections().signin`): passkeys, the authenticator app
- * and recovery codes, on a flat page. Each change opens in a dialog over it; a change to protection
- * asks for proof first, from the factors the API says that change accepts.
+ * How the person signs in (prototype `accountSections().signin`): passkeys, the authenticator app,
+ * recovery codes and the password, on a flat page. Each change opens in a dialog over it; a change to
+ * protection asks for proof first, from the factors the API says that change accepts, and the
+ * password where Better Auth asks for it (ADR-0018, 6).
  */
 function SignInSettings() {
   const { me, refresh } = useSession();
@@ -45,8 +56,9 @@ function SignInSettings() {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [removingApp, setRemovingApp] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { required, authenticator } = me.protection;
+  const { required, authenticator, password: hasPassword, passwordChangedAt } = me.protection;
   const keys = passkeys.data ?? [];
 
   /** The passkeys again, after one is added, used or removed; answers the fresh list. */
@@ -59,8 +71,10 @@ function SignInSettings() {
   /** Starts a flow: proof first when the change needs it and the session has none that counts. */
   async function start(kind: Kind, passkey?: MyPasskey) {
     const needsProof = me.protection.proof[ACTION[kind]].needed;
+    const needsPassword = hasPassword && ASKS_PASSWORD.has(kind);
     const steps: Step[] = [
       ...(needsProof ? (["confirm"] as Step[]) : []),
+      ...(needsPassword ? (["password"] as Step[]) : []),
       ...(kind === "setup" || kind === "replace" ? (["scan"] as Step[]) : []),
       ...(kind === "passkey" ? (["add", "try"] as Step[]) : []),
       ...(kind === "setup" || kind === "replace" || kind === "codes" ? (["codes"] as Step[]) : []),
@@ -68,13 +82,17 @@ function SignInSettings() {
     // Chosen once, so a proof asked for on the way never resizes the dialog mid-flow.
     const fit = kind === "passkey" || kind === "remove";
     const next: Flow = { kind, steps, step: steps[0] ?? "codes", fit, passkey };
-    if (needsProof || kind === "passkey") return setFlow(next);
+    if (needsProof || needsPassword || kind === "passkey") return setFlow(next);
     await proceed(next);
   }
 
   /** The work after proof: each kind's first call to the API. */
   async function proceed(f: Flow) {
     if (f.kind === "passkey") return setFlow({ ...f, step: "add" });
+    if (f.steps.includes("password") && f.password === undefined) {
+      return setFlow({ ...f, step: "password" });
+    }
+    const password = f.password === undefined ? {} : { password: f.password };
     setBusy(true);
     try {
       if (f.kind === "remove" && f.passkey) {
@@ -88,13 +106,15 @@ function SignInSettings() {
       if (f.kind === "codes") {
         const made = await api.post<{ backupCodes: string[] }>(
           "/api/auth/two-factor/generate-backup-codes",
+          password,
         );
         setFlow({ ...f, step: "codes", codes: made.backupCodes });
         return;
       }
-      if (f.kind === "replace") await api.post<Me>("/api/me/authenticator/replace");
+      if (f.kind === "replace") await api.post<Me>("/api/me/authenticator/replace", password);
       const enabled = await api.post<{ totpURI: string; backupCodes: string[] }>(
         "/api/auth/two-factor/enable",
+        password,
       );
       setFlow({ ...f, step: "scan", totpURI: enabled.totpURI, codes: enabled.backupCodes });
       if (f.kind === "replace") await refresh();
@@ -106,6 +126,13 @@ function SignInSettings() {
           ...f,
           steps: ["confirm", ...f.steps.filter((s) => s !== "confirm")],
           step: "confirm",
+        });
+      } else if (e instanceof ApiRequestError && e.code === "INVALID_PASSWORD") {
+        setFlow({
+          ...f,
+          step: "password",
+          password: undefined,
+          passwordError: "That isn't your password. Try again.",
         });
       } else toast(messageOf(e));
     } finally {
@@ -138,6 +165,12 @@ function SignInSettings() {
                 }
               : null
           }
+        />
+      ) : flow.step === "password" ? (
+        <PasswordStep
+          error={flow.passwordError ?? ""}
+          busy={busy}
+          onPassword={(given) => void proceed({ ...flow, password: given, passwordError: "" })}
         />
       ) : flow.step === "add" ? (
         <AddPasskey
@@ -175,12 +208,24 @@ function SignInSettings() {
   const removing = keys.find((k) => k.id === asking) ?? null;
 
   const need = !required
-    ? "Optional. Once on, an email code needs it too."
+    ? "Optional. Once on, your password needs it too."
     : authenticator
-      ? "Required for your role after an email code. A passkey skips it."
+      ? "Required for your role after your password. A passkey skips it."
       : keys.length
-        ? "Your passkey protects your sign-in. Add this too to sign in with an email code."
+        ? "Your passkey protects your sign-in. Add this too to sign in with your password."
         : "Required for your role, or a passkey. Until one is set up, you can't start work.";
+
+  async function emailPasswordLink() {
+    setBusy(true);
+    try {
+      await api.post("/api/auth/request-password-reset", { email: me.email });
+      toast("Check your email: a link to set your password works for one hour.");
+    } catch (e) {
+      toast(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -219,6 +264,17 @@ function SignInSettings() {
           </div>
         </Dialog>
       ) : null}
+      {changingPassword ? (
+        <ChangePassword
+          email={me.email}
+          onClose={() => setChangingPassword(false)}
+          onChanged={async () => {
+            setChangingPassword(false);
+            await refresh();
+            toast("Password changed. Your other devices are signed out.");
+          }}
+        />
+      ) : null}
       {removingApp ? (
         <RemoveApp
           hasPasskey={keys.length > 0}
@@ -232,9 +288,9 @@ function SignInSettings() {
       ) : null}
       {me.active.access === "account" ? (
         me.protection.passkeys > 0 ? (
-          <Attention title="You signed in with an email code alone" action={<PasskeyAgain />}>
+          <Attention title="You signed in with your password alone" action={<PasskeyAgain />}>
             Sign in with your passkey, or set up an authenticator app, and the rest of HashiNet
-            opens. An email code alone reaches only this page.
+            opens. A password alone reaches only this page.
           </Attention>
         ) : (
           <Attention title="Protect your sign-in first">
@@ -244,7 +300,7 @@ function SignInSettings() {
       ) : null}
       <Panel title="Sign-in">
         <p className="muted settings-lead">
-          You sign in with a code sent to your email
+          You sign in with your password
           {required ? ". Your role also needs a passkey or an authenticator app" : ""}.
         </p>
         <ul className="rows">
@@ -257,7 +313,7 @@ function SignInSettings() {
                 </Pill>
               </>
             }
-            sub="Sign in with your fingerprint, face or device PIN, without an email code."
+            sub="Sign in with your fingerprint, face or device PIN, without your password."
             action={
               passkeysSupported() ? (
                 <Button busy={busy} onClick={() => void start("passkey")}>
@@ -284,6 +340,25 @@ function SignInSettings() {
               }
             />
           ))}
+          <SettingRow
+            title="Password"
+            sub={
+              hasPassword
+                ? passwordChangedAt
+                  ? `Last changed ${longDate(passwordChangedAt)}.`
+                  : "Set."
+                : "Not set. Your passkey signs you in; a password works where it can't."
+            }
+            action={
+              hasPassword ? (
+                <Button onClick={() => setChangingPassword(true)}>Change</Button>
+              ) : (
+                <Button busy={busy} onClick={() => void emailPasswordLink()}>
+                  Set a password
+                </Button>
+              )
+            }
+          />
           <SettingRow
             title={
               <>

@@ -20,7 +20,7 @@ export interface AppConfig {
   frontendOrigin: string;
   appUrl: string;
   auth: {
-    /** Signs session cookies and keys the stored sign-in codes. At least 32 characters. */
+    /** Signs session cookies and encrypts authenticator secrets. At least 32 characters. */
     secret: string;
     /**
      * Proxies allowed to report the client address in `x-forwarded-for`; sign-in rate limits

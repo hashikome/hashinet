@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { BusinessDetail, GuestContext, IssueList, Me, VenueRecord } from "@hashinet/types";
 import { addDays, businessDayOf } from "../../../src/core/time/business-day.js";
 import { ServiceAccessService } from "../../../src/platform/billing/service-access.js";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, sellingVenue, testBusinessId } from "../people.js";
 
@@ -50,7 +50,7 @@ async function signedIn(
 ): Promise<Client> {
   await businessMember(t.db, { email, name: email, role, venueIds });
   const c = browser(api);
-  if (role === "venue_operator") await signInWithCode(api, c, email);
+  if (role === "venue_operator") await signIn(api, c, email);
   else await enrollAuthenticatorFor(api, c, email);
   return c;
 }

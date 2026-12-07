@@ -1,7 +1,12 @@
 import type { InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
-import { BLANK, composeEmail, type EmailItem, type Letterhead } from "../../core/email/layout.js";
-import { BUSINESS_TIME_ZONE } from "../../core/time/business-day.js";
+import {
+  BLANK,
+  composeEmail,
+  datelineOf,
+  type EmailItem,
+  type Letterhead,
+} from "../../core/email/layout.js";
 
 const MONTHS = [
   "January",
@@ -42,22 +47,6 @@ export function invoiceSubject(invoice: InvoiceRecord): string {
 
 /** The billing page, where every invoice and how to pay it are. */
 export const BILLING = "/billing";
-
-/** "Tuesday 1 December 2026": the business day an email is about, over its headline. */
-export function datelineOf(instant: Date): string {
-  const part = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: BUSINESS_TIME_ZONE,
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    })
-      .formatToParts(instant)
-      .map((p) => [p.type, p.value]),
-  );
-  return `${part.weekday} ${part.day} ${part.month} ${part.year}`;
-}
 
 /** Why an owner gets HashiNet's billing emails, which can't be stopped while they own it. */
 export const ownerReason = (business: string) => `as the owner of ${business} on HashiNet.`;

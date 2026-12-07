@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
 
@@ -492,7 +492,7 @@ describe("a business's day", () => {
     });
     await t.db.membershipVenue.create({ data: { membershipId, venueId: cafe.id } });
     const operator = browser(api);
-    await signInWithCode(api, operator, "op@example.com");
+    await signIn(api, operator, "op@example.com");
     expect((await operator.request("GET", "/api/analytics/today")).body).toMatchObject({
       sold: 1,
       takingsTsh: "500.00",

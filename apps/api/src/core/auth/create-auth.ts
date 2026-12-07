@@ -1,19 +1,19 @@
-import { createHmac, randomInt } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { passkey } from "@better-auth/passkey";
 import type { ProofAction } from "@hashinet/types";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
-import { emailOTP, twoFactor } from "better-auth/plugins";
+import { twoFactor } from "better-auth/plugins";
 import type { SignInMethod } from "../access/principal.js";
 import type { AppConfig } from "../config/config.js";
 import type { PrismaClient } from "../database/client.js";
 import type { EmailSender } from "../email/email-sender.js";
 import { letterheadOf } from "../email/layout.js";
 import { captureFailure } from "../observability/telemetry.js";
+import { passwordChangedEmail, passwordResetEmail, RESET_LINK_MINUTES } from "./password-emails.js";
+import { consumeResetEmail } from "./password-reset-budget.js";
 import { proofRequired, provedFor } from "./proof.js";
-import { consumeSignInCode } from "./sign-in-code-budget.js";
-import { SIGN_IN_CODE_MINUTES, signInCodeEmail } from "./sign-in-code-email.js";
 
 export const AUTH_BASE_PATH = "/api/auth";
 export const BETTER_AUTH = Symbol("BETTER_AUTH");
@@ -27,24 +27,27 @@ export interface AuthDependencies {
 export type Auth = ReturnType<typeof createAuth>;
 
 /**
- * Better Auth, configured to ADR-0007 rather than to the library's defaults:
+ * Better Auth, configured to ADR-0018 rather than to the library's defaults:
  *
- * - Email one-time codes only. No passwords, no sign-up: a code is sent only to someone with an
- *   active membership, and every caller gets the same answer whether or not they have one.
- * - Codes are stored under an HMAC keyed by the auth secret, so a database copy does not
- *   reveal them (a bare hash of six digits is reversed by trying a million).
- * - A person with an authenticator app must give its code after the email code: the
- *   two-factor gate is widened to the email-code sign-in (`withEmailCodeGate`). No device is
- *   ever trusted to skip it. Each session records how it signed in, which the access guard reads
- *   for ADR-0011's protection rule.
- * - Rate limits are on in every environment and kept in PostgreSQL, shared by every process;
- *   a per-person budget (`consumeSignInCode`) limits codes sent whatever address asks.
- * - Someone with no active membership cannot get a code or a session.
+ * - A passkey, or a password of 12 to 128 characters. No sign-up: everyone arrives by invitation.
+ * - A person with an authenticator app gives its code after the password; no device is ever trusted
+ *   to skip it (`withoutTrustedDevices`). Each session records how it signed in, which the access
+ *   guard reads for ADR-0011's protection rule.
+ * - A reset link is emailed only to someone with an active membership, within a per-person budget
+ *   (`consumeResetEmail`), and every caller gets the same answer. Its token is stored hashed, works
+ *   once for an hour, and setting the password signs the person out everywhere. Every change of
+ *   password is emailed to the person.
+ * - Rate limits are on in every environment and kept in PostgreSQL, shared by every process.
+ * - Someone with no active membership cannot get a session.
  * - Passkeys sign in on their own, and only with user verification (ADR-0011, 9).
  * - Library telemetry is off.
  */
 export function createAuth({ config, db, email }: AuthDependencies) {
-  const otpKey = config.auth.secret;
+  const letterhead = letterheadOf(config);
+  /** Not awaited, so no answer waits on Resend. */
+  const tell = (message: Parameters<EmailSender["send"]>[0]) => {
+    void email.send(message).catch(captureFailure);
+  };
   return betterAuth({
     appName: "HashiNet",
     baseURL: config.appUrl,
@@ -52,7 +55,23 @@ export function createAuth({ config, db, email }: AuthDependencies) {
     secret: config.auth.secret,
     trustedOrigins: [config.frontendOrigin],
     database: prismaAdapter(db, { provider: "postgresql" }),
-    emailAndPassword: { enabled: false },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: 12,
+      maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,
+      revokeSessionsOnPasswordReset: true,
+      // Reached only for an active member within their budget (`hooks.before`).
+      sendResetPassword: async ({ user, token }) => {
+        tell(passwordResetEmail(user.email, token, letterhead));
+      },
+      onPasswordReset: async ({ user }) => {
+        tell(passwordChangedEmail(user.email, new Date(), letterhead));
+      },
+    },
+    // Reset tokens and challenges are stored hashed, so a database copy doesn't reveal a live link.
+    verification: { storeIdentifier: "hashed" },
     session: {
       additionalFields: {
         // Written only by HashiNet: the access guard and `POST /api/me/membership`, and the
@@ -72,9 +91,12 @@ export function createAuth({ config, db, email }: AuthDependencies) {
       enabled: true,
       storage: "database",
       modelName: "rateLimit",
-      // The library allows three code requests and three sign-ins per minute per address.
-      // Second-factor checks get a minute-long window too, rather than ten seconds.
+      // Per client address. Minute-long windows rather than the library's ten seconds.
       customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/reset-password": { window: 60, max: 5 },
+        "/change-password": { window: 60, max: 5 },
         "/two-factor/verify-totp": { window: 60, max: 5 },
         "/two-factor/verify-backup-code": { window: 60, max: 5 },
       },
@@ -92,6 +114,8 @@ export function createAuth({ config, db, email }: AuthDependencies) {
                 message: "This account cannot sign in.",
               });
             }
+            const kept = keptFrom(ctx?.path, ctx?.context.session?.session ?? null);
+            if (kept !== null) return { data: { ...session, ...kept } };
             const signedInWith = signInMethodOf(ctx?.path);
             const proving = PROVING_METHODS.has(signedInWith);
             return {
@@ -108,15 +132,18 @@ export function createAuth({ config, db, email }: AuthDependencies) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/email-otp/send-verification-otp") {
-          if (ctx.body?.type !== "sign-in") {
-            throw new APIError("BAD_REQUEST", { message: "Only sign-in codes are sent." });
-          }
-          // Decided before the library creates a code: once it has, it replaces the previous
-          // one, so refusing later would void the code the person last received. Refusals
-          // give the library's own answer.
+        if (ctx.path === "/request-password-reset") {
+          // Refusals give the library's own answer, so no caller learns who has an account. The
+          // link is HashiNet's own page (`resetLink`), never a redirect a caller names.
           const address = String(ctx.body?.email ?? "").toLowerCase();
-          if (!(await maySendSignInCode(db, address))) return ctx.json({ success: true });
+          if (!(await maySendReset(db, address))) {
+            return ctx.json({ status: true, message: RESET_ANSWER });
+          }
+          return { context: { body: { email: address } } };
+        }
+        if (ctx.path === "/change-password") {
+          // A changed password signs out every other session (ADR-0018, 3).
+          return { context: { body: { ...ctx.body, revokeOtherSessions: true } } };
         }
         if (ctx.path === "/two-factor/verify-backup-code" && typeof ctx.body?.code === "string") {
           // Recovery codes are read off paper: any case, spaces or a missing dash still match.
@@ -127,7 +154,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
           };
         }
         if (ctx.path.startsWith("/two-factor/verify-") && ctx.body?.trustDevice === true) {
-          // HashiNet trusts no device to skip the authenticator (withEmailCodeGate).
+          // HashiNet trusts no device to skip the authenticator (`withoutTrustedDevices`).
           return { context: { body: { ...ctx.body, trustDevice: false } } };
         }
         if (ctx.path === "/two-factor/enable") {
@@ -151,7 +178,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         }
         if (ADDS_PROTECTION.has(ctx.path)) {
           // Someone who already has protection adds more only with proof from the last 2 hours:
-          // otherwise an email inbox, or a stolen session that signed in with protection long
+          // otherwise a stolen password, or a stolen session that signed in with protection long
           // ago, could add a factor of its own and use it to take over the rest (ADR-0011, 9).
           const current = await getSessionFromCtx(ctx);
           if (
@@ -174,6 +201,11 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         // After hooks run for failures too, with the error as the result: a wrong code proves
         // nothing.
         if (ctx.context.returned instanceof APIError) return;
+        if (ctx.path === "/change-password") {
+          const changed = ctx.context.newSession?.user;
+          if (changed) tell(passwordChangedEmail(changed.email, new Date(), letterhead));
+          return;
+        }
         // A passkey, an authenticator code or a recovery code proves the session afresh, whether it
         // signs in or confirms a change.
         if (PROVES.has(ctx.path)) {
@@ -195,10 +227,10 @@ export function createAuth({ config, db, email }: AuthDependencies) {
             });
           }
         }
-        // A person's first protection, set up from an email-code session, proves the session
-        // holds it, so the session counts as protected from then on (ADR-0011, 9). Someone who
-        // already had protection cannot reach here from an email-code session (`hooks.before`),
-        // and a session that already used protection is left as it signed in.
+        // A person's first protection, set up from a password session, proves the session holds
+        // it, so the session counts as protected from then on (ADR-0011, 9). Someone who already
+        // had protection cannot reach here from a password session (`hooks.before`), and a session
+        // that already used protection is left as it signed in.
         const proved =
           ctx.path === "/two-factor/verify-totp"
             ? "authenticator"
@@ -209,29 +241,13 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         const current = await getSessionFromCtx(ctx);
         if (!current) return;
         await db.session.updateMany({
-          where: { id: current.session.id, signedInWith: "email_code" },
+          where: { id: current.session.id, signedInWith: "password" },
           data: { signedInWith: proved, provedAt: new Date(), provedWith: proved },
         });
       }),
     },
     plugins: [
-      emailOTP({
-        otpLength: 6,
-        expiresIn: SIGN_IN_CODE_MINUTES * 60,
-        allowedAttempts: 5,
-        disableSignUp: true,
-        storeOTP: {
-          hash: async (otp) => createHmac("sha256", otpKey).update(otp).digest("base64url"),
-        },
-        // Reached only for an active member within their budget (`maySendSignInCode`). Not
-        // awaited, so the answer does not wait on Resend.
-        sendVerificationOTP: async ({ email: address, otp }) => {
-          void email
-            .send(signInCodeEmail(address, otp, letterheadOf(config)))
-            .catch(captureFailure);
-        },
-      }),
-      withEmailCodeGate(
+      withoutTrustedDevices(
         twoFactor({
           issuer: "HashiNet",
           allowPasswordless: true,
@@ -321,29 +337,69 @@ export async function hasProtection(
   return user?.twoFactorEnabled === true || passkeys > 0;
 }
 
+/** The library's answer to every reset request, sent or not. */
+const RESET_ANSWER = "If this email exists in our system, check your email for the reset link";
+
 /**
- * Whether a sign-in code may be created for this address: it belongs to someone with an active
+ * Whether a reset link may be sent to this address: it belongs to someone with an active
  * membership, and takes one from their budget. Every address costs the same lookup.
  */
-async function maySendSignInCode(db: PrismaClient, address: string): Promise<boolean> {
+async function maySendReset(db: PrismaClient, address: string): Promise<boolean> {
   const user = await db.user.findUnique({
     where: { email: address },
     include: { memberships: { where: { status: "active" }, take: 1 } },
   });
   if (!user || user.memberships.length === 0) return false;
-  return consumeSignInCode(db, user.id);
+  return consumeResetEmail(db, user.id);
+}
+
+/** What a session HashiNet keeps from the one it replaces. */
+interface KeptSession {
+  activeMembershipId: string | null;
+  signedInWith: SignInMethod | null;
+  provedAt: Date | null;
+  provedWith: SignInMethod | null;
 }
 
 /**
- * How a session signed in, from the route that created it. An email code followed by the
- * authenticator creates its session at the authenticator's route, so an `email_code` session
- * had nothing after the code. Anything unknown counts as the weakest.
+ * Changing the password replaces the session that asked (ADR-0018, 3); the new one keeps how the old
+ * one signed in and its proof, so a change never lowers what the person may do. Null for any other
+ * route, and for a replaced session the library didn't pass on.
+ */
+function keptFrom(path: string | undefined, replaced: unknown): KeptSession | null {
+  if (path !== "/change-password" || typeof replaced !== "object" || replaced === null) return null;
+  const field = (name: string): unknown => (name in replaced ? Reflect.get(replaced, name) : null);
+  const method = (value: unknown): SignInMethod | null =>
+    typeof value === "string" && SIGN_IN_METHODS.has(value as SignInMethod)
+      ? (value as SignInMethod)
+      : null;
+  const membership = field("activeMembershipId");
+  const provedAt = field("provedAt");
+  return {
+    activeMembershipId: typeof membership === "string" ? membership : null,
+    signedInWith: method(field("signedInWith")) ?? "password",
+    provedAt: provedAt instanceof Date ? provedAt : null,
+    provedWith: method(field("provedWith")),
+  };
+}
+
+const SIGN_IN_METHODS: ReadonlySet<SignInMethod> = new Set([
+  "password",
+  "authenticator",
+  "passkey",
+  "recovery_code",
+]);
+
+/**
+ * How a session signed in, from the route that created it. A password followed by the
+ * authenticator creates its session at the authenticator's route, so a `password` session had
+ * nothing after the password. Anything unknown counts as the weakest.
  */
 function signInMethodOf(path: string | undefined): SignInMethod {
   if (path === "/two-factor/verify-totp") return "authenticator";
   if (path === "/two-factor/verify-backup-code") return "recovery_code";
   if (path?.startsWith("/passkey/")) return "passkey";
-  return "email_code";
+  return "password";
 }
 
 const TRUST_DEVICE_COOKIE = "trust_device";
@@ -362,14 +418,12 @@ function withoutTrustCookie(headers: HeadersInit | null): Headers {
 }
 
 /**
- * The two-factor plugin gates only the password-style sign-ins (`/sign-in/email` and
- * similar), and the email-code plugin knows nothing of a second factor, so on its own an
- * enrolled authenticator would never be asked for. This widens the plugin's own gate to
- * `/sign-in/email-otp` rather than reimplementing it: the gate deletes the session the code
- * created and issues the two-factor challenge. It also hides any "trust this device" cookie
- * from the gate, so no device skips the second factor; none is issued either (`hooks.before`).
+ * The two-factor plugin's sign-in gate, with any "trust this device" cookie hidden from it, so no
+ * device skips the second factor; none is issued either (`hooks.before`).
  */
-function withEmailCodeGate<TPlugin extends ReturnType<typeof twoFactor>>(plugin: TPlugin): TPlugin {
+function withoutTrustedDevices<TPlugin extends ReturnType<typeof twoFactor>>(
+  plugin: TPlugin,
+): TPlugin {
   const after = plugin.hooks?.after;
   const gate = after?.[0];
   if (!gate || after.length !== 1) {
@@ -383,7 +437,7 @@ function withEmailCodeGate<TPlugin extends ReturnType<typeof twoFactor>>(plugin:
       ...plugin.hooks,
       after: [
         {
-          matcher: (context) => gate.matcher(context) || context.path === "/sign-in/email-otp",
+          matcher: gate.matcher,
           handler: async (context) =>
             gate.handler({ ...context, headers: withoutTrustCookie(context.headers ?? null) }),
         },

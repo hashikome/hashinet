@@ -8,7 +8,7 @@ const day = 24 * 60 * 60 * 1000;
 const now = new Date("2026-11-12T12:00:00Z");
 const facts = (over: Partial<Parameters<typeof accessLevel>[0]>) => ({
   role: "owner" as MembershipRole,
-  signedInWith: "email_code" as const,
+  signedInWith: "password" as const,
   personProtected: false,
   membershipStartedAt: new Date(now.getTime() - day),
   now,
@@ -22,11 +22,11 @@ describe("sign-in protection (ADR-0011, 9)", () => {
     }
   });
 
-  test("operators may sign in with an email code alone", () => {
+  test("operators may sign in with a password alone", () => {
     expect(accessLevel(facts({ role: "venue_operator" }))).toBe("full");
   });
 
-  test("platform staff with an email code alone reach only Account and security", () => {
+  test("platform staff with a password alone reach only Account and security", () => {
     for (const role of ["admin", "manager", "operator"] as const) {
       expect(accessLevel(facts({ role }))).toBe("account");
     }
@@ -40,7 +40,7 @@ describe("sign-in protection (ADR-0011, 9)", () => {
     }
   });
 
-  test("someone with a passkey who signed in with an email code alone reaches only Account", () => {
+  test("someone with a passkey who signed in with a password alone reaches only Account", () => {
     expect(accessLevel(facts({ personProtected: true }))).toBe("account");
   });
 

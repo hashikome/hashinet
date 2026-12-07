@@ -6,12 +6,14 @@ import {
   THEME_PREFERENCES,
 } from "@hashinet/types";
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
   ForbiddenException,
   Get,
   HttpCode,
+  Inject,
   NotFoundException,
   Post,
   Put,
@@ -21,6 +23,8 @@ import { AccountRoute, CurrentPrincipal } from "../../core/access/access.guard.j
 import { capabilitiesOf, needsProtectedSession } from "../../core/access/policy.js";
 import { mustProtect, type Principal, SETUP_DAYS } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
+import { type Auth, BETTER_AUTH } from "../../core/auth/create-auth.js";
+import { passwordConfirms } from "../../core/auth/passwords.js";
 import {
   PROOF_ACTIONS,
   proofHoldsUntil,
@@ -48,6 +52,8 @@ const profileInput = z
   .refine((v) => v.name !== undefined || v.theme !== undefined, "name or theme is required");
 
 const switchInput = z.object({ membershipId: z.uuid() });
+/** The person's password, for someone who has one (ADR-0018, 6). */
+const replaceInput = z.object({ password: z.string().max(128).nullable().default(null) });
 
 /** The signed-in person: Account and security, reachable by every session (ADR-0011, 9). */
 @Controller("api/me")
@@ -55,6 +61,7 @@ export class MeController {
   constructor(
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
+    @Inject(BETTER_AUTH) private readonly auth: Auth,
   ) {}
 
   /** Who is signed in, their workspaces, and what the active one allows. */
@@ -147,8 +154,15 @@ export class MeController {
   @Post("authenticator/replace")
   @HttpCode(200)
   @AccountRoute()
-  async replaceAuthenticator(@CurrentPrincipal() principal: Principal): Promise<Me> {
+  async replaceAuthenticator(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: unknown,
+  ): Promise<Me> {
+    const { password } = parseInput(replaceInput, body ?? {});
     await this.mustProve(principal, "replaceAuthenticator");
+    if (!(await passwordConfirms(this.auth, principal.userId, password))) {
+      throw new BadRequestException(apiError("INVALID_PASSWORD", "That password isn't right."));
+    }
     await this.dropAuthenticator(principal, "authenticator.replace", "replace");
     return this.answer(principal);
   }
@@ -208,7 +222,7 @@ export class MeController {
   }
 
   private async answer(principal: Principal): Promise<Me> {
-    const [memberships, user, passkeys, preference, session] = await Promise.all([
+    const [memberships, user, passkeys, preference, session, credential] = await Promise.all([
       this.db.membership.findMany({
         where: { userId: principal.userId, status: "active" },
         include: { business: { select: { id: true, name: true, logoKey: true } } },
@@ -218,6 +232,10 @@ export class MeController {
       this.db.passkey.count({ where: { userId: principal.userId } }),
       this.db.userPreference.findUnique({ where: { userId: principal.userId } }),
       proofOf(this.db, principal.sessionId),
+      this.db.account.findFirst({
+        where: { userId: principal.userId, providerId: "credential", password: { not: null } },
+        select: { updatedAt: true },
+      }),
     ]);
     const provedUntil = proofHoldsUntil(session?.provedAt);
     const isProtected = user.twoFactorEnabled === true || passkeys > 0;
@@ -261,6 +279,8 @@ export class MeController {
         required: mustProtect(principal.role),
         authenticator: user.twoFactorEnabled === true,
         passkeys,
+        password: credential !== null,
+        passwordChangedAt: credential?.updatedAt.toISOString() ?? null,
         setupEndsAt:
           principal.access === "setup"
             ? new Date(started.getTime() + SETUP_DAYS * 86_400_000).toISOString()

@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_PACKAGES } from "../../../src/platform/bootstrap/bootstrap.js";
 import { onSalePackages } from "../../../src/venues/packages/on-sale.js";
-import { browser, type Client, enrollAuthenticatorFor, signInWithCode, useApi } from "../api.js";
+import {
+  browser,
+  type Client,
+  enrollAuthenticatorFor,
+  signInWithPassword,
+  useApi,
+} from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember } from "../people.js";
 
@@ -99,7 +105,9 @@ describe("accepting an invitation to start a business", () => {
       ...ACCEPT,
     });
     expect(accepted.status).toBe(201);
-    expect(accepted.body).toMatchObject({ email: "baraka@example.com" });
+    const { email, passwordToken } = accepted.body as { email: string; passwordToken: unknown };
+    expect(email).toBe("baraka@example.com");
+    if (typeof passwordToken !== "string") throw new Error("no password token");
     // Accepting signs nobody in.
     expect((await guest.request("GET", "/api/me")).status).toBe(401);
 
@@ -150,9 +158,15 @@ describe("accepting an invitation to start a business", () => {
     expect(again.status).toBe(404);
     expect(await t.db.business.count()).toBe(1);
 
-    // Then the owner signs in with a code, into their own business, getting set up.
+    // The link proved the address, so the owner chooses a password with the token the browser was
+    // handed, once, and signs in with it into their own business, getting set up (ADR-0018, 5).
     const owner = browser(api);
-    expect((await signInWithCode(api, owner, "baraka@example.com")).status).toBe(200);
+    const chosen = { token: passwordToken, newPassword: "bahari beach password" };
+    expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
+    expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(400);
+    expect(
+      (await signInWithPassword(owner, "baraka@example.com", "bahari beach password")).status,
+    ).toBe(200);
     expect((await owner.request("GET", "/api/me")).body).toMatchObject({
       active: { role: "owner", business: { name: "Bahari Beach Bar" }, access: "setup" },
       protection: { required: true, passkeys: 0, setupEndsAt: expect.any(String) },
@@ -234,6 +248,8 @@ describe("accepting an invitation to start a business", () => {
       business: { ...ACCEPT.business, name: "Paul's home" },
     });
     expect(accepted.status).toBe(201);
+    // They already have a password, so they sign in with it: no token to choose another.
+    expect(accepted.body).toMatchObject({ passwordToken: null });
     expect(await t.db.user.count({ where: { email: "admin@example.com" } })).toBe(1);
     const memberships = await t.db.membership.findMany({
       where: { user: { email: "admin@example.com" } },

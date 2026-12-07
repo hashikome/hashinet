@@ -2,21 +2,27 @@
 
 ## Access and authorization
 
-Everyone signs in with their email and a one-time code, or a passkey, through Better Auth
-([ADR-0007](engineering-decisions/0007-sign-in-with-better-auth.md)). There is no sign-up:
-`bun run platform:bootstrap` creates the platform's first admin, and an invitation is the only
-other way in ([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)). A code goes
-only to someone with an active membership and every caller gets the same answer; codes are stored
-under an HMAC, allow five attempts and last ten minutes; requests are limited per client address
-(resolved through `TRUSTED_PROXIES`) and to five codes per person per fifteen minutes. Only the
-Better Auth routes HashiNet uses are reachable.
+Everyone signs in with their email and a passkey, or a password, through Better Auth
+([ADR-0018](engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md)). There is no
+sign-up: `bun run platform:bootstrap` creates the platform's first admin, who sets a password with
+Forgot your password, and an invitation is the only other way in
+([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)); accepting one hands the
+browser that accepted it a one-time token for choosing the first password. Passwords are 12 to 128
+characters, hashed with scrypt; a wrong password and an unknown address get the same answer.
+Password sign-ins are limited to five a minute per client address (resolved through
+`TRUSTED_PROXIES`), without locking the account. A reset link goes only to someone with an active
+membership, at most five per person per fifteen minutes, and every caller gets the same answer; it
+lives in the link's fragment, works once for an hour, is stored hashed, and setting the password
+signs the person out everywhere. Every change of password is emailed to the person. Only the Better
+Auth routes HashiNet uses are reachable; sign-up, sign-in links and codes are not.
 
 Protection (ADR-0011, 9): HashiNet's team, owners and managers must protect their sign-in with an
 authenticator app or a passkey; a passkey counts only with user verification. Protection is judged
-by the session: one that signed in with an email code alone reaches only Account and security (an
+by the session: one that signed in with a password alone reaches only Account and security (an
 owner or manager may get set up for their first 7 days, without anything sellable). Once someone
-has an authenticator it is asked for at every email-code sign-in, and no device is trusted to skip
-it. Changing protection, and adding to protection someone already has, need proof, and the session
+has an authenticator it is asked for at every password sign-in, a reset included, and no device is
+trusted to skip it. Turning it on, replacing it and making new recovery codes also ask for the
+password of someone who has one. Changing protection, and adding to protection someone already has, need proof, and the session
 records when and with which factor (`sessions.proved_at`, `proved_with`). Each change accepts only
 some factors (`apps/api/src/core/auth/proof.ts`, ADR-0011 §9): removing a passkey or adding a factor takes
 any, for 2 hours; new recovery codes take a passkey or the authenticator, for 2 hours; replacing the
@@ -85,7 +91,7 @@ Reviewed 30 October 2026. Everything else requires a staff session.
 | Endpoint | Why public | What protects it |
 | --- | --- | --- |
 | `GET /api/health`, `/api/health/ready` | The platform's checks | Says nothing but up or down |
-| `/api/auth/*` (the routes HashiNet uses) | Signing in | ADR-0007: rate limits, one answer, the rest refused |
+| `/api/auth/*` (the routes HashiNet uses) | Signing in | ADR-0018: rate limits, one answer, the rest refused |
 | `POST /api/guest/context` | The portal page | Registered router; read-only wording and prices |
 | `POST /api/guest/redeem` | Taking a voucher into use | Attempt limits, a lock on the voucher, its venue, blocked devices, the router seeing the device; the answer carries the switch PIN, so `no-store` |
 | `POST /api/internal/radius` | The tunnel service relays the routers' RADIUS | Reachable through Traefik; the tunnel-peers bearer secret, then the router's own RADIUS secret on the packet |

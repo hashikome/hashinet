@@ -392,7 +392,7 @@ function InviteDialog({
     <Dialog label="Invite someone" onClose={onClose}>
       <h2>Invite someone to {team}&apos;s team</h2>
       <p className="muted">
-        They open the invitation, give their name, then sign in with a code
+        They open the invitation, give their name and choose a password
         {role === "venue_operator" ? "." : " and protect their sign-in before they start."}
       </p>
       <form className="form" onSubmit={send} noValidate>

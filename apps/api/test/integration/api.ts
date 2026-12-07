@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test";
 import { createHmac } from "node:crypto";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { type Auth, BETTER_AUTH } from "../../src/core/auth/create-auth.js";
 import { loadConfig } from "../../src/core/config/config.js";
 import type { EmailMessage, EmailSender } from "../../src/core/email/email-sender.js";
 import { bootstrap } from "../../src/main.js";
@@ -16,19 +17,26 @@ export class CapturingEmailSender implements EmailSender {
     this.sent.push(message);
   }
 
-  /** The newest sign-in code sent to `to`, waiting briefly: codes are sent in the background. */
-  async codeFor(to: string, after = 0): Promise<string> {
+  /** The newest message to `to` whose subject matches, waiting briefly: emails go in the background. */
+  async waitFor(to: string, subject: RegExp, after = 0): Promise<EmailMessage> {
     for (let i = 0; i < 100; i++) {
       const found =
         this.sent
           .slice(after)
           .reverse()
-          .find((m) => m.to === to) ?? null;
-      const code = found?.text.match(/\b(\d{6})\b/)?.[1] ?? null;
-      if (code !== null) return code;
+          .find((m) => m.to === to && subject.test(m.subject)) ?? null;
+      if (found !== null) return found;
       await Bun.sleep(20);
     }
-    throw new Error(`no sign-in code reached ${to}`);
+    throw new Error(`no email matching ${subject} reached ${to}`);
+  }
+
+  /** The token in the newest reset link sent to `to`. */
+  async resetTokenFor(to: string, after = 0): Promise<string> {
+    const mail = await this.waitFor(to, /Reset your HashiNet password/, after);
+    const token = mail.text.match(/reset-password#token=([^\s)&]+)/)?.[1] ?? null;
+    if (token === null) throw new Error(`no reset link in the email to ${to}`);
+    return decodeURIComponent(token);
   }
 }
 
@@ -145,22 +153,42 @@ export function totp(otpauthUri: string, at = Date.now()): string {
 
 type Api = ReturnType<typeof useApi>;
 
-export function requestSignInCode(c: Client, email: string): Promise<Reply> {
-  return c.request("POST", "/api/auth/email-otp/send-verification-otp", { email, type: "sign-in" });
+/** The password every test person signs in with. */
+export const TEST_PASSWORD = "a long test password";
+
+/**
+ * Gives `email` the test password, as accepting an invitation would, unless they already have one.
+ * An unknown address is left unknown, so signing in with it fails as it should.
+ */
+export async function givePassword(api: Api, email: string): Promise<void> {
+  const auth = api.app.get<Auth>(BETTER_AUTH);
+  const ctx = await auth.$context;
+  const found = await ctx.internalAdapter.findUserByEmail(email);
+  if (!found || (await ctx.internalAdapter.findCredentialAccount(found.user.id))) return;
+  await ctx.internalAdapter.createAccount({
+    userId: found.user.id,
+    providerId: "credential",
+    accountId: found.user.id,
+    password: await ctx.password.hash(TEST_PASSWORD),
+  });
 }
 
-/** Requests a code and signs in with it. */
-export async function signInWithCode(api: Api, c: Client, email: string): Promise<Reply> {
-  const before = api.email.sent.length;
-  expect((await requestSignInCode(c, email)).status).toBe(200);
-  const otp = await api.email.codeFor(email, before);
-  return c.request("POST", "/api/auth/sign-in/email-otp", { email, otp });
+export function signInWithPassword(c: Client, email: string, password = TEST_PASSWORD) {
+  return c.request("POST", "/api/auth/sign-in/email", { email, password });
+}
+
+/** Gives the person the test password and signs in with it. */
+export async function signIn(api: Api, c: Client, email: string): Promise<Reply> {
+  await givePassword(api, email);
+  return signInWithPassword(c, email);
 }
 
 /** Signs in and sets up an authenticator app; returns its otpauth URI. */
 export async function enrollAuthenticatorFor(api: Api, c: Client, email: string): Promise<string> {
-  expect((await signInWithCode(api, c, email)).status).toBe(200);
-  const enabled = await c.request("POST", "/api/auth/two-factor/enable", {});
+  expect((await signIn(api, c, email)).status).toBe(200);
+  const enabled = await c.request("POST", "/api/auth/two-factor/enable", {
+    password: TEST_PASSWORD,
+  });
   expect(enabled.status).toBe(200);
   const { totpURI, backupCodes } = enabled.body as { totpURI: string; backupCodes: string[] };
   expect(backupCodes.length).toBeGreaterThan(0);

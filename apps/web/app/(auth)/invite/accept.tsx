@@ -7,10 +7,9 @@ import {
   REGIONS,
   type Region,
 } from "@hashinet/types";
-import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
-import { OtpBoxes, otpComplete } from "@/components/ui/ui";
+import { ChoosePassword } from "@/components/people/choose-password";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { ROLE_NAME } from "@/lib/nav";
 
@@ -43,11 +42,11 @@ const STEP_OF: Record<string, number> = {
 
 /**
  * Accepting an invitation to start a business (prototype `inviteAccept`): you, the business and its
- * first venue, saved only at the end; then the owner signs in with a code like everyone. The token
- * is in the link's fragment and goes to the API in a request body, never in an address.
+ * first venue, saved only at the end; then the owner chooses a password, as the link proved their
+ * address (ADR-0018, 5), and is signed in. The token is in the link's fragment and goes to the API in
+ * a request body, never in an address.
  */
 export function AcceptInvitation() {
-  const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [invite, setInvite] = useState<InvitationPreview | null>(null);
   const [gone, setGone] = useState(false);
@@ -66,8 +65,6 @@ export function AcceptInvitation() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<AcceptedInvitation | null>(null);
-  const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState("");
 
   // Read once: the token then leaves the address bar, so it isn't kept in history or shared by
   // mistake (and React may run this effect twice in development).
@@ -137,11 +134,9 @@ export function AcceptInvitation() {
           area: v.same ? v.businessArea : v.venueArea,
         },
       };
-      const done = await api.post<AcceptedInvitation>("/api/invitations/accept/business", body);
-      // The business exists now, whatever happens to the code: a lost code is sent again from
-      // the next page, never by accepting twice.
-      setCreated(done);
-      await sendCode(done.email);
+      // The business exists now: whatever happens next, the owner goes on from the sign-in page,
+      // never by accepting twice.
+      setCreated(await api.post<AcceptedInvitation>("/api/invitations/accept/business", body));
     } catch (err) {
       if (err instanceof ApiRequestError && err.details) {
         const found = Object.fromEntries(
@@ -153,31 +148,6 @@ export function AcceptInvitation() {
       } else if (err instanceof ApiRequestError && err.status === 404) {
         setGone(true);
       } else setErrors({ form: messageOf(err) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendCode(email: string) {
-    try {
-      await api.post("/api/auth/email-otp/send-verification-otp", { email, type: "sign-in" });
-      setCodeError("");
-    } catch {
-      setCodeError("The code didn't send. Send another in a minute.");
-    }
-  }
-
-  async function signIn(e: FormEvent) {
-    e.preventDefault();
-    if (!created) return;
-    if (!otpComplete(code)) return setCodeError("Enter all 6 digits.");
-    setBusy(true);
-    setCodeError("");
-    try {
-      await api.post("/api/auth/sign-in/email-otp", { email: created.email, otp: code });
-      router.replace("/");
-    } catch {
-      setCodeError("That code didn't work. Check it, or sign in from the sign-in page.");
     } finally {
       setBusy(false);
     }
@@ -200,36 +170,39 @@ export function AcceptInvitation() {
   if (!invite) return <AuthFrame>{null}</AuthFrame>;
 
   if (created) {
+    const joined =
+      invite.kind === "platform_member"
+        ? "You're on HashiNet's team."
+        : invite.kind === "business_member"
+          ? `You're on ${invite.businessName ?? "the business"}'s team.`
+          : `${v.business} is created.`;
+    // Someone already on HashiNet signs in as they always do.
+    if (created.passwordToken === null) {
+      return (
+        <AuthFrame>
+          <h1>Sign in to carry on</h1>
+          <p className="lead">
+            {joined} Sign in as <b>{created.email}</b>, with your passkey or your password.
+          </p>
+          <a className="btn primary big" href="/sign-in">
+            Sign in
+          </a>
+        </AuthFrame>
+      );
+    }
     return (
       <AuthFrame>
-        <h1>Check your email</h1>
-        <p className="lead">
-          {invite.kind === "platform_member"
-            ? "You're on HashiNet's team."
-            : invite.kind === "business_member"
-              ? `You're on ${invite.businessName ?? "the business"}'s team.`
-              : `${v.business} is created.`}{" "}
-          To sign in, enter the code we sent to <b>{created.email}</b>.
-        </p>
-        <form className="form" noValidate onSubmit={signIn}>
-          <OtpBoxes
-            label="Code from the email"
-            hiddenLabel
-            value={code}
-            onChange={setCode}
-            error={codeError}
-          />
-          <button className="btn primary big" type="submit" disabled={busy}>
-            Sign in
-          </button>
-        </form>
-        <p className="auth-terms auth-rule">
-          No email?{" "}
-          <button className="link" type="button" onClick={() => void sendCode(created.email)}>
-            Send another code
-          </button>
-          , or sign in later from the sign-in page.
-        </p>
+        <ChoosePassword
+          token={created.passwordToken}
+          email={created.email}
+          title="Choose your password"
+          lead={
+            <>
+              {joined} You&apos;ll sign in as <b>{created.email}</b>.
+            </>
+          }
+          after="You can add a passkey next, from Account and security."
+        />
       </AuthFrame>
     );
   }
@@ -256,12 +229,12 @@ export function AcceptInvitation() {
             setBusy(true);
             setErrors({});
             try {
-              const done = await api.post<AcceptedInvitation>("/api/invitations/accept/member", {
-                token,
-                person: { name: v.name },
-              });
-              setCreated(done);
-              await sendCode(done.email);
+              setCreated(
+                await api.post<AcceptedInvitation>("/api/invitations/accept/member", {
+                  token,
+                  person: { name: v.name },
+                }),
+              );
             } catch (err) {
               if (err instanceof ApiRequestError && err.status === 404) setGone(true);
               else setErrors({ "person.name": messageOf(err) });

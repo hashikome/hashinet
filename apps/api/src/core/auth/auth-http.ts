@@ -5,13 +5,15 @@ import { AUTH_BASE_PATH, type Auth } from "./create-auth.js";
 
 /**
  * The Better Auth routes HashiNet uses, by method and path under `/api/auth`. Everything else
- * the library offers (account changes, email verification, password and link flows, disabling
- * the second factor, renaming a passkey) is refused: each is a way in, or a change, that
- * ADR-0007 and ADR-0011 did not choose.
+ * the library offers (sign-up, account and email changes, email verification, sign-in links and
+ * codes, the reset link's redirect, disabling the second factor, renaming a passkey) is refused:
+ * each is a way in, or a change, that ADR-0018 and ADR-0011 did not choose.
  */
 const ALLOWED = new Set([
-  "POST /email-otp/send-verification-otp",
-  "POST /sign-in/email-otp",
+  "POST /sign-in/email",
+  "POST /request-password-reset",
+  "POST /reset-password",
+  "POST /change-password",
   "GET /get-session",
   "POST /sign-out",
   "POST /two-factor/enable",

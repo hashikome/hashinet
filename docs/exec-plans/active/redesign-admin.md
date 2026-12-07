@@ -68,7 +68,7 @@ and are built by [business-scopes.md](business-scopes.md); branding from
   - Platform staff see a business's guests only as counts: Live sessions and Devices show devices per
     venue, with no MAC address, code, session or action (ADR-0014).
   - Protection is judged by the session as well as the person: someone required to protect their
-    sign-in who has only a passkey, signed in this time with an email code alone, reaches only Account
+    sign-in who has only a passkey, signed in this time with a password alone, reaches only Account
     and security until they use the passkey or set up the authenticator (ADR-0011 §9).
   - Only platform staff reset an authenticator, after confirming the person; a business's team cannot,
     and sign-in help points to HashiNet's support.
