@@ -10,7 +10,8 @@ type Lost = "authenticator" | "everything";
 /**
  * Support's step for someone who can't get back in (prototype `teamDialog` reset, ADR-0018): HashiNet's
  * admin or a manager, once they've confirmed by phone that it's the person, removes the authenticator
- * app, or every way in, and a link to set a new password is emailed. The API decides who may be reset.
+ * app, or every way in (passkeys, app and password), and a link to set a new password is emailed. The
+ * API decides who may be reset.
  */
 export function ResetSignInDialog({
   person,
@@ -75,7 +76,7 @@ export function ResetSignInDialog({
           {choice(
             "everything",
             "Every way in",
-            `their passkeys and authenticator app are removed, and a link to set a new password goes to ${person.email}`,
+            `their passkeys, authenticator app and password are removed, and a link to set a new password goes to ${person.email}`,
           )}
         </div>
       </div>

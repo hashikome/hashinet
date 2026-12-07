@@ -40,8 +40,10 @@ const outranked = () =>
  * at or above theirs, whichever membership is asked for. The person is signed out everywhere.
  *
  * - Lost the authenticator app: it's removed; they sign in with their password and set up a new one.
- * - Lost every way in: their passkeys and the app are removed, and a link to set a new password is
- *   emailed. Nothing is removed unless the email was handed to the sender.
+ * - Lost every way in: their passkeys, the app and their password are removed, and a link to set a
+ *   new password is emailed: only that link gets them back in, so an old password someone else
+ *   holds can't add a factor of its own first. Nothing is removed unless the email was handed to
+ *   the sender.
  *
  * After the move to auth (Zitadel), this is support's job in auth's admin panel.
  */
@@ -69,7 +71,13 @@ export class SignInResetService {
     if (lost === "everything") await this.sendResetLink(target.user);
     await this.db.$transaction(async (tx) => {
       const userId = target.user.id;
-      if (lost === "everything") await tx.passkey.deleteMany({ where: { userId } });
+      if (lost === "everything") {
+        await tx.passkey.deleteMany({ where: { userId } });
+        await tx.account.updateMany({
+          where: { userId, providerId: "credential" },
+          data: { password: null },
+        });
+      }
       await tx.twoFactor.deleteMany({ where: { userId } });
       await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } });
       await tx.session.deleteMany({ where: { userId } });

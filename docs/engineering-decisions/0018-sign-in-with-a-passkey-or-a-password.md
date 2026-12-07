@@ -91,8 +91,9 @@ only to reset a password or confirm an address.
       resets it by the emailed link. A reset is a link only, never a code to type.
     - **Lost the authenticator app:** sign in with a passkey and remove the app in Account and
       security, or support removes it.
-    - **Lost every way in:** support removes the passkeys and the app, then a link to set a new
-      password is emailed.
+    - **Lost every way in:** support removes the passkeys, the app and the password, then a link to
+      set a new password is emailed; only that link gets the person back in, so an old password
+      someone else holds can't add a factor of its own first.
     - **Support's step** is Reset sign-in (`POST /api/team/:membershipId/sign-in-reset`): HashiNet's
       admin and managers, for HashiNet's team below them and a business's owner, never themselves or
       anyone holding a platform role at or above theirs, and only after confirming by phone that it's

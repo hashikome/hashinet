@@ -84,6 +84,8 @@ describe("support resets a sign-in (ADR-0018)", () => {
     expect(await t.db.twoFactor.count({ where: { userId: neema.id } })).toBe(0);
     expect(await t.db.session.count({ where: { userId: neema.id } })).toBe(0);
 
+    // The old password is gone too: only the emailed link gets back in.
+    expect((await signInWithPassword(client(), "neema@example.com")).status).toBe(401);
     const token = await api.email.resetTokenFor("neema@example.com", sent);
     const chosen = { token, newPassword: "a new password for neema" };
     expect((await client().request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
