@@ -657,6 +657,17 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - the menu's Platform group moves below Services;
   - Accounts, view-only with Sign out of HashiNet, opening in place, and finding a waiting
     invitation by email: built when HashiNet moves onto auth, reading auth's API.
+- [ ] The Audit log's shared interface (owner, 7 December 2026, as ntumie's; prototype AMENDMENTS 26),
+  scope unchanged (ADR-0012):
+  - every refusal written as its event's `.denied` (at the access guard and the services' own
+    refusals), with the reason;
+  - each event records the actor's session id and how it signed in (`signedInWith`); no IP address
+    or device (owner's choice);
+  - a business's log names HashiNet's staff "HashiNet's team", with who and their session private;
+  - the page: Search, kind and date selects (and Business or Venue where there are several), days as
+    headings, a sentence a row with its icon, details in place (outcome, What happened, What changed,
+    Who, When, Reference), the address following the open event, Escape closing it; pages link in
+    filtered; ADR-0012's "one page" paragraph rewritten.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
