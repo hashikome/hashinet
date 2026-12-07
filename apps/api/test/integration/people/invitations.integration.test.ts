@@ -167,6 +167,10 @@ describe("accepting an invitation to start a business", () => {
     expect(
       (await signInWithPassword(owner, "baraka@example.com", "bahari beach password")).status,
     ).toBe(200);
+    // A first password is no change to warn about: no "changed" email.
+    await Bun.sleep(100);
+    const toBaraka = api.email.sent.filter((m) => m.to === "baraka@example.com");
+    expect(toBaraka.some((m) => /password was changed/.test(m.subject))).toBe(false);
     expect((await owner.request("GET", "/api/me")).body).toMatchObject({
       active: { role: "owner", business: { name: "Bahari Beach Bar" }, access: "setup" },
       protection: { required: true, passkeys: 0, setupEndsAt: expect.any(String) },

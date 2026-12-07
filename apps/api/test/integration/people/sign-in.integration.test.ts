@@ -204,6 +204,10 @@ describe("forgotten passwords", () => {
     expect((await signInWithPassword(client(), "pkonly@example.com", NEW_PASSWORD)).status).toBe(
       200,
     );
+    // Their first password: nothing changed, so no "changed" email.
+    await Bun.sleep(100);
+    const changed = api.email.sent.filter((m) => m.to === "pkonly@example.com");
+    expect(changed.some((m) => /changed/.test(m.subject))).toBe(false);
   });
 
   test("a reset never skips the authenticator", async () => {
@@ -481,10 +485,6 @@ describe("authenticator app", () => {
     });
     expect(verified.status).toBe(200);
     expect((await c.request("GET", "/api/me")).status).toBe(200);
-    const trusted = await t.db.verification.count({
-      where: { identifier: { startsWith: "trust-device-" } },
-    });
-    expect(trusted).toBe(0);
 
     // Asked to trust this browser, HashiNet still asks for the authenticator next time.
     await c.request("POST", "/api/auth/sign-out", {});

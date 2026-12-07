@@ -50,7 +50,7 @@ only to reset a password or confirm an address.
      one person in 15 minutes whatever address asks. Every request gets the same answer. Setting the
      new password signs the person out everywhere, then signs them in through the authenticator as
      usual. Someone with no password yet (a passkey only) gets one this way.
-   - **Your password was changed:** for every change, reset or not.
+   - **Your password was changed:** for every change, reset or not; choosing a first password is not one.
    - No email confirms an address: an invitation's link, sent to that address, proves it.
 5. **An invitation ends with choosing a password.** Accepting creates the person and their membership,
    then hands the browser that accepted it a one-time token for setting the first password; the
@@ -62,7 +62,8 @@ only to reset a password or confirm an address.
    authenticator, and making new recovery codes, also ask for the password of someone who has one:
    Better Auth's own check, kept.
 7. **Limits:** Better Auth's rate limits are on in every environment and kept in PostgreSQL: 5 password
-   sign-ins, 3 reset requests and 5 resets a minute from one client address. Wrong passwords do not
+   sign-ins, 3 reset requests, 5 resets, and 5 of each change that checks the password a minute from
+   one client address. Wrong passwords do not
    lock the account, which would let anyone lock an owner out; a password alone never lets a role
    that must protect act, and operators may turn the authenticator on. Breached-password checks are not
    used: they send part of each password's hash to a third party.

@@ -628,6 +628,15 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   Steps (a) to (j) under Plan Of Work. Implemented, reviewed (code, security, simplify) and proved on
   two simulated routers (28 November 2026); waiting on the owner's go to push, then the release items
   and real phones.
+- [ ] Sign-in with a passkey or a password (ADR-0018), from the prototype approved on 7 December 2026.
+  - [x] (2026-12-07) Implemented on `sign-in-password`: Better Auth's email-and-password sign-in in
+    place of email codes, resets by emailed link, the "password changed" email, invitations ending
+    with Choose your password, Account and security's Password row, the password asked before the
+    authenticator changes. Migration `20261207100000_password_sign_in`. Tests: sign-in and invitation
+    integration; 239/239; walked at 390px (sign-in, wrong password, forgot, reset, account, change,
+    authenticator setup).
+  - [ ] finish-work's reviews (code, security), the owner's go to push, release, and acceptance live:
+    production's first admin sets a password with Forgot your password, or signs in with their passkey.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
@@ -916,6 +925,13 @@ CI green); deployed (the platform's deploy agent running the new release); accep
 - Decision: HashiNet's payment details are a platform setting on Fees, edited by the platform admin
   (owner, 26 November 2026); until they are set, Billing says to contact HashiNet.
   Date/Author: 2026-11-26 / owner.
+
+- Decision: sign-in is a passkey or a password, with email only for resets (ADR-0018, replacing
+  ADR-0007's email codes; owner, 7 December 2026, the pattern for every product). Wrong passwords
+  don't lock an account (anyone could lock an owner out); a password alone lets no role that must
+  protect act. Turning on or replacing the authenticator and new recovery codes ask for the password
+  too: Better Auth's own check, which the approved prototype doesn't show.
+  Date/Author: 2026-12-07 / owner, built by Claude.
 
 ## Outcomes & Retrospective
 

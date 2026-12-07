@@ -48,6 +48,8 @@ export function createAuth({ config, db, email }: AuthDependencies) {
   const tell = (message: Parameters<EmailSender["send"]>[0]) => {
     void email.send(message).catch(captureFailure);
   };
+  /** People setting their first password right now: a first password is no change to tell of. */
+  const choosingFirst = new Set<string>();
   return betterAuth({
     appName: "HashiNet",
     baseURL: config.appUrl,
@@ -67,6 +69,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         tell(passwordResetEmail(user.email, token, letterhead));
       },
       onPasswordReset: async ({ user }) => {
+        if (choosingFirst.delete(user.id)) return;
         tell(passwordChangedEmail(user.email, new Date(), letterhead));
       },
     },
@@ -97,6 +100,9 @@ export function createAuth({ config, db, email }: AuthDependencies) {
         "/request-password-reset": { window: 60, max: 3 },
         "/reset-password": { window: 60, max: 5 },
         "/change-password": { window: 60, max: 5 },
+        // Both check the password of someone who has one (ADR-0018, 6).
+        "/two-factor/enable": { window: 60, max: 5 },
+        "/two-factor/generate-backup-codes": { window: 60, max: 5 },
         "/two-factor/verify-totp": { window: 60, max: 5 },
         "/two-factor/verify-backup-code": { window: 60, max: 5 },
       },
@@ -140,6 +146,19 @@ export function createAuth({ config, db, email }: AuthDependencies) {
             return ctx.json({ status: true, message: RESET_ANSWER });
           }
           return { context: { body: { email: address } } };
+        }
+        if (ctx.path === "/reset-password" && typeof ctx.body?.token === "string") {
+          // Someone with no password yet, from an invitation or a passkey only, is choosing their
+          // first: `onPasswordReset` sends no "changed" email for it.
+          const pending = await ctx.context.internalAdapter.findVerificationValue(
+            `reset-password:${ctx.body.token}`,
+          );
+          if (
+            pending &&
+            !(await ctx.context.internalAdapter.findCredentialAccount(pending.value))
+          ) {
+            choosingFirst.add(pending.value);
+          }
         }
         if (ctx.path === "/change-password") {
           // A changed password signs out every other session (ADR-0018, 3).

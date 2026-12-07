@@ -44,8 +44,6 @@ export interface EmailBody {
   dateline: string | null;
   title: string;
   lead: Paragraph | null;
-  /** A code to type, the largest thing in the email. */
-  code: string | null;
   items: readonly EmailItem[];
   paragraphs: readonly Paragraph[];
   /** Someone's own words, quoted apart from HashiNet's: HashiNet's team's message to an owner. */
@@ -62,7 +60,6 @@ export interface EmailBody {
 export const BLANK = {
   dateline: null,
   lead: null,
-  code: null,
   items: [],
   paragraphs: [],
   quote: null,
@@ -146,7 +143,6 @@ function emailText(to: string, b: EmailBody, { site, support }: Letterhead): str
   if (b.dateline !== null) out.push(b.dateline);
   out.push(b.title, "");
   if (b.lead !== null) out.push(words(b.lead), "");
-  if (b.code !== null) out.push(b.code, "");
   for (const i of b.items) {
     out.push(`${i.name}: ${i.detail}`);
     if (i.link !== null) out.push(`  ${urlOf(site, i.link)}`);
@@ -189,11 +185,6 @@ function emailHtml(to: string, b: EmailBody, { site, support }: Letterhead): str
     `<h1 style="margin:${b.dateline === null ? "32px" : "4px"} 0 0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.01em">${e(b.title)}</h1>`,
   );
   if (b.lead !== null) out.push(`<p style="margin:16px 0 0">${inline(b.lead)}</p>`);
-  if (b.code !== null) {
-    out.push(
-      `<p style="margin:24px 0 0;font-size:34px;line-height:42px;font-weight:700;letter-spacing:0.18em">${e(b.code)}</p>`,
-    );
-  }
   for (const i of b.items) {
     const name =
       i.link === null
