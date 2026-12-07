@@ -9,7 +9,9 @@
   code only. A lost phone means a passkey, or support: HashiNet's admin and managers get Reset
   sign-in on their Team page and a business's owner, removing the authenticator app or every way in
   (passkeys, the app and the password, then a reset link emailed), after confirming by phone that it's the person;
-  the person is signed out everywhere and it is audited (`signin.reset`).
+  the person is signed out everywhere, emailed what was done ("Your authenticator app was removed",
+  or "Your sign-in was reset" with a link to choose a new password), and it is audited
+  (`signin.reset`).
 - A bill is overdue from the day after its due date, as the grace period always counted: the access
   rule's `overdueSince`, the access emails, the reminder and the web now all say so ("overdue since
   8 October" for a bill due by 7 October), where the reminder and the rest named the due date itself.

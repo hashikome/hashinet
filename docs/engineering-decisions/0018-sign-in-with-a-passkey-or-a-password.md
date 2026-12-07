@@ -99,7 +99,10 @@ only to reset a password or confirm an address.
       anyone holding a platform role at or above theirs, and only after confirming by phone that it's
       the person. It removes the authenticator app, or every way in, signs the person out
       everywhere, and is recorded in the audit log; nothing is removed unless the reset email was
-      handed to the sender. After the move to auth, it is support's job in auth's admin panel.
+      handed to the sender. The person is always told: "Your authenticator app was removed", or "Your
+      sign-in was reset" with the link, each saying to email support at once if they didn't ask.
+      Support never sets a password: the person makes every change from the link. After the move to
+      auth, it is support's job in auth's admin panel.
     - **Only the platform resets a sign-in or changes an email address** (owner, 7 December 2026): a
       person belongs to the platform, one account with a membership in each business (8), so a
       business manages memberships (invites, roles, removal) and never someone's sign-in, which

@@ -13,7 +13,11 @@ import type { Principal } from "../../core/access/principal.js";
 import { outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { type Auth, BETTER_AUTH } from "../../core/auth/create-auth.js";
-import { passwordResetEmail, RESET_LINK_MINUTES } from "../../core/auth/password-emails.js";
+import {
+  appRemovedEmail,
+  RESET_LINK_MINUTES,
+  signInResetEmail,
+} from "../../core/auth/password-emails.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -39,9 +43,10 @@ const outranked = () =>
  * below them, or of a business's owner. Never their own, and never someone who holds a platform role
  * at or above theirs, whichever membership is asked for. The person is signed out everywhere.
  *
- * - Lost the authenticator app: it's removed; they sign in with their password and set up a new one.
- * - Lost every way in: their passkeys, the app and their password are removed, and a link to set a
- *   new password is emailed: only that link gets them back in, so an old password someone else
+ * - Lost the authenticator app: it's removed, and they're emailed that it was; they sign in with their
+ *   password and set up a new one.
+ * - Lost every way in: their passkeys, the app and their password are removed, and an email says so,
+ *   with a link to set a new password: only that link gets them back in, so an old password someone else
  *   holds can't add a factor of its own first. Nothing is removed unless the email was handed to
  *   the sender.
  *
@@ -93,6 +98,13 @@ export class SignInResetService {
         tx,
       );
     });
+    // Every way in was told by its reset link; a removed app is told once it's done. Not awaited:
+    // the reset stands whether or not the notice goes.
+    if (lost === "authenticator") {
+      void this.email
+        .send(appRemovedEmail(target.user.email, new Date(), letterheadOf(this.config)))
+        .catch(captureFailure);
+    }
   }
 
   /** The membership asked for, if the reader may reset its person's sign-in. */
@@ -135,7 +147,9 @@ export class SignInResetService {
       expiresAt: new Date(Date.now() + RESET_LINK_MINUTES * 60_000),
     });
     try {
-      await this.email.send(passwordResetEmail(user.email, token, letterheadOf(this.config)));
+      await this.email.send(
+        signInResetEmail(user.email, token, new Date(), letterheadOf(this.config)),
+      );
     } catch (error) {
       captureFailure(error);
       await this.db.verification.deleteMany({ where: { value: user.id } });

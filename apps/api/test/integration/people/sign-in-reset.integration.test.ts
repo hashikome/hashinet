@@ -49,7 +49,15 @@ describe("support resets a sign-in (ADR-0018)", () => {
     const hamisi = await staff("hamisi@example.com", "operator");
     expect((await hamisi.c.request("GET", "/api/me")).status).toBe(200);
 
+    const before = api.email.sent.length;
     expect((await reset(c, hamisi.person, "authenticator")).status).toBe(204);
+    // The person is told, and told to say so if they didn't ask.
+    const told = await api.email.waitFor(
+      "hamisi@example.com",
+      /Your HashiNet authenticator app was removed/,
+      before,
+    );
+    expect(told.text).toContain("If you didn't ask HashiNet's support for this");
     expect((await hamisi.c.request("GET", "/api/me")).status).toBe(401);
     expect(await t.db.twoFactor.count({ where: { userId: hamisi.person.id } })).toBe(0);
     const again = await signInWithPassword(client(), "hamisi@example.com");
@@ -86,6 +94,12 @@ describe("support resets a sign-in (ADR-0018)", () => {
 
     // The old password is gone too: only the emailed link gets back in.
     expect((await signInWithPassword(client(), "neema@example.com")).status).toBe(401);
+    const told = await api.email.waitFor(
+      "neema@example.com",
+      /Your HashiNet sign-in was reset/,
+      sent,
+    );
+    expect(told.text).toContain("your passkeys, authenticator app and password are removed");
     const token = await api.email.resetTokenFor("neema@example.com", sent);
     const chosen = { token, newPassword: "a new password for neema" };
     expect((await client().request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
