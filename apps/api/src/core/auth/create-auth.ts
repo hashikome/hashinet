@@ -48,8 +48,12 @@ export function createAuth({ config, db, email }: AuthDependencies) {
   const tell = (message: Parameters<EmailSender["send"]>[0]) => {
     void email.send(message).catch(captureFailure);
   };
-  /** People setting their first password right now: a first password is no change to tell of. */
-  const choosingFirst = new Set<string>();
+  /**
+   * The reset requests that set someone's first password, a change not to tell of, with whose it is.
+   * Kept per request, so the mark ends with it, whether the reset succeeds or fails; a request the
+   * library doesn't pass on is told of, as every change is.
+   */
+  const choosingFirst = new WeakMap<Request, string>();
   return betterAuth({
     appName: "HashiNet",
     baseURL: config.appUrl,
@@ -68,8 +72,8 @@ export function createAuth({ config, db, email }: AuthDependencies) {
       sendResetPassword: async ({ user, token }) => {
         tell(passwordResetEmail(user.email, token, letterhead));
       },
-      onPasswordReset: async ({ user }) => {
-        if (choosingFirst.delete(user.id)) return;
+      onPasswordReset: async ({ user }, request) => {
+        if (request && choosingFirst.get(request) === user.id) return;
         tell(passwordChangedEmail(user.email, new Date(), letterhead));
       },
     },
@@ -157,7 +161,7 @@ export function createAuth({ config, db, email }: AuthDependencies) {
             pending &&
             !(await ctx.context.internalAdapter.findCredentialAccount(pending.value))
           ) {
-            choosingFirst.add(pending.value);
+            if (ctx.request) choosingFirst.set(ctx.request, pending.value);
           }
         }
         if (ctx.path === "/change-password") {
