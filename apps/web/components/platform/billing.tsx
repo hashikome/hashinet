@@ -66,58 +66,40 @@ function DownloadPdf({ path, name }: { path: string; name: string }) {
 
 const invoicePdf = (i: InvoiceRecord) => `/api/billing/invoices/${i.id}/pdf`;
 
+type Correction = { invoice: InvoiceRecord; kind: "credit" | "void" };
+
 /**
  * An invoice still owed on, for HashiNet's admins and managers: its PDF and its corrections in one
  * Actions menu (prototype `invoicesPanel`, ADR-0013, 6). Only a month's fees with nothing paid or
- * credited may be voided.
+ * credited may be voided. The dialog opens from the panel, outside the table's cell.
  */
 function InvoiceActions({
   invoice,
-  ownerName,
-  onChanged,
+  correct,
 }: {
   invoice: InvoiceRecord;
-  ownerName: string;
-  onChanged: () => void;
+  correct: (c: Correction) => void;
 }) {
   const { download } = useDownload();
-  const [open, setOpen] = useState<"credit" | "void" | null>(null);
   const voidable =
     invoice.kind === "monthly_fees" && invoice.paidTsh === 0 && invoice.creditedTsh === 0;
-  const done = () => {
-    setOpen(null);
-    onChanged();
-  };
   return (
-    <>
-      <RowMenu
-        label={`Actions for ${invoice.number}`}
-        items={[
-          { label: "Download PDF", onSelect: () => download(invoicePdf(invoice), invoice.number) },
-          { label: "Issue a credit note", onSelect: () => setOpen("credit") },
-          ...(voidable
-            ? [{ label: "Void invoice", onSelect: () => setOpen("void"), danger: true }]
-            : []),
-        ]}
-      />
-      {open === "credit" ? (
-        <IssueCreditNote
-          invoice={invoice}
-          businessName={invoice.businessName}
-          ownerName={ownerName}
-          onClose={() => setOpen(null)}
-          onDone={done}
-        />
-      ) : null}
-      {open === "void" ? (
-        <VoidInvoice
-          invoice={invoice}
-          ownerName={ownerName}
-          onClose={() => setOpen(null)}
-          onDone={done}
-        />
-      ) : null}
-    </>
+    <RowMenu
+      label={`Actions for ${invoice.number}`}
+      items={[
+        { label: "Download PDF", onSelect: () => download(invoicePdf(invoice), invoice.number) },
+        { label: "Issue a credit note", onSelect: () => correct({ invoice, kind: "credit" }) },
+        ...(voidable
+          ? [
+              {
+                label: "Void invoice",
+                onSelect: () => correct({ invoice, kind: "void" }),
+                danger: true,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
@@ -136,6 +118,11 @@ export function InvoicesPanel({
   onChanged: () => void;
 }) {
   const can = useCan();
+  const [correcting, setCorrecting] = useState<Correction | null>(null);
+  const corrected = () => {
+    setCorrecting(null);
+    onChanged();
+  };
   const notes = invoices.flatMap((i) => i.creditNotes);
   const invoiceRows = invoices.map((i) => ({
     at: i.issuedAt,
@@ -156,12 +143,7 @@ export function InvoicesPanel({
       </span>,
       <InvoiceStatus invoice={i} key="s" />,
       can("billing.correct") && i.dueTsh > 0 ? (
-        <InvoiceActions
-          invoice={i}
-          ownerName={ownerName ?? "Its owner"}
-          onChanged={onChanged}
-          key="a"
-        />
+        <InvoiceActions invoice={i} correct={setCorrecting} key="a" />
       ) : (
         <DownloadPdf path={invoicePdf(i)} name={i.number} key="pdf" />
       ),
@@ -173,7 +155,9 @@ export function InvoicesPanel({
     cells: [
       <div key="n">
         <div className="name nowrap">{n.number}</div>
-        <div className="sub">Credit note for {n.invoiceNumber}</div>
+        <div className="sub">
+          Credit note for <span className="nowrap">{n.invoiceNumber}</span>
+        </div>
       </div>,
       <span className="nowrap" key="i">
         {longDate(n.issuedAt)}
@@ -202,6 +186,23 @@ export function InvoicesPanel({
           No invoices yet. The first is issued when a month with sales closes.
         </p>
       )}
+      {correcting?.kind === "credit" ? (
+        <IssueCreditNote
+          invoice={correcting.invoice}
+          businessName={correcting.invoice.businessName}
+          ownerName={ownerName ?? "Its owner"}
+          onClose={() => setCorrecting(null)}
+          onDone={corrected}
+        />
+      ) : null}
+      {correcting?.kind === "void" ? (
+        <VoidInvoice
+          invoice={correcting.invoice}
+          ownerName={ownerName ?? "Its owner"}
+          onClose={() => setCorrecting(null)}
+          onDone={corrected}
+        />
+      ) : null}
     </Panel>
   );
 }
