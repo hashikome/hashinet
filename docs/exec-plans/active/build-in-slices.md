@@ -684,6 +684,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - the word Void everywhere "cancelled" was (state, emails, PDF); credit notes on the invoice's PDF,
     with a PDF of their own, listed beside the invoices on Billing; the admin's Actions menu per row
     with Download PDF, Issue a credit note and Void invoice.
+  - [x] (2026-12-08) Implemented on the local branch, reviewed (code and security; findings fixed),
+    walked locally as a platform manager (a credit and a void on seeded data), screens checked at
+    1440, 768 and 390; `bun run verify` and 251/251 integration.
+  - [ ] Released, and accepted live: the owner's TSh 25 test invoice voided with its reason.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
