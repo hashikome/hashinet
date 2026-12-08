@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Void and credit notes correct an issued invoice, the standard way (ADR-0013, 6): HashiNet's admins
+  and platform managers void a month's fees issued in error, with nothing paid or credited on it, or
+  issue a credit note (`CN-YYYY-MM-NNNN`, its own series and PDF) taking up to what is left off any
+  invoice, from each invoice's Actions menu on a business's bill. Each needs a reason, emails the
+  owner, is audited (`billing.invoice.void`, `billing.credit_note.create`), and brings the bill issue
+  and service access in step at once. An invoice cleared by credit alone reads Credited; a credited
+  onboarding charge counts as paid and schedules its setup; only money makes a month late (ADR-0014,
+  2). "Cancelled" is "void" everywhere: migration `20261208120000_void_and_credit_notes` renames the
+  columns, keeping the reasons given, and adds `credit_notes`. Billing lists credit notes beside the
+  invoices; an invoice's PDF lists its credits, and a void one says when and why.
 - The Audit log has the interface every product shares, its scope unchanged (ADR-0012): days as
   headings, one sentence a row, details opening in place, the address following the open event
   (`/audit/<event id>`), and Search, kind and date filters. Every refusal is recorded, as its action

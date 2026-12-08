@@ -559,7 +559,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     TSh 10,000). `sites/open-sites.ts` is the one rule for which sites are open (the first, then
     one per paid or granted slot, in the order added), read by the venue page, provisioning and
     `RouterSync.pushOpenSites`, which brings each of the venue's routers in line on add and
-    remove, and after a payment through `BillingEvents`. Removing a site cancels an unpaid slot
+    remove, and after a payment through `BillingEvents`. Removing a site voids an unpaid slot
     and its invoice; a paid slot stays with the venue. `GET`/`POST`/`DELETE
     /api/venues/:id/sites` (`venue.read`; `venue.site.manage` for owners and managers). Screens:
     the venue page's Sites (list, cost, Invoice PDF for the owner while waiting, Remove with a

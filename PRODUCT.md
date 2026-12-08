@@ -256,13 +256,17 @@ when it is confirmed, due 7 days later. Each business keeps the terms it was add
 platform admin sets those new businesses start with, and where businesses pay, on Fees. HashiNet's
 admin or a manager records what arrives, by mobile money, bank transfer or cash: on an invoice it
 settles that invoice, on the business the oldest first or the invoice chosen, never more than is
-owed. The owner sees their terms, what is due and their invoices on Billing, each a PDF that says
-how to pay, and what they owe as an issue at the top of theirs; the owner is reminded on a due date
+owed. An issued invoice is never edited: HashiNet's admin or a manager voids a month's fees issued
+in error, with nothing paid or credited on it, or issues a credit note, its own numbered document
+and PDF, taking up to what is left off any invoice, each with a reason the owner is emailed; a
+credit is never a refund, and one that clears a charge counts as paid for what it buys (ADR-0013,
+6). The owner sees their terms, what is due and their invoices and credit notes on Billing, each a
+PDF that says how to pay, and what they owe as an issue at the top of theirs; the owner is reminded on a due date
 left unpaid, and on request. HashiNet's team sees every business's bill on Payments.
 
 Overdue fees set a business's service access by themselves (ADR-0014, 2): a grace period from the
 day after a month's fees fall due, and read-only 14 days after the due date for a business late
-before (an earlier month paid after its due date); a first late bill stays in its grace period.
+before (an earlier month paid after its due date, by money; a credit never makes it late); a first late bill stays in its grace period.
 Read-only sells nothing new, at the counter or on the portal, and changes no packages or prices;
 vouchers already sold keep working. The owner's bill issue says selling is paused; its managers get
 an issue of their own; the owner is emailed at each step, and paying restores it at once. HashiNet's
