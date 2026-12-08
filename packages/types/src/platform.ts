@@ -318,6 +318,7 @@ export type ServiceAccess = "enabled" | "grace_period" | "read_only" | "suspende
 export type ServiceAccessReason =
   | "payment_overdue"
   | "payment_received"
+  | "bill_corrected"
   | "payment_arranged"
   | "policy_violation"
   | "customer_request"

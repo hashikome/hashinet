@@ -1545,6 +1545,8 @@ enum ServiceAccess {
 enum ServiceAccessReason {
   payment_overdue
   payment_received
+  /// A void or a credit note cleared what was overdue (ADR-0013, 6).
+  bill_corrected
   payment_arranged
   policy_violation
   customer_request

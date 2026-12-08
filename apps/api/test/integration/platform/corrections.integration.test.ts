@@ -58,7 +58,7 @@ describe("voiding an invoice", () => {
     // A reason is needed: its owner reads it.
     expect((await voidIt("  ")).status).toBe(400);
     const sent = api.email.sent.length;
-    expect((await voidIt("Issued for test sales\nbefore the home went live.")).status).toBe(204);
+    expect((await voidIt("Issued for test sales\nbefore the home went live")).status).toBe(204);
 
     const after = await account(c);
     expect(after.invoices[0]).toMatchObject({
@@ -71,6 +71,16 @@ describe("voiding an invoice", () => {
     expect(after.access.access).toBe("enabled");
     const mail = api.email.sent.slice(sent).find((m) => m.subject.includes(invoice.number));
     expect(mail?.subject).toBe(`Invoice ${invoice.number} is void`);
+    // Access back: the owner is told the void did it, never that they paid.
+    const back = api.email.sent.slice(sent).find((m) => m.subject.startsWith("Nothing is overdue"));
+    expect(back?.text).toContain(`Invoice ${invoice.number} is void, so nothing is overdue`);
+    expect(api.email.sent.slice(sent).some((m) => /paid|payment/i.test(m.subject))).toBe(false);
+    expect(
+      await t.db.serviceAccessChange.findFirst({
+        where: { businessId, access: "enabled" },
+        select: { reason: true },
+      }),
+    ).toEqual({ reason: "bill_corrected" });
     const audit = await t.db.auditLog.findFirstOrThrow({
       where: { action: "billing.invoice.void" },
     });

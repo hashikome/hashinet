@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The email that tells an owner their access is back says what settled the bill: a payment still
+  reads "Your bill is paid"; a void or a credit note says so ("Invoice INV-… is void, so nothing is
+  overdue for …"), never that they paid. The service-access history records it as "Bill corrected"
+  (migration `20261208150000_bill_corrected`). A correction's reason ends as a sentence.
 - Void and credit notes correct an issued invoice, the standard way (ADR-0013, 6): HashiNet's admins
   and platform managers void a month's fees issued in error, with nothing paid or credited on it, or
   issue a credit note (`CN-YYYY-MM-NNNN`, its own series and PDF) taking up to what is left off any

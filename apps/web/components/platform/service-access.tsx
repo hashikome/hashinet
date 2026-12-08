@@ -35,6 +35,7 @@ const MEANS: Record<ServiceAccess, string> = {
 const REASON: Record<ServiceAccessReason, string> = {
   payment_overdue: "Payment overdue",
   payment_received: "Payment received",
+  bill_corrected: "Bill corrected",
   payment_arranged: "Payment arranged",
   policy_violation: "Policy violation",
   customer_request: "Customer request",

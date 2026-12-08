@@ -16,7 +16,7 @@ import { oneLine } from "../../core/http/validation.js";
 import { addDays, businessDayOf, dateOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { IssuesService } from "../issues/issues.service.js";
-import { accessByBillsEmail, accessByHandEmail } from "./access-emails.js";
+import { accessByBillsEmail, accessByHandEmail, type BillSettled } from "./access-emails.js";
 import { type AccessByBills, accessByBills, type FeesBill } from "./access-rule.js";
 import { lockBusiness } from "./business-lock.js";
 import { creditedOf } from "./invoice-state.js";
@@ -123,8 +123,15 @@ export class ServiceAccessService {
     private readonly ownerMail: OwnerMail,
   ) {}
 
-  /** Every business, or one, brought in step with its bills and holds. Hourly, and after a payment. */
-  async sync(businessId: string | null = null, now = new Date()): Promise<void> {
+  /**
+   * Every business, or one, brought in step with its bills and holds: hourly, and after a payment,
+   * a void or a credit note, which `settled` names so the owner's email says what happened.
+   */
+  async sync(
+    businessId: string | null = null,
+    now = new Date(),
+    settled: BillSettled | null = null,
+  ): Promise<void> {
     const today = businessDayOf(now);
     const rows = await this.db.business.findMany({
       where: { status: "active", ...(businessId ? { id: businessId } : {}) },
@@ -180,7 +187,9 @@ export class ServiceAccessService {
                   ? "issue_resolved"
                   : RANK[access] > RANK[cur.access]
                     ? "payment_overdue"
-                    : "payment_received",
+                    : settled?.by === "correction"
+                      ? "bill_corrected"
+                      : "payment_received",
               at: now,
             },
           });
@@ -192,7 +201,7 @@ export class ServiceAccessService {
           accessByBillsEmail(
             to,
             b.name,
-            { from: step.from, holdEnded: step.holdEnded, byBills },
+            { from: step.from, holdEnded: step.holdEnded, byBills, settled },
             letterhead,
           ),
         );

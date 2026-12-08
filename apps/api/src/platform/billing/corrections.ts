@@ -11,6 +11,7 @@ import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine } from "../../core/http/validation.js";
 import { IssuesService } from "../issues/issues.service.js";
+import type { BillSettled } from "./access-emails.js";
 import { lockBusiness } from "./business-lock.js";
 import { creditNoteEmail, tsh } from "./invoice-emails.js";
 import { leftOn, paidOf } from "./invoice-state.js";
@@ -19,11 +20,15 @@ import { documentNumber, Invoices } from "./invoices.js";
 import { OwnerMail } from "./owner-mail.js";
 import { chargesSettled } from "./payments.js";
 
-/** Why, as the owner reads it in their email and on the PDF: one line, however it was typed. */
+/**
+ * Why, as the owner reads it in their email and on the PDF: one line, however it was typed, ending
+ * as a sentence does (room is left for the full stop it may need).
+ */
 const reason = z
   .string()
   .transform((v) => v.replace(/\s+/g, " "))
-  .pipe(oneLine(240).min(1, "is needed: its owner reads it"));
+  .pipe(oneLine(239).min(1, "is needed: its owner reads it"))
+  .transform((v) => (/[.!?]$/.test(v) ? v : `${v}.`));
 
 export const voidInput = z.object({ reason });
 export const creditNoteInput = z.object({
@@ -54,8 +59,12 @@ export class InvoiceCorrections {
     private readonly ownerMail: OwnerMail,
   ) {}
 
-  /** Voids a month's fees; returns its business. */
-  async void(staff: Principal, id: string, input: z.infer<typeof voidInput>): Promise<string> {
+  /** Voids a month's fees; returns its business, and what settled it for the owner's email. */
+  async void(
+    staff: Principal,
+    id: string,
+    input: z.infer<typeof voidInput>,
+  ): Promise<{ businessId: string; settled: BillSettled }> {
     const voided = await this.db.$transaction(async (tx) => {
       const found = await tx.invoice.findUnique({ where: { id }, select: { businessId: true } });
       if (!found) throw notFound();
@@ -95,15 +104,18 @@ export class InvoiceCorrections {
     });
     // The bill issue follows with service access, in the caller.
     await this.invoices.emailOwners(voided);
-    return voided.businessId;
+    return {
+      businessId: voided.businessId,
+      settled: { by: "correction", what: `Invoice ${voided.number} is void` },
+    };
   }
 
-  /** Issues a credit note on an invoice; returns its business. */
+  /** Issues a credit note on an invoice; returns its business, and what settled it. */
   async credit(
     staff: Principal,
     id: string,
     input: z.infer<typeof creditNoteInput>,
-  ): Promise<string> {
+  ): Promise<{ businessId: string; settled: BillSettled }> {
     const now = new Date();
     const { invoice, note } = await this.db.$transaction(async (tx) => {
       const found = await tx.invoice.findUnique({ where: { id }, select: { businessId: true } });
@@ -165,6 +177,12 @@ export class InvoiceCorrections {
         creditNoteEmail(to, record, noteRecord, letterhead),
       );
     }
-    return invoice.businessId;
+    return {
+      businessId: invoice.businessId,
+      settled: {
+        by: "correction",
+        what: `Credit note ${note.number} took ${tsh(note.amountTsh)} off invoice ${invoice.number}`,
+      },
+    };
   }
 }

@@ -25,6 +25,7 @@ import { BillReminders } from "./bill-reminders.js";
 import { BillingAccounts } from "./billing-accounts.js";
 import { BillingEvents } from "./billing-events.js";
 import { BillingSettings, billingSettingsInput } from "./billing-settings.js";
+import type { BillSettled } from "./access-emails.js";
 import { creditNoteInput, InvoiceCorrections, voidInput } from "./corrections.js";
 import { invoicePdf } from "./invoice-pdf.js";
 import { BillPayments, recordPaymentInput } from "./payments.js";
@@ -96,7 +97,7 @@ export class BillingController {
   async record(@CurrentPrincipal() staff: Principal, @Body() body: unknown): Promise<void> {
     const input = parseInput(recordPaymentInput, body);
     await this.payments.record(staff, input);
-    await this.settledChanged(input.businessId);
+    await this.settledChanged(input.businessId, { by: "payment" });
   }
 
   /** Voids a month's fees issued in error, with nothing paid or credited on it (ADR-0013, 6). */
@@ -108,8 +109,12 @@ export class BillingController {
     @Param("id", idParam()) id: string,
     @Body() body: unknown,
   ): Promise<void> {
-    const businessId = await this.corrections.void(staff, id, parseInput(voidInput, body));
-    await this.settledChanged(businessId);
+    const { businessId, settled } = await this.corrections.void(
+      staff,
+      id,
+      parseInput(voidInput, body),
+    );
+    await this.settledChanged(businessId, settled);
   }
 
   /** A credit note taking up to what is left off an invoice (ADR-0013, 6). */
@@ -121,8 +126,12 @@ export class BillingController {
     @Param("id", idParam()) id: string,
     @Body() body: unknown,
   ): Promise<void> {
-    const businessId = await this.corrections.credit(staff, id, parseInput(creditNoteInput, body));
-    await this.settledChanged(businessId);
+    const { businessId, settled } = await this.corrections.credit(
+      staff,
+      id,
+      parseInput(creditNoteInput, body),
+    );
+    await this.settledChanged(businessId, settled);
   }
 
   /** The credit note as a PDF, downloaded as a file named by its number. */
@@ -145,10 +154,10 @@ export class BillingController {
    * After a payment, a void or a credit note: the business's bill issue, and its access restored at
    * once rather than at the next hour; what it paid for opens (a venue's extra site).
    */
-  private async settledChanged(businessId: string): Promise<void> {
+  private async settledChanged(businessId: string, settled: BillSettled): Promise<void> {
     await Promise.all([
       this.reminders.syncBillIssues(businessId),
-      this.access.sync(businessId),
+      this.access.sync(businessId, new Date(), settled),
       this.events.paid(businessId),
     ]);
   }

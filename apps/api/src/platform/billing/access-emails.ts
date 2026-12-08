@@ -8,7 +8,7 @@ import {
   type EmailBody,
   type Letterhead,
 } from "../../core/email/layout.js";
-import { type AccessByBills } from "./access-rule.js";
+import type { AccessByBills } from "./access-rule.js";
 import { BILLING, longDay, ownerReason, tsh } from "./invoice-emails.js";
 
 /** What each state means for the business, in its owner's words. */
@@ -21,9 +21,16 @@ const MEANS: Record<ServiceAccess, string> = {
     "The portal takes no new vouchers. Guests online keep their time until it ends. Sign in to see why and how to get it back.",
 };
 
+/**
+ * What just settled a business's bill, for the owner's email: money, or a void or credit note, said
+ * as a sentence ("Invoice INV-2026-12-0001 is void").
+ */
+export type BillSettled = { by: "payment" } | { by: "correction"; what: string };
+
 const REASON: Record<ServiceAccessReason, string> = {
   payment_overdue: "a payment is overdue",
   payment_received: "your payment was received",
+  bill_corrected: "your bill was corrected",
   payment_arranged: "a payment was arranged",
   policy_violation: "HashiNet's terms were broken",
   customer_request: "you asked for it",
@@ -56,7 +63,13 @@ function serviceEmail(
 export function accessByBillsEmail(
   to: string,
   business: string,
-  step: { from: ServiceAccess; holdEnded: boolean; byBills: AccessByBills },
+  step: {
+    from: ServiceAccess;
+    holdEnded: boolean;
+    byBills: AccessByBills;
+    /** What settled it, when the caller knows: a payment, or a void or credit note. */
+    settled: BillSettled | null;
+  },
   letterhead: Letterhead,
 ): EmailMessage {
   const { byBills } = step;
@@ -76,27 +89,32 @@ export function accessByBillsEmail(
         letterhead,
       );
     }
-    // Paid: selling comes back if it had paused; otherwise the bill is simply settled.
-    return sellingStopped(step.from)
-      ? serviceEmail(
-          to,
-          business,
-          {
-            ...BLANK,
-            subject: `${business} can sell again`,
-            preview: "HashiNet recorded your payment.",
-            title: `${business} can sell again`,
-            lead: [
-              `HashiNet recorded your payment, so ${business} is back to normal: selling, packages and prices work as usual.`,
-            ],
-            paragraphs: [ON_BILLING],
-          },
-          letterhead,
-        )
-      : serviceEmail(
-          to,
-          business,
-          {
+    // Settled: by money it is paid; by a void or credit note it says which. Selling comes back
+    // if it had paused; otherwise nothing is overdue.
+    const what = step.settled?.by === "correction" ? step.settled.what : null;
+    const why = what ?? "HashiNet recorded your payment";
+    if (sellingStopped(step.from)) {
+      return serviceEmail(
+        to,
+        business,
+        {
+          ...BLANK,
+          subject: `${business} can sell again`,
+          preview: `${why}.`,
+          title: `${business} can sell again`,
+          lead: [
+            `${why}, so ${business} is back to normal: selling, packages and prices work as usual.`,
+          ],
+          paragraphs: [ON_BILLING],
+        },
+        letterhead,
+      );
+    }
+    return serviceEmail(
+      to,
+      business,
+      what === null
+        ? {
             ...BLANK,
             subject: "Your bill to HashiNet is paid",
             preview: `Nothing is overdue for ${business}.`,
@@ -105,9 +123,17 @@ export function accessByBillsEmail(
               `Thank you: HashiNet recorded your payment, and nothing is overdue for ${business}.`,
             ],
             paragraphs: [ON_BILLING],
+          }
+        : {
+            ...BLANK,
+            subject: `Nothing is overdue for ${business}`,
+            preview: `${why}.`,
+            title: "Nothing is overdue",
+            lead: [`${why}, so nothing is overdue for ${business}.`],
+            paragraphs: [ON_BILLING],
           },
-          letterhead,
-        );
+      letterhead,
+    );
   }
   const owed = `${business}'s bill of ${tsh(byBills.overdueTsh)} has been overdue since ${longDay(byBills.overdueSince)}`;
   const first = step.holdEnded ? [[ended]] : [];
