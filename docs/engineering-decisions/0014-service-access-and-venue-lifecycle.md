@@ -3,7 +3,8 @@
 Status: accepted, 5 November 2026, by the owner. The model is organization service access,
 adapted to WiFi. Widened 26 and 27
 November 2026, by the owner: access follows overdue bills by itself, up to read-only and never
-further, and read-only stops the portal's sales too.
+further, and read-only stops the portal's sales too. Widened 8 December 2026: only money paid after
+the due date makes a business late before.
 
 ## Context
 
@@ -46,7 +47,8 @@ and what belongs to the business.
    **By its bills.** A business's access follows its months' fees by itself (one-off charges never
    count: each is paid before what it buys). Its oldest overdue month starts a grace period the day
    after its due date, and read-only 14 days after it, but only for a business late before, one whose
-   earlier month was paid after its due date; a first late bill stays in its grace period until it is
+   earlier month was paid after its due date (by money: a month a credit note cleared is never
+   counted late, ADR-0013, 6); a first late bill stays in its grace period until it is
    paid. Paying what is overdue restores it at once. Nothing suspends a business by itself. Read-only
    sells nothing new, at the counter or on the portal, and changes no packages or prices; vouchers
    already sold keep working. The owner's bill issue says selling is paused; its managers get an

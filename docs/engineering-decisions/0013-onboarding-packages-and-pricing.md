@@ -6,7 +6,8 @@ on HashiNet's bill, and platform operators work the setups handed to them. Narro
 2026: ADR-0017 replaces point 4's basis (a voucher exists only by its sale; fees are on each month's
 sales less refunds). Narrowed 26 November 2026: the minimum is prorated by the share of the month a
 router served the venue, and a payment recorded on a charge settles that charge (points 3 and 6).
-Widened 28 November 2026: an unpaid invoice is cancelled, never deleted (point 6).
+Widened 28 November 2026: an unpaid invoice is withdrawn, never deleted (point 6). Widened 8 December
+2026: staff correct an issued invoice by voiding it or with a credit note (point 6).
 
 ## Context
 
@@ -109,10 +110,24 @@ and the guests. Owners are not network technicians, so the team installs it.
    the overdue amount as usual (ADR-0014). Only fees count: they pay for service already used, while a one-off
    payment, such as an onboarding charge or an extra site, comes before what it buys, so leaving it
    unpaid only holds that back and leaves service access alone.
-   An invoice is never deleted. One withdrawn before anything was paid on it (its extra site removed,
-   its onboarding package made free) is cancelled: kept with its number, shown as cancelled on Billing
-   and its PDF, never owed, reminded or paid against, and its owner is emailed why. A venue charged
-   again later gets a new invoice. A paid or part-paid invoice is never cancelled.
+   An issued invoice is never edited or deleted; it is corrected the standard way, by voiding it or
+   with a credit note, and its owner is emailed what changed and why.
+   - **Void.** An invoice with nothing paid or credited on it can be voided: kept with its number,
+     shown as Void on Billing and its PDF (with when and why), never owed, reminded or paid against.
+     A one-off charge is voided by itself when what it bought is withdrawn before payment (its extra
+     site removed, its onboarding package made free); a venue charged again later gets a new invoice.
+     HashiNet's admins and platform managers void a month's fees issued in error, with a reason.
+     A one-off charge is never voided by hand: it is changed with its package, withdrawn with its
+     site, or credited.
+   - **Credit note.** A separate numbered document (`CN-YYYY-MM-NNNN`, its own series) that takes up
+     to what is still owed off one invoice, part payments included; never more, so it is never a
+     refund or a balance. HashiNet's admins and platform managers issue one, with a reason the owner
+     reads on its PDF and in their email. An invoice it clears with nothing paid reads Credited; one
+     it clears after a part payment reads Paid. A charge cleared by credit counts as paid for what it
+     buys: a venue's setup is scheduled, an extra site opens. Only money is "paid to HashiNet", and
+     only money makes a month late (ADR-0014, 2).
+   - Both are recorded in the Audit log, and the bill issue and service access follow at once.
+     Writing a debt off waits until it is needed.
 7. **SMS is the business's choice and its cost.** The fee includes no messages: a business that wants
    codes sent by SMS buys credits in advance, TSh 30 a message, at least 1,000 at a time (TSh 30,000).
    Credits arrive once the purchase is paid, and it is a one-off charge. Only packages of a day or

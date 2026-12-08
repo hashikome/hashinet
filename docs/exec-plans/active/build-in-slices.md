@@ -668,6 +668,22 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     headings, a sentence a row with its icon, details in place (outcome, What happened, What changed,
     Who, When, Reference), the address following the open event, Escape closing it; pages link in
     filtered; ADR-0012's "one page" paragraph rewritten.
+- [ ] Void and credit notes (owner, 8 December 2026; prototype AMENDMENTS 27; ADR-0013, 6), on the local
+  branch `void-and-credit-notes`:
+  - the schema: `invoices.cancelled_at`/`cancel_reason` renamed `voided_at`/`void_reason` by a
+    hand-written rename (production's reasons kept), with `voided_by_id` (null for a withdrawal);
+    `credit_notes` with its own `credit_note_number_seq`;
+  - one rule for what is left on an invoice (total less money and credits), used by its state,
+    payments, reminders, the bill issue, Payments' totals, the onboarding stage, open sites and
+    service access (a void month never counts; only money makes a month late);
+  - `billing.correct` for platform admins and managers: `POST /api/billing/invoices/:id/void` (a
+    month's fees, nothing paid or credited) and `POST /api/billing/invoices/:id/credit-notes` (up to
+    what is left), each under the business's lock, audited (`billing.invoice.void`,
+    `billing.credit_note.create`), emailing the owners, then the bill issue, access and what a charge
+    buys follow, as after a payment; a credit that clears an onboarding charge steps its setup issue;
+  - the word Void everywhere "cancelled" was (state, emails, PDF); credit notes on the invoice's PDF,
+    with a PDF of their own, listed beside the invoices on Billing; the admin's Actions menu per row
+    with Download PDF, Issue a credit note and Void invoice.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
