@@ -1,5 +1,6 @@
 import type { OnboardingStage } from "@hashinet/types";
 import type { Prisma } from "../../generated/prisma/client.js";
+import { creditedOf, paidOf, SETTLED_SELECT } from "../billing/invoice-state.js";
 import { JOURNEY_SELECT, routerCondition } from "../../network/routers/router-journey.js";
 
 export interface OnboardingFacts {
@@ -34,14 +35,14 @@ export const VENUE_FACTS = {
   routers: { select: { ...JOURNEY_SELECT, lastSeenAt: true } },
   // The package's invoice and what has settled it (slice 4).
   invoices: {
-    where: { kind: "onboarding", cancelledAt: null },
+    where: { kind: "onboarding", voidedAt: null },
     select: {
       id: true,
       number: true,
       totalTsh: true,
       dueOn: true,
-      cancelledAt: true,
-      allocations: { select: { amountTsh: true } },
+      voidedAt: true,
+      ...SETTLED_SELECT,
     },
   },
 } as const satisfies Prisma.VenueInclude;
@@ -51,11 +52,11 @@ export type VenueFacts = Prisma.VenueGetPayload<{ include: typeof VENUE_FACTS }>
 export const totalOf = (lines: { amountTsh: number }[]) =>
   lines.reduce((sum, l) => sum + l.amountTsh, 0);
 
-/** The package's invoice, with what has been paid on it; null until it is issued. */
+/** The package's invoice, with what has been paid and credited on it; null until it is issued. */
 export function onboardingInvoice(venue: VenueFacts) {
   const invoice = venue.invoices[0];
   if (!invoice) return null;
-  return { ...invoice, paidTsh: totalOf(invoice.allocations) };
+  return { ...invoice, paidTsh: paidOf(invoice), creditedTsh: creditedOf(invoice) };
 }
 
 /** A venue's stage, from its facts. Every venue has its onboarding from the moment it exists. */
@@ -66,7 +67,8 @@ export function venueStage(venue: VenueFacts): OnboardingStage {
   return onboardingStage({
     ...o,
     totalTsh: o.confirmedAt ? totalOf(o.lines) : null,
-    paid: invoice !== null && invoice.paidTsh >= invoice.totalTsh,
+    // Cleared by money, credit notes or both, it counts as paid: the setup is scheduled next.
+    paid: invoice !== null && invoice.paidTsh + invoice.creditedTsh >= invoice.totalTsh,
     routerReached: venue.routers.some((r) => r.lastSeenAt !== null || r.status === "online"),
     serving: venue.routers.some((r) => routerCondition(r) === "serving"),
   });

@@ -11,6 +11,7 @@ import { BillingEvents } from "./billing-events.js";
 import { BillingSettings } from "./billing-settings.js";
 import { BILLING_STARTS, Invoices } from "./invoices.js";
 import { OwnerMail } from "./owner-mail.js";
+import { InvoiceCorrections } from "./corrections.js";
 import { BillPayments } from "./payments.js";
 import { ServiceAccessService } from "./service-access.js";
 
@@ -58,6 +59,7 @@ class BillingJobs extends ScheduledJobs {
     BillReminders,
     BillingAccounts,
     BillPayments,
+    InvoiceCorrections,
     OwnerMail,
     ServiceAccessService,
     BillingJobs,

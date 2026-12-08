@@ -58,11 +58,26 @@ export interface BillingSettingsResponse {
 export type InvoiceKind = "monthly_fees" | "onboarding" | "site_slot";
 
 /**
- * Where an invoice stands: `overdue` once its due date has passed with anything left to pay,
- * whatever came in; `part_paid` before then with some paid; `cancelled` when it was withdrawn
- * before anything was paid, kept as history and never owed.
+ * Where an invoice stands (ADR-0013, 6): `overdue` once its due date has passed with anything left,
+ * whatever came in; `part_paid` before then with some paid; `paid` once nothing is left and money
+ * came in; `credited` once credit notes cleared it with no money; `void` when it was withdrawn or
+ * voided with nothing paid or credited, kept as history and never owed.
  */
-export type InvoiceState = "due" | "part_paid" | "paid" | "overdue" | "cancelled";
+export type InvoiceState = "due" | "part_paid" | "paid" | "credited" | "overdue" | "void";
+
+/** A credit note: its own numbered document taking an amount off one invoice (ADR-0013, 6). */
+export interface CreditNoteRecord {
+  id: string;
+  /** CN-2026-12-0001. */
+  number: string;
+  invoiceId: string;
+  /** The invoice it credits, INV-2026-11-0001. */
+  invoiceNumber: string;
+  issuedAt: Timestamp;
+  amountTsh: number;
+  /** Why, as the owner reads it. */
+  reason: string;
+}
 
 /** One line of an invoice, as it was issued. */
 export interface InvoiceLineRecord {
@@ -105,12 +120,20 @@ export interface InvoiceRecord {
   /** The last day to pay, YYYY-MM-DD. */
   dueOn: string;
   totalTsh: number;
+  /** Money only: what was paid on it. */
   paidTsh: number;
+  /** What its credit notes took off. */
+  creditedTsh: number;
+  /** What is left: the total less money and credits; nothing once void. */
   dueTsh: number;
   state: InvoiceState;
+  /** When it was voided and why; null unless it is void. */
+  voided: { at: Timestamp; reason: string } | null;
   lines: InvoiceLineRecord[];
   /** What settled it, oldest first. */
   payments: InvoicePaymentRecord[];
+  /** Its credit notes, oldest first. */
+  creditNotes: CreditNoteRecord[];
 }
 
 /** Who a business is to HashiNet's billing: its name, who is billed, its terms, where it pays. */
@@ -520,6 +543,7 @@ export interface VenueOnboarding {
     number: string;
     totalTsh: number;
     paidTsh: number;
+    creditedTsh: number;
     dueTsh: number;
     dueOn: string;
     state: InvoiceState;

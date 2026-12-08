@@ -51,7 +51,11 @@ function OwnerBilling() {
           on sales above {tsh(a.terms.lowerRateAboveTsh)} a month.
         </p>
       </Panel>
-      <InvoicesPanel invoices={a.invoices} />
+      <InvoicesPanel
+        invoices={a.invoices}
+        ownerName={a.owner?.name ?? null}
+        onChanged={load.reload}
+      />
     </>
   );
 }

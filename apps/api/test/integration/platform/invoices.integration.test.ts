@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { BillingAccount, BillingOverview, InvoiceRecord, IssueList } from "@hashinet/types";
 import { addDays, businessDayOf } from "../../../src/core/time/business-day.js";
 import { BillReminders } from "../../../src/platform/billing/bill-reminders.js";
@@ -266,7 +266,7 @@ describe("an onboarding charge", () => {
     const [again] = await read();
     expect(again).toMatchObject({ id: first?.id, number: first?.number, totalTsh: 250_000 });
 
-    // Agreed free before anything was paid: the invoice is cancelled, kept with its number, never
+    // Agreed free before anything was paid: the invoice is void, kept with its number, never
     // owed, and the owner hears why.
     const sent = api.email.sent.length;
     const free = await asha.request("POST", `/api/venues/${venueId}/onboarding/confirm`, {
@@ -275,21 +275,21 @@ describe("an onboarding charge", () => {
     });
     expect(free.status).toBe(200);
     const [withdrawn] = await read();
-    expect(withdrawn).toMatchObject({ number: first?.number, state: "cancelled", dueTsh: 0 });
+    expect(withdrawn).toMatchObject({ number: first?.number, state: "void", dueTsh: 0 });
     const account = (await c.request("GET", "/api/billing/account")).body as BillingAccount;
     expect(account).toMatchObject({ dueTsh: 0, owed: [] });
     const mail = api.email.sent.slice(sent).find((m) => m.subject.includes(first?.number ?? "?"));
-    expect(mail?.subject).toBe(`Invoice ${first?.number} is cancelled`);
+    expect(mail?.subject).toBe(`Invoice ${first?.number} is void`);
     expect(mail?.text).toContain("changed to one with no charge");
 
-    // Charged again later: a new invoice, the cancelled one kept beside it.
+    // Charged again later: a new invoice, the void one kept beside it.
     const charged = await asha.request("POST", `/api/venues/${venueId}/onboarding/confirm`, {
       plan: "connect",
       lines: [{ kind: "onboarding_fee", description: "In town", amountTsh: 50_000 }],
     });
     expect(charged.status).toBe(200);
     const after = await read();
-    expect(after.map((i) => i.state).sort()).toEqual(["cancelled", "due"]);
+    expect(after.map((i) => i.state).sort()).toEqual(["due", "void"]);
     expect(after.find((i) => i.state === "due")?.number).not.toBe(first?.number);
   });
 });
@@ -446,7 +446,10 @@ describe("reminders", () => {
 });
 
 describe("a business's account and the platform's Payments", () => {
+  afterEach(() => setSystemTime());
   test("the account says what is owed, oldest first; Payments a period's bills, one-off charges until paid", async () => {
+    // Read on 3 December: November's fees are due, not yet overdue, whatever today is.
+    setSystemTime(new Date("2026-12-03T09:00:00Z"));
     const c = await owner();
     const home = await venue("Home", new Date(Date.UTC(2026, 9, 10)));
     await sale(home.id, 200_000, dar(3));

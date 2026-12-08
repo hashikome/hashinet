@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type {
   BillingSettingsRecord,
+  CreditNoteRecord,
   FeeTerms,
   InvoiceLineRecord,
   InvoiceResponse,
@@ -12,9 +13,10 @@ import { businessDayOf } from "../../core/time/business-day.js";
 import { invoiceSubject, longDay, tsh } from "./invoice-emails.js";
 
 /**
- * An invoice as a PDF (prototype `invoice.html`, approved 26 November 2026): one A4 page, black on
- * white, in Figtree, embedded, never a system font. What was charged, what came in, what is left,
- * and how to pay while anything is due. The words are the API's here, as an email's are.
+ * An invoice or a credit note as a PDF (prototype `invoice.html`, approved 26 November 2026): one A4
+ * page, black on white, in Figtree, embedded, never a system font. An invoice: what was charged,
+ * what came in and was credited, what is left, and how to pay while anything is due. A credit note:
+ * what it takes off which invoice, and why. The words are the API's here, as an email's are.
  */
 
 const require = createRequire(import.meta.url);
@@ -31,8 +33,9 @@ const STATE: Record<InvoiceState, [string, string]> = {
   due: ["Due", "#8a5a00"],
   part_paid: ["Part paid", "#8a5a00"],
   paid: ["Paid", "#1f7a4d"],
+  credited: ["Credited", "#1f7a4d"],
   overdue: ["Overdue", "#b42318"],
-  cancelled: ["Cancelled", "#5b6470"],
+  void: ["Void", "#5b6470"],
 };
 const METHOD: Record<string, string> = {
   mobile_money: "Mobile money",
@@ -63,15 +66,17 @@ const LINE_NAME: Record<string, string> = {
   other: "Other",
 };
 
-/** The invoice's PDF, as bytes. */
+/** The invoice's PDF, or with `note` that credit note's, as bytes. */
 export function invoicePdf(
   { invoice, business, owner, terms, payTo }: InvoiceResponse,
   settings: BillingSettingsRecord,
+  note: CreditNoteRecord | null = null,
 ): Promise<Buffer> {
+  const title = note ? "Credit note" : "Invoice";
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 48, bottom: 40, left: 52, right: 52 },
-    info: { Title: `Invoice ${invoice.number}`, Author: payTo.accountName },
+    info: { Title: `${title} ${note?.number ?? invoice.number}`, Author: payTo.accountName },
   });
   for (const [name, data] of Object.entries(FONTS)) doc.registerFont(name, data);
   const chunks: Buffer[] = [];
@@ -120,39 +125,25 @@ export function invoicePdf(
     });
   const fromEnd = doc.y;
 
-  // Invoice, its number, what it is for, and its state.
-  doc.font("bold").fontSize(22).fillColor(INK).text("Invoice", left, 46, { width, align: "right" });
-  doc.font("semibold").fontSize(11).text(invoice.number, left, 76, { width, align: "right" });
+  // Invoice, its number, what it is for, and its state; a credit note, which invoice it is for.
+  doc.font("bold").fontSize(22).fillColor(INK).text(title, left, 46, { width, align: "right" });
+  doc
+    .font("semibold")
+    .fontSize(11)
+    .text(note?.number ?? invoice.number, left, 76, { width, align: "right" });
+  const subject = invoiceSubject(invoice).replace(/^HashiNet's fees for (.*)$/, "$1 fees");
   doc
     .font("regular")
     .fontSize(10)
-    .text(invoiceSubject(invoice).replace(/^HashiNet's fees for (.*)$/, "$1 fees"), {
+    .text(note ? `For invoice ${invoice.number}, ${subject}` : subject, {
       width,
       align: "right",
     });
-  const [stateLabel, stateColor] = STATE[invoice.state];
-  doc.font(invoice.state === "overdue" ? "bold" : "semibold").fontSize(8.5);
-  const pillW = doc.widthOfString(stateLabel) + 14;
-  const pillY = doc.y + 6;
-  // Overdue reads without colour too: filled, and heavier.
-  if (invoice.state === "overdue") {
-    doc
-      .roundedRect(right - pillW, pillY, pillW, 16, 8)
-      .fillColor(stateColor)
-      .fill();
-    doc.fillColor("#ffffff");
-  } else {
-    doc
-      .roundedRect(right - pillW, pillY, pillW, 16, 8)
-      .lineWidth(0.9)
-      .strokeColor(stateColor)
-      .stroke();
-    doc.fillColor(stateColor);
-  }
-  doc.text(stateLabel, right - pillW, pillY + 4, { width: pillW, align: "center" });
+  // An invoice's state; a credit note has none of its own.
+  const headEnd = note ? doc.y : statePill(doc.y + 6) + 16;
 
   // Billed to, issued, due.
-  let y = Math.max(fromEnd, pillY + 16) + 18;
+  let y = Math.max(fromEnd, headEnd) + 18;
   rule(y);
   y += 14;
   const col = (x: number, label: string, lines: string[], bold = false) => {
@@ -171,10 +162,30 @@ export function invoicePdf(
     ...(owner ? [owner.name, owner.email] : []),
   ];
   col(left, "Billed to", billed, true);
-  col(left + width * 0.45, "Issued", [longDay(businessDayOf(new Date(invoice.issuedAt)))]);
-  col(left + width * 0.72, "Due", [longDay(invoice.dueOn)]);
+  col(left + width * 0.45, "Issued", [
+    longDay(businessDayOf(new Date(note?.issuedAt ?? invoice.issuedAt))),
+  ]);
+  if (!note) col(left + width * 0.72, "Due", [longDay(invoice.dueOn)]);
   y += 13 + billed.length * 14 + 12;
   rule(y);
+
+  // A void invoice says when and why, and that nothing is owed on it.
+  if (!note && invoice.voided) {
+    y += 14;
+    doc
+      .font("semibold")
+      .fontSize(10)
+      .fillColor(INK)
+      .text(`Void on ${longDay(businessDayOf(new Date(invoice.voided.at)))}. `, left, y, {
+        width,
+        continued: true,
+      })
+      .font("regular")
+      .text(`${invoice.voided.reason} Nothing is owed on it.`);
+    y = doc.y + 4;
+  }
+
+  if (note) return creditNoteBody();
 
   // The lines, what came in, and what is left.
   y += 18;
@@ -222,6 +233,9 @@ export function invoicePdf(
       [METHOD[p.method] ?? p.method, p.reference].filter(Boolean).join(" · "),
       `−${tsh(p.amountTsh)}`,
     );
+  }
+  for (const c of invoice.creditNotes) {
+    row(`Credit note ${c.number}`, c.reason, `−${tsh(c.amountTsh)}`);
   }
   rule(y, INK, 1);
   row("Amount due", "", tsh(invoice.dueTsh), "bold", 12);
@@ -320,4 +334,70 @@ export function invoicePdf(
   }
   doc.end();
   return done;
+
+  /** The invoice's state at the right, from `top`; returns `top`. Overdue reads without colour too. */
+  function statePill(top: number): number {
+    const [label, color] = STATE[invoice.state];
+    doc.font(invoice.state === "overdue" ? "bold" : "semibold").fontSize(8.5);
+    const w = doc.widthOfString(label) + 14;
+    if (invoice.state === "overdue") {
+      doc
+        .roundedRect(right - w, top, w, 16, 8)
+        .fillColor(color)
+        .fill();
+      doc.fillColor("#ffffff");
+    } else {
+      doc
+        .roundedRect(right - w, top, w, 16, 8)
+        .lineWidth(0.9)
+        .strokeColor(color)
+        .stroke();
+      doc.fillColor(color);
+    }
+    doc.text(label, right - w, top + 4, { width: w, align: "center" });
+    return top;
+  }
+
+  /** A credit note's body: what it takes off, why, and what the invoice has left. */
+  function creditNoteBody(): Promise<Buffer> {
+    if (!note) return done;
+    y += 18;
+    doc.font("regular").fontSize(8).fillColor(MUTED);
+    doc.text("Credited", left, y);
+    doc.text("Amount", left, y, { width, align: "right" });
+    y += 14;
+    rule(y);
+    const amountW = 110;
+    doc
+      .font("regular")
+      .fontSize(10)
+      .fillColor(INK)
+      .text(`Off invoice ${invoice.number}`, left, y + 9, { width: width - amountW });
+    doc.text(tsh(note.amountTsh), right - amountW, y + 9, { width: amountW, align: "right" });
+    doc
+      .fontSize(8.5)
+      .fillColor(MUTED)
+      .text(note.reason, left, y + 22, { width: width - amountW });
+    y = doc.y + 8;
+    rule(y, INK, 1);
+    doc
+      .font("bold")
+      .fontSize(12)
+      .fillColor(INK)
+      .text("Amount credited", left, y + 9, { width: width - amountW });
+    doc.text(tsh(note.amountTsh), right - amountW, y + 9, { width: amountW, align: "right" });
+    y = doc.y + 24;
+    doc
+      .font("regular")
+      .fontSize(10)
+      .fillColor(INK)
+      .text(
+        `${invoice.number} ${invoice.dueTsh > 0 ? `now has ${tsh(invoice.dueTsh)} still due` : "has nothing left to pay"}. A credit note only lowers what is owed; it is never paid out.`,
+        left,
+        y,
+        { width },
+      );
+    doc.end();
+    return done;
+  }
 }

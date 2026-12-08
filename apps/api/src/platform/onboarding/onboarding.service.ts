@@ -151,10 +151,14 @@ export class OnboardingService {
     const invoice = await this.db.$transaction(async (tx) => {
       // Held as a payment holds it, so nothing is paid on the old charge while this changes it.
       await lockBusiness(tx, venue.businessId);
-      const paid = await tx.billAllocation.count({
-        where: { invoice: { kind: "onboarding", venueId, cancelledAt: null } },
-      });
+      // Paid or credited, the charge is settled history: the package no longer changes.
+      const live = { invoice: { kind: "onboarding", venueId, voidedAt: null } } as const;
+      const [paid, credited] = await Promise.all([
+        tx.billAllocation.count({ where: live }),
+        tx.creditNote.count({ where: live }),
+      ]);
       if (paid > 0) throw notNow("Payment has come in; the package no longer changes.");
+      if (credited > 0) throw notNow("A credit note was issued; the package no longer changes.");
       // The fee first, then the rest as agreed.
       const lines = [...input.lines].sort(
         (a, b) => Number(b.kind === "onboarding_fee") - Number(a.kind === "onboarding_fee"),
@@ -350,7 +354,7 @@ export class OnboardingService {
               id: invoice.id,
               number: invoice.number,
               totalTsh: invoice.totalTsh,
-              ...invoiceSummary(invoice, invoice.paidTsh, new Date()),
+              ...invoiceSummary(invoice, new Date()),
             }
           : null,
       setupDate: o.setupDate?.toISOString().slice(0, 10) ?? null,
@@ -360,7 +364,10 @@ export class OnboardingService {
       may: {
         prefer: allows(staff.role, "onboarding.prefer") && !o.confirmedAt,
         confirm:
-          manages && !o.setupDate && (invoice?.paidTsh ?? 0) === 0 && free(packageKey(venue.id)),
+          manages &&
+          !o.setupDate &&
+          (invoice === null || invoice.paidTsh + invoice.creditedTsh === 0) &&
+          free(packageKey(venue.id)),
         // Recorded on its invoice; whoever records payments may.
         pay: allows(staff.role, "billing.record") && stage === "pay" && invoice !== null,
         schedule:

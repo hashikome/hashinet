@@ -72,12 +72,14 @@ const ALLOWED: Record<ServiceAccess, ServiceAccess[]> = {
   suspended: ["enabled"],
 };
 
+/** A business's months of fees, as the rule reads them: a void month is never owed. */
 const BILLS = {
-  where: { kind: "monthly_fees" },
+  where: { kind: "monthly_fees", voidedAt: null },
   select: {
     dueOn: true,
     totalTsh: true,
     allocations: { select: { amountTsh: true, payment: { select: { receivedOn: true } } } },
+    creditNotes: { select: { amountTsh: true } },
   },
 } as const satisfies Prisma.Business$invoicesArgs;
 
@@ -87,6 +89,7 @@ function billsOf(rows: BillRows): FeesBill[] {
   return rows.map((i) => ({
     dueOn: dateOf(i.dueOn),
     totalTsh: i.totalTsh,
+    creditedTsh: i.creditNotes.reduce((sum, c) => sum + c.amountTsh, 0),
     payments: i.allocations.map((a) => ({
       amountTsh: a.amountTsh,
       receivedOn: dateOf(a.payment.receivedOn),

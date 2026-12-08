@@ -16,7 +16,7 @@ import { BillReminders } from "./bill-reminders.js";
 import { businessFeeTerms } from "./billing-settings.js";
 import { lockBusiness } from "./business-lock.js";
 import { type Span, servedShare, venueFee } from "./fee.js";
-import { cancelledEmail, invoiceEmail } from "./invoice-emails.js";
+import { invoiceEmail, voidEmail } from "./invoice-emails.js";
 import { INVOICE_INCLUDE, type InvoiceRow, invoiceRecord } from "./invoice-record.js";
 import { OwnerMail } from "./owner-mail.js";
 
@@ -197,14 +197,15 @@ export class Invoices {
     const total = lines.reduce((sum, l) => sum + l.amountTsh, 0);
     const dueOn = addDays(businessDayOf(onboarding.confirmedAt), CHARGE_DUE_DAYS);
     const existing = await tx.invoice.findFirst({
-      where: { kind: "onboarding", venueId, cancelledAt: null },
-      include: { allocations: { select: { id: true } } },
+      where: { kind: "onboarding", venueId, voidedAt: null },
+      include: { allocations: { select: { id: true } }, creditNotes: { select: { id: true } } },
     });
     if (existing) {
-      if (existing.allocations.length > 0) return null;
+      // Paid or credited: settled history, kept as it is.
+      if (existing.allocations.length > 0 || existing.creditNotes.length > 0) return null;
       // Made free before anything was paid: withdrawn, and kept with its number.
       if (total <= 0) {
-        return this.cancel(
+        return this.void(
           tx,
           existing.id,
           "Its onboarding package was changed to one with no charge.",
@@ -266,20 +267,27 @@ export class Invoices {
   }
 
   /**
-   * Withdraws an unpaid invoice in the caller's transaction, which has checked that nothing was
-   * paid on it: it is kept with its number as history and is never owed again. The owners hear
-   * once it commits (`chargeChanged`).
+   * Voids an invoice in the caller's transaction, which has checked that nothing was paid or
+   * credited on it: it is kept with its number as history and is never owed again (ADR-0013, 6).
+   * `by` is who voided it; null when what it charged for was withdrawn. The owners hear once it
+   * commits (`chargeChanged`).
    */
-  cancel(tx: Prisma.TransactionClient, id: string, reason: string, now = new Date()) {
+  void(
+    tx: Prisma.TransactionClient,
+    id: string,
+    reason: string,
+    by: string | null = null,
+    now = new Date(),
+  ) {
     return tx.invoice.update({
       where: { id },
-      data: { cancelledAt: now, cancelReason: reason },
+      data: { voidedAt: now, voidReason: reason, voidedById: by },
       include: INVOICE_INCLUDE,
     });
   }
 
   /**
-   * After a one-off charge was issued, changed or cancelled: its owners hear which, and their bill
+   * After a one-off charge was issued, changed or voided: its owners hear which, and their bill
    * issue follows.
    */
   async chargeChanged(businessId: string, ...invoices: (InvoiceRow | null)[]): Promise<void> {
@@ -293,7 +301,7 @@ export class Invoices {
       where: {
         confirmedAt: { not: null },
         lines: { some: { amountTsh: { gt: 0 } } },
-        venue: { invoices: { none: { kind: "onboarding", cancelledAt: null } } },
+        venue: { invoices: { none: { kind: "onboarding", voidedAt: null } } },
       },
       select: { venueId: true },
     });
@@ -348,14 +356,13 @@ export class Invoices {
     }
   }
 
-  /** An invoice as issued, or its cancellation and why, emailed to its owners. */
+  /** An invoice as issued, or that it is void and why, emailed to its owners. */
   private emailOwners(invoice: InvoiceRow): Promise<void> {
     const record = invoiceRecord(invoice, new Date());
-    const reason = invoice.cancelReason;
     return this.ownerMail.send(invoice.businessId, (to, letterhead) =>
-      reason === null
+      record.voided === null
         ? invoiceEmail(to, record, letterhead)
-        : cancelledEmail(to, record, reason, letterhead),
+        : voidEmail(to, record, record.voided.reason, letterhead),
     );
   }
 }

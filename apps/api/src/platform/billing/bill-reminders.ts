@@ -7,10 +7,9 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { businessDayOf } from "../../core/time/business-day.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { IssuesService } from "../issues/issues.service.js";
-import { paidOf } from "./business-lock.js";
 import { reminderEmail } from "./invoice-emails.js";
 import { INVOICE_INCLUDE, invoiceRecord } from "./invoice-record.js";
-import { invoiceSummary } from "./invoice-state.js";
+import { invoiceSummary, SETTLED_SELECT } from "./invoice-state.js";
 import { OwnerMail } from "./owner-mail.js";
 
 /** The order a payment on a business settles its invoices in: the oldest due first. */
@@ -35,22 +34,18 @@ export class BillReminders {
    */
   async syncBillIssues(businessId: string | null = null, now = new Date()): Promise<void> {
     const rows = await this.db.invoice.findMany({
-      where: { cancelledAt: null, ...(businessId ? { businessId } : {}) },
+      where: { voidedAt: null, ...(businessId ? { businessId } : {}) },
       select: {
         businessId: true,
         totalTsh: true,
         dueOn: true,
-        cancelledAt: true,
-        allocations: { select: { amountTsh: true } },
+        voidedAt: true,
+        ...SETTLED_SELECT,
       },
     });
     const owing = new Map<string, "due" | "overdue">();
     for (const row of rows) {
-      const paid = paidOf(row);
-      const invoice = {
-        businessId: row.businessId,
-        ...invoiceSummary(row, paid, now),
-      };
+      const invoice = { businessId: row.businessId, ...invoiceSummary(row, now) };
       if (invoice.dueTsh <= 0) continue;
       const was = owing.get(invoice.businessId);
       owing.set(
@@ -80,7 +75,7 @@ export class BillReminders {
   /** What a business still owes, oldest first. */
   async owing(businessId: string, now: Date): Promise<InvoiceRecord[]> {
     const rows = await this.db.invoice.findMany({
-      where: { businessId, cancelledAt: null },
+      where: { businessId, voidedAt: null },
       include: INVOICE_INCLUDE,
       orderBy: OLDEST_FIRST,
     });
@@ -111,7 +106,7 @@ export class BillReminders {
   async remindDue(now = new Date()): Promise<void> {
     const today = new Date(`${businessDayOf(now)}T00:00:00Z`);
     const rows = await this.db.invoice.findMany({
-      where: { dueRemindedAt: null, cancelledAt: null, dueOn: { lte: today } },
+      where: { dueRemindedAt: null, voidedAt: null, dueOn: { lte: today } },
       include: INVOICE_INCLUDE,
     });
     for (const row of rows) {

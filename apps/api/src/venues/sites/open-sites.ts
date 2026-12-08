@@ -1,14 +1,20 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
-import { paidOf } from "../../platform/billing/business-lock.js";
+import { SETTLED_SELECT, settled } from "../../platform/billing/invoice-state.js";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/** A slot is paid once its invoice is settled in full; a granted slot (no invoice) always is. */
+/**
+ * A slot is paid once its invoice is settled in full, by money, credit notes or both; a granted slot
+ * (no invoice) always is.
+ */
 export function slotPaid(slot: {
-  invoice: { totalTsh: number; allocations: { amountTsh: number }[] } | null;
+  invoice: {
+    totalTsh: number;
+    allocations: { amountTsh: number }[];
+    creditNotes: { amountTsh: number }[];
+  } | null;
 }): boolean {
-  if (slot.invoice === null) return true;
-  return paidOf(slot.invoice) >= slot.invoice.totalTsh;
+  return slot.invoice === null || settled(slot.invoice);
 }
 
 const SLOT_SELECT = {
@@ -19,7 +25,7 @@ const SLOT_SELECT = {
     select: {
       number: true,
       totalTsh: true,
-      allocations: { select: { amountTsh: true } },
+      ...SETTLED_SELECT,
     },
   },
 } as const satisfies Prisma.SiteSlotSelect;

@@ -146,11 +146,13 @@ export class BillingAccounts {
     const owedOf = new Map(
       (
         await this.db.$queryRaw<{ business_id: string; owed: number }[]>`
-          SELECT i.business_id, SUM(i.total_tsh - COALESCE(a.paid, 0))::int AS owed
+          SELECT i.business_id, SUM(i.total_tsh - COALESCE(a.paid, 0) - COALESCE(c.credited, 0))::int AS owed
           FROM invoices i
           LEFT JOIN (SELECT invoice_id, SUM(amount_tsh) AS paid FROM bill_allocations GROUP BY invoice_id) a
             ON a.invoice_id = i.id
-          WHERE i.cancelled_at IS NULL AND i.total_tsh > COALESCE(a.paid, 0)
+          LEFT JOIN (SELECT invoice_id, SUM(amount_tsh) AS credited FROM credit_notes GROUP BY invoice_id) c
+            ON c.invoice_id = i.id
+          WHERE i.voided_at IS NULL AND i.total_tsh > COALESCE(a.paid, 0) + COALESCE(c.credited, 0)
           GROUP BY i.business_id`
       ).map((r) => [r.business_id, r.owed]),
     );
@@ -170,13 +172,13 @@ export class BillingAccounts {
     const result: BillingRow[] = businesses.map((b) => {
       const terms = businessFeeTerms(b);
       const own = (byBusiness.get(b.id) ?? []).filter(inPeriod);
-      const months = own.filter((i) => i.kind === "monthly_fees");
+      const months = own.filter((i) => i.kind === "monthly_fees" && i.state !== "void");
       const oneOff = own.filter((i) => i.kind !== "monthly_fees");
       const sum = (list: InvoiceRecord[], f: (i: InvoiceRecord) => number) =>
         list.reduce((total, i) => total + f(i), 0);
-      // A cancelled invoice is listed, never billed.
-      const live = own.filter((i) => i.state !== "cancelled");
-      const billed = sum(live, (i) => i.totalTsh);
+      // A void invoice is listed, never billed; a credit note takes its amount off what was billed.
+      const live = own.filter((i) => i.state !== "void");
+      const billed = sum(live, (i) => i.totalTsh - i.creditedTsh);
       const paid = sum(own, (i) => i.paidTsh);
       const due = sum(own, (i) => i.dueTsh);
       const overdue = sum(
@@ -197,7 +199,7 @@ export class BillingAccounts {
                 : "due"
               : "paid";
       const lines = months.flatMap((i) => i.lines);
-      const feesTsh = sum(months, (i) => i.totalTsh);
+      const feesTsh = sum(months, (i) => i.totalTsh - i.creditedTsh);
       const lowerRate = lines.some((l) => (l.netSalesTsh ?? 0) > terms.lowerRateAboveTsh);
       return {
         businessId: b.id,
@@ -207,8 +209,8 @@ export class BillingAccounts {
         salesTsh,
         feesTsh,
         oneOffTsh: sum(
-          oneOff.filter((i) => i.state !== "cancelled"),
-          (i) => i.totalTsh,
+          oneOff.filter((i) => i.state !== "void"),
+          (i) => i.totalTsh - i.creditedTsh,
         ),
         billedTsh: billed,
         paidTsh: paid,
@@ -217,7 +219,7 @@ export class BillingAccounts {
         owedTsh: owedOf.get(b.id) ?? 0,
         state,
         monthsBilled: months.length,
-        monthsPaid: months.filter((i) => i.state === "paid").length,
+        monthsPaid: months.filter((i) => i.state === "paid" || i.state === "credited").length,
         // What its fees came to as a share of its sales, where the lower band brought it down.
         rateBp:
           lowerRate && salesTsh > 0 ? Math.round((feesTsh / salesTsh) * 10_000) : terms.rateBp,
@@ -258,6 +260,20 @@ export class BillingAccounts {
       throw new NotFoundException(apiError("NOT_FOUND", "There is no such invoice."));
     }
     return { invoice: invoiceRecord(row, new Date()), ...(await this.profile(row.businessId)) };
+  }
+
+  /** One credit note, with its invoice and its business's header, for its PDF. */
+  async creditNote(staff: Principal, id: string) {
+    const note = await this.db.creditNote.findUnique({
+      where: { id },
+      select: { invoiceId: true },
+    });
+    if (!note) throw new NotFoundException(apiError("NOT_FOUND", "There is no such credit note."));
+    const response = await this.get(staff, note.invoiceId);
+    const record = response.invoice.creditNotes.find((c) => c.id === id);
+    if (!record)
+      throw new NotFoundException(apiError("NOT_FOUND", "There is no such credit note."));
+    return { response, note: record };
   }
 
   /** The business a reader asks about: an owner only ever their own. */

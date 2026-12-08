@@ -9,6 +9,8 @@ const READ_ONLY_AFTER_DAYS = 14;
 export interface FeesBill {
   dueOn: string;
   totalTsh: number;
+  /** What its credit notes took off, whenever they were issued. */
+  creditedTsh: number;
   payments: { amountTsh: number; receivedOn: string }[];
 }
 
@@ -29,9 +31,13 @@ export type AccessByBills =
 
 const paidOf = (b: FeesBill) => b.payments.reduce((sum, p) => sum + p.amountTsh, 0);
 
-/** The day a bill was paid in full, or null while anything is left. */
+/**
+ * The day money paid a bill in full, or null while anything is left. Its credits count from the
+ * start, so a credit note only ever brings that day earlier: only money makes a month late
+ * (ADR-0014, 2).
+ */
 function paidInFullOn(b: FeesBill): string | null {
-  let paid = 0;
+  let paid = b.creditedTsh;
   for (const p of [...b.payments].sort((x, y) => x.receivedOn.localeCompare(y.receivedOn))) {
     paid += p.amountTsh;
     if (paid >= b.totalTsh) return p.receivedOn;
@@ -47,7 +53,7 @@ function paidInFullOn(b: FeesBill): string | null {
  */
 export function accessByBills(bills: FeesBill[], today: string): AccessByBills {
   const overdue = bills
-    .filter((b) => invoiceState(b.totalTsh, paidOf(b), b.dueOn, today) === "overdue")
+    .filter((b) => invoiceState(b.totalTsh, paidOf(b), b.creditedTsh, b.dueOn, today) === "overdue")
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const oldest = overdue[0];
   if (!oldest) return { access: "enabled" };
@@ -59,7 +65,7 @@ export function accessByBills(bills: FeesBill[], today: string): AccessByBills {
   const pausesOn = lateBefore ? addDays(oldest.dueOn, READ_ONLY_AFTER_DAYS) : null;
   const facts = {
     overdueSince: addDays(oldest.dueOn, 1),
-    overdueTsh: overdue.reduce((sum, b) => sum + b.totalTsh - paidOf(b), 0),
+    overdueTsh: overdue.reduce((sum, b) => sum + b.totalTsh - paidOf(b) - b.creditedTsh, 0),
     lateBefore,
     pausesOn,
   };

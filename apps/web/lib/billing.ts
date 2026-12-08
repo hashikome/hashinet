@@ -19,8 +19,9 @@ export const STATE: Record<InvoiceState, [string, PillKind]> = {
   due: ["Due", "wait"],
   part_paid: ["Part paid", "wait"],
   paid: ["Paid", "ok"],
+  credited: ["Credited", "ok"],
   overdue: ["Overdue", "bad"],
-  cancelled: ["Cancelled", "neutral"],
+  void: ["Void", "neutral"],
 };
 
 /** What an invoice is for: "November 2026 fees", "Bahari Beach Bar onboarding". */

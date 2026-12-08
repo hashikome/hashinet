@@ -76,7 +76,11 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
           />
         </div>
       </aside>
-      <InvoicesPanel invoices={a.invoices} />
+      <InvoicesPanel
+        invoices={a.invoices}
+        ownerName={a.owner?.name ?? null}
+        onChanged={load.reload}
+      />
       <p className="muted small">{feeNote(a.terms)}</p>
     </>
   );

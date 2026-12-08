@@ -1,4 +1,4 @@
-import type { InvoiceRecord } from "@hashinet/types";
+import type { CreditNoteRecord, InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
 import {
   BLANK,
@@ -87,8 +87,8 @@ export function invoiceEmail(
   );
 }
 
-/** An unpaid invoice withdrawn, to the business's owner: which one, why, and that nothing is owed on it. */
-export function cancelledEmail(
+/** An invoice voided, to the business's owner: which one, why, and that nothing is owed on it. */
+export function voidEmail(
   to: string,
   invoice: InvoiceRecord,
   reason: string,
@@ -98,15 +98,50 @@ export function cancelledEmail(
     to,
     {
       ...BLANK,
-      subject: `Invoice ${invoice.number} is cancelled`,
+      subject: `Invoice ${invoice.number} is void`,
       preview: "Nothing is owed on it.",
       dateline: datelineOf(new Date()),
-      title: `Invoice ${invoice.number} is cancelled`,
+      title: `Invoice ${invoice.number} is void`,
       lead: [`Nothing is owed on it. ${reason}`],
-      items: [
-        invoiceItem(invoice, `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · cancelled`),
+      items: [invoiceItem(invoice, `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · void`)],
+      paragraphs: [["It stays on ", { words: "Billing", link: BILLING }, ", marked void."]],
+      reason: ownerReason(invoice.businessName),
+    },
+    letterhead,
+  );
+}
+
+/** A credit note, to the business's owner: what it took off which invoice, why, and what is left. */
+export function creditNoteEmail(
+  to: string,
+  invoice: InvoiceRecord,
+  note: CreditNoteRecord,
+  letterhead: Letterhead,
+): EmailMessage {
+  return composeEmail(
+    to,
+    {
+      ...BLANK,
+      subject: `Credit note ${note.number}: ${tsh(note.amountTsh)} off invoice ${invoice.number}`,
+      preview: `${invoice.businessName} owes ${tsh(note.amountTsh)} less.`,
+      dateline: datelineOf(new Date(note.issuedAt)),
+      title: `${tsh(note.amountTsh)} off your ${invoiceSubject(invoice)}`,
+      lead: [
+        `HashiNet issued credit note ${note.number}, taking ${tsh(note.amountTsh)} off invoice ${invoice.number}. ${note.reason}`,
       ],
-      paragraphs: [["It stays on ", { words: "Billing", link: BILLING }, ", marked cancelled."]],
+      items: [
+        invoiceItem(
+          invoice,
+          `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · ${invoice.dueTsh > 0 ? `${tsh(invoice.dueTsh)} still due` : "nothing due"}`,
+        ),
+      ],
+      paragraphs: [
+        [
+          "The credit note is on ",
+          { words: "Billing", link: BILLING },
+          ", beside the invoice, as its own PDF.",
+        ],
+      ],
       reason: ownerReason(invoice.businessName),
     },
     letterhead,

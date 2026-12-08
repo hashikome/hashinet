@@ -1,9 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { accessByBills } from "./access-rule.js";
 
-const bill = (dueOn: string, totalTsh: number, payments: [number, string][] = []) => ({
+const bill = (
+  dueOn: string,
+  totalTsh: number,
+  payments: [number, string][] = [],
+  creditedTsh = 0,
+) => ({
   dueOn,
   totalTsh,
+  creditedTsh,
   payments: payments.map(([amountTsh, receivedOn]) => ({ amountTsh, receivedOn })),
 });
 const AUGUST_LATE = bill("2026-09-07", 5_875, [[5_875, "2026-09-12"]]);
@@ -64,6 +70,28 @@ describe("service access by a business's bills", () => {
     expect(accessByBills([AUGUST_ON_TIME, paidLate, october], "2026-11-21")).toMatchObject({
       access: "read_only",
       overdueSince: "2026-11-08",
+    });
+  });
+
+  test("a credit note takes its amount off what is overdue, and clearing it restores access", () => {
+    expect(accessByBills([bill("2026-10-07", 6_140, [], 1_000)], "2026-11-03")).toMatchObject({
+      access: "grace_period",
+      overdueTsh: 5_140,
+    });
+    expect(accessByBills([bill("2026-10-07", 6_140, [], 6_140)], "2026-11-03").access).toBe(
+      "enabled",
+    );
+  });
+
+  test("only money makes a month late: one a credit cleared after its due date never counts", () => {
+    const creditedLate = bill("2026-09-07", 5_875, [[2_000, "2026-09-05"]], 3_875);
+    expect(accessByBills([creditedLate, SEPTEMBER], "2026-11-03")).toMatchObject({
+      access: "grace_period",
+      lateBefore: false,
+    });
+    const paidLate = bill("2026-09-07", 5_875, [[2_000, "2026-09-12"]], 3_875);
+    expect(accessByBills([paidLate, SEPTEMBER], "2026-11-03")).toMatchObject({
+      lateBefore: true,
     });
   });
 });

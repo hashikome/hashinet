@@ -171,17 +171,24 @@ export class SitesService implements OnModuleInit {
         select: {
           id: true,
           invoiceId: true,
-          invoice: { select: { allocations: { select: { id: true } } } },
+          invoice: {
+            select: {
+              allocations: { select: { id: true } },
+              creditNotes: { select: { id: true } },
+            },
+          },
         },
       });
       let spare = slots.length - Math.max(0, count - 1);
       const withdrawn = [];
       for (const slot of slots) {
         if (spare <= 0) break;
-        if (!slot.invoiceId || (slot.invoice?.allocations.length ?? 0) > 0) continue;
+        // A slot paid or credited for is settled: it stays, and opens a site.
+        if (!slot.invoiceId || !slot.invoice) continue;
+        if (slot.invoice.allocations.length > 0 || slot.invoice.creditNotes.length > 0) continue;
         await tx.siteSlot.delete({ where: { id: slot.id } });
         withdrawn.push(
-          await this.invoices.cancel(
+          await this.invoices.void(
             tx,
             slot.invoiceId,
             `The site it was for, ${site.host}, was removed before anything was paid.`,

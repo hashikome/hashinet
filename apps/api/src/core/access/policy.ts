@@ -85,6 +85,9 @@ const POLICY = {
   "billing.overview": PLATFORM_STAFF,
   "billing.record": PLATFORM_STAFF,
   "billing.remind": PLATFORM_STAFF,
+  // Correcting an issued invoice, by voiding it or with a credit note: the admin and managers,
+  // as recording payments is (ADR-0013, 6).
+  "billing.correct": PLATFORM_STAFF,
   // Businesses: only HashiNet invites them (ADR-0011, 5); its whole team sees who is pending.
   "business.read": PLATFORM_ALL,
   // A business's own profile, its name, address and logo (ADR-0009, 1): those who reach the whole

@@ -8,6 +8,8 @@ import { longDate } from "@/lib/dates";
 import { tsh } from "@/lib/money";
 import { useCan } from "@/lib/session";
 import { Button, CopyText, Panel, Pill, Table, useToast } from "../ui/ui";
+import { RowMenu } from "../ui/row-menu";
+import { IssueCreditNote, VoidInvoice } from "./invoice-corrections";
 import { RecordPayment } from "./record-payment";
 
 /** "5%", "2.5%". */
@@ -18,73 +20,182 @@ export function feeNote(t: FeeTerms): string {
   return `Fees are ${percent(t.rateBp)} of each voucher's sale price, ${percent(t.lowerRateBp)} on a venue's monthly sales above ${tsh(t.lowerRateAboveTsh)}, with a minimum of ${tsh(t.minimumTsh)} a month per serving venue. A payment settles the oldest bill first.`;
 }
 
-/** An invoice's state, with what came in when it went overdue part paid (prototype `statusOf`). */
+/** An invoice's state, with what came in or was credited (prototype `statusOf`). */
 function InvoiceStatus({ invoice }: { invoice: InvoiceRecord }) {
   const [label, kind] = STATE[invoice.state];
+  const owing = invoice.dueTsh > 0;
   return (
     <>
       <Pill kind={kind}>{label}</Pill>
-      {invoice.state === "overdue" && invoice.paidTsh > 0 ? (
+      {owing && invoice.paidTsh > 0 ? (
         <div className="sub nowrap">{tsh(invoice.paidTsh)} paid</div>
+      ) : null}
+      {invoice.creditedTsh > 0 && invoice.state !== "credited" ? (
+        <div className="sub">{tsh(invoice.creditedTsh)} credited</div>
       ) : null}
     </>
   );
 }
 
-/** Download PDF: the invoice as the API makes it, saved under its number. */
-function DownloadPdf({ invoice }: { invoice: InvoiceRecord }) {
+/** Saves a PDF the API makes, under its number. */
+function useDownload() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const download = async (path: string, name: string) => {
+    setBusy(true);
+    try {
+      await api.download(path, `${name}.pdf`);
+    } catch (err) {
+      toast(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, download };
+}
+
+/** Download PDF: an invoice or a credit note, as the API makes it. */
+function DownloadPdf({ path, name }: { path: string; name: string }) {
+  const { busy, download } = useDownload();
   return (
-    <Button
-      icon="download"
-      busy={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await api.download(`/api/billing/invoices/${invoice.id}/pdf`, `${invoice.number}.pdf`);
-        } catch (err) {
-          toast(messageOf(err));
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
+    <Button icon="download" busy={busy} onClick={() => download(path, name)}>
       Download PDF
     </Button>
   );
 }
 
+const invoicePdf = (i: InvoiceRecord) => `/api/billing/invoices/${i.id}/pdf`;
+
 /**
- * A business's invoices, newest first (prototype `invoicesPanel`). An invoice is its PDF: a row is
- * not a link, and its one action downloads it.
+ * An invoice still owed on, for HashiNet's admins and managers: its PDF and its corrections in one
+ * Actions menu (prototype `invoicesPanel`, ADR-0013, 6). Only a month's fees with nothing paid or
+ * credited may be voided.
  */
-export function InvoicesPanel({ invoices }: { invoices: InvoiceRecord[] }) {
+function InvoiceActions({
+  invoice,
+  ownerName,
+  onChanged,
+}: {
+  invoice: InvoiceRecord;
+  ownerName: string;
+  onChanged: () => void;
+}) {
+  const { download } = useDownload();
+  const [open, setOpen] = useState<"credit" | "void" | null>(null);
+  const voidable =
+    invoice.kind === "monthly_fees" && invoice.paidTsh === 0 && invoice.creditedTsh === 0;
+  const done = () => {
+    setOpen(null);
+    onChanged();
+  };
   return (
-    <Panel title={`Invoices · ${invoices.length}`}>
-      {invoices.length ? (
+    <>
+      <RowMenu
+        label={`Actions for ${invoice.number}`}
+        items={[
+          { label: "Download PDF", onSelect: () => download(invoicePdf(invoice), invoice.number) },
+          { label: "Issue a credit note", onSelect: () => setOpen("credit") },
+          ...(voidable
+            ? [{ label: "Void invoice", onSelect: () => setOpen("void"), danger: true }]
+            : []),
+        ]}
+      />
+      {open === "credit" ? (
+        <IssueCreditNote
+          invoice={invoice}
+          businessName={invoice.businessName}
+          ownerName={ownerName}
+          onClose={() => setOpen(null)}
+          onDone={done}
+        />
+      ) : null}
+      {open === "void" ? (
+        <VoidInvoice
+          invoice={invoice}
+          ownerName={ownerName}
+          onClose={() => setOpen(null)}
+          onDone={done}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A business's invoices and credit notes, newest first (prototype `invoicesPanel`). Each is its PDF:
+ * a row is not a link. HashiNet's admins and managers correct an invoice still owed on from its
+ * Actions menu; every other row downloads its PDF.
+ */
+export function InvoicesPanel({
+  invoices,
+  ownerName,
+  onChanged,
+}: {
+  invoices: InvoiceRecord[];
+  ownerName: string | null;
+  onChanged: () => void;
+}) {
+  const can = useCan();
+  const notes = invoices.flatMap((i) => i.creditNotes);
+  const invoiceRows = invoices.map((i) => ({
+    at: i.issuedAt,
+    key: i.id,
+    cells: [
+      <div key="n">
+        <div className="name nowrap">{i.number}</div>
+        <div className="sub">{invoiceWhat(i)}</div>
+      </div>,
+      <span className="nowrap" key="i">
+        {longDate(i.issuedAt)}
+      </span>,
+      <span className="nowrap" key="d">
+        {fullDay(i.dueOn)}
+      </span>,
+      <span className="nowrap" key="t">
+        {tsh(i.totalTsh)}
+      </span>,
+      <InvoiceStatus invoice={i} key="s" />,
+      can("billing.correct") && i.dueTsh > 0 ? (
+        <InvoiceActions
+          invoice={i}
+          ownerName={ownerName ?? "Its owner"}
+          onChanged={onChanged}
+          key="a"
+        />
+      ) : (
+        <DownloadPdf path={invoicePdf(i)} name={i.number} key="pdf" />
+      ),
+    ],
+  }));
+  const noteRows = notes.map((n) => ({
+    at: n.issuedAt,
+    key: n.id,
+    cells: [
+      <div key="n">
+        <div className="name nowrap">{n.number}</div>
+        <div className="sub">Credit note for {n.invoiceNumber}</div>
+      </div>,
+      <span className="nowrap" key="i">
+        {longDate(n.issuedAt)}
+      </span>,
+      "",
+      <span className="nowrap" key="t">
+        −{tsh(n.amountTsh)}
+      </span>,
+      <Pill kind="neutral" key="s">
+        Credit note
+      </Pill>,
+      <DownloadPdf path={`/api/billing/credit-notes/${n.id}/pdf`} name={n.number} key="pdf" />,
+    ],
+  }));
+  const rows = [...invoiceRows, ...noteRows].sort((a, b) => b.at.localeCompare(a.at));
+  const title = notes.length ? "Invoices and credit notes" : "Invoices";
+  return (
+    <Panel title={`${title} · ${rows.length}`}>
+      {rows.length ? (
         <Table
           cols={[["Invoice"], ["Issued date"], ["Due date"], ["Total", true], ["Status"], [""]]}
-          rows={invoices.map((i) => ({
-            key: i.id,
-            cells: [
-              <div key="n">
-                <div className="name nowrap">{i.number}</div>
-                <div className="sub">{invoiceWhat(i)}</div>
-              </div>,
-              <span className="nowrap" key="i">
-                {longDate(i.issuedAt)}
-              </span>,
-              <span className="nowrap" key="d">
-                {fullDay(i.dueOn)}
-              </span>,
-              <span className="nowrap" key="t">
-                {tsh(i.totalTsh)}
-              </span>,
-              <InvoiceStatus invoice={i} key="s" />,
-              <DownloadPdf invoice={i} key="pdf" />,
-            ],
-          }))}
+          rows={rows}
         />
       ) : (
         <p className="muted">

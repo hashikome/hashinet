@@ -71,6 +71,8 @@ export const AUDIT_ACTIONS = [
   "fees.update",
   "billing.payment",
   "billing.remind",
+  "billing.invoice.void",
+  "billing.credit_note.create",
   "brand.update",
   "brand.reset",
   "brand.image.upload",

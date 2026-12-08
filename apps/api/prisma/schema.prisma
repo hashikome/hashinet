@@ -360,6 +360,7 @@ model Business {
   deviceBlocks      DeviceBlock[]
   invoices          Invoice[]
   billPayments      BillPayment[]
+  creditNotes       CreditNote[]
 
   @@map("businesses")
 }
@@ -393,6 +394,8 @@ model Membership {
   refunds          Refund[]
   deviceBlocks     DeviceBlock[]
   billPayments     BillPayment[]
+  invoicesVoided   Invoice[]             @relation("InvoiceVoidedBy")
+  creditNotes      CreditNote[]
   paymentWays      PaymentWay[]
   accessChanges    ServiceAccessChange[]
   venueSites       VenueSite[]
@@ -1382,7 +1385,7 @@ enum InvoiceKind {
 
 /// An invoice, kept as issued: its lines are what was charged and are never recomputed. At most
 /// one a business a month (`period`), and one live one a venue for its onboarding (a partial index
-/// that skips cancelled ones).
+/// that skips void ones). Corrected only by voiding it or with a credit note (ADR-0013, 6).
 model Invoice {
   id            String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// INV-2026-11-0001: the month it was issued in, then a number from `invoice_number_seq`.
@@ -1398,23 +1401,51 @@ model Invoice {
   totalTsh      Int         @map("total_tsh")
   /// When the owner was reminded on its due date, left unpaid: once.
   dueRemindedAt DateTime?   @map("due_reminded_at") @db.Timestamptz(3)
-  /// Cancelled before anything was paid (its site removed, its package made free): kept with its
-  /// number as history, never owed. Only an unpaid one is cancelled.
-  cancelledAt   DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+  /// Void: withdrawn before anything was paid or credited on it (its site removed, its package made
+  /// free), or a month's fees voided by staff. Kept with its number as history, never owed.
+  voidedAt      DateTime?   @map("voided_at") @db.Timestamptz(3)
   /// Why, as the owner's email said it.
-  cancelReason  String?     @map("cancel_reason") @db.VarChar(240)
+  voidReason    String?     @map("void_reason") @db.VarChar(240)
+  /// Who voided it; null when it was withdrawn by itself.
+  voidedById    String?     @map("voided_by_id") @db.Uuid
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   business    Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
   venue       Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  voidedBy    Membership?      @relation("InvoiceVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
   lines       InvoiceLine[]
   allocations BillAllocation[]
+  creditNotes CreditNote[]
   siteSlot    SiteSlot?
 
   @@unique([businessId, period])
   @@index([businessId, issuedAt])
   @@map("invoices")
+}
+
+/// A credit note (ADR-0013, 6): its own numbered document taking an amount off one invoice, never more
+/// than was left on it, so never a refund or a balance. Issued by HashiNet's admin or a manager.
+model CreditNote {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// CN-2026-12-0001: the month it was issued in, then a number from `credit_note_number_seq`.
+  number     String   @unique @db.VarChar(20)
+  businessId String   @map("business_id") @db.Uuid
+  invoiceId  String   @map("invoice_id") @db.Uuid
+  amountTsh  Int      @map("amount_tsh")
+  /// Why, as the owner reads it on its PDF and in their email.
+  reason     String   @db.VarChar(240)
+  issuedAt   DateTime @map("issued_at") @db.Timestamptz(3)
+  issuedById String?  @map("issued_by_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  invoice  Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  issuedBy Membership? @relation(fields: [issuedById], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@index([businessId, issuedAt])
+  @@map("credit_notes")
 }
 
 /// A month whose invoices were issued in one complete pass: it is never priced again, so a business

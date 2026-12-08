@@ -10,12 +10,14 @@ import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { oneLine } from "../../core/http/validation.js";
 import { businessDayOf } from "../../core/time/business-day.js";
 import { IssuesService } from "../issues/issues.service.js";
 import { packageKey } from "../onboarding/begin.js";
-import { lockBusiness, paidOf } from "./business-lock.js";
+import { lockBusiness } from "./business-lock.js";
 import { tsh } from "./invoice-emails.js";
+import { leftOn, SETTLED_SELECT } from "./invoice-state.js";
 
 export const recordPaymentInput = z.object({
   businessId: z.uuid(),
@@ -33,6 +35,33 @@ const invalid = (field: string, message: string) =>
   new BadRequestException(
     apiError("VALIDATION_FAILED", "Check the highlighted fields.", { [field]: message }),
   );
+
+/**
+ * One-off charges just settled in full, by a payment or a credit note: a venue's package says so on
+ * its issue, and its setup can be scheduled (ADR-0013, 6).
+ */
+export async function chargesSettled(
+  issues: IssuesService,
+  staff: Principal,
+  invoices: { kind: string; venueId: string | null; totalTsh: number }[],
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  for (const invoice of invoices) {
+    if (invoice.kind !== "onboarding" || invoice.venueId === null) continue;
+    const open = await tx.issue.findFirst({
+      where: { key: packageKey(invoice.venueId), status: "open" },
+      select: { id: true },
+    });
+    if (!open) continue;
+    await issues.step(
+      staff,
+      packageKey(invoice.venueId),
+      { step: "paid", amountTsh: invoice.totalTsh },
+      { anyone: true },
+      tx,
+    );
+  }
+}
 
 /**
  * Money a business paid HashiNet, recorded as it arrived (ADR-0013, 6), by HashiNet's admin or a
@@ -57,16 +86,11 @@ export class BillPayments {
       if (!locked) throw new NotFoundException(apiError("NOT_FOUND", "There is no such business."));
 
       const invoices = await tx.invoice.findMany({
-        where: { businessId: input.businessId, cancelledAt: null },
-        include: { allocations: { select: { amountTsh: true } } },
+        where: { businessId: input.businessId, voidedAt: null },
+        include: SETTLED_SELECT,
         orderBy: [{ dueOn: "asc" }, { issuedAt: "asc" }],
       });
-      const owing = invoices
-        .map((i) => ({
-          ...i,
-          left: i.totalTsh - paidOf(i),
-        }))
-        .filter((i) => i.left > 0);
+      const owing = invoices.map((i) => ({ ...i, left: leftOn(i) })).filter((i) => i.left > 0);
 
       let targets = owing;
       if (input.invoiceId !== null) {
@@ -103,23 +127,12 @@ export class BillPayments {
         },
       });
 
-      // A venue's package paid in full: its issue says so, and its setup can be scheduled.
-      for (const p of parts) {
-        if (p.invoice.kind !== "onboarding" || p.invoice.venueId === null) continue;
-        if (p.amountTsh < p.invoice.left) continue;
-        const open = await tx.issue.findFirst({
-          where: { key: packageKey(p.invoice.venueId), status: "open" },
-          select: { id: true },
-        });
-        if (!open) continue;
-        await this.issues.step(
-          staff,
-          packageKey(p.invoice.venueId),
-          { step: "paid", amountTsh: p.invoice.totalTsh },
-          { anyone: true },
-          tx,
-        );
-      }
+      await chargesSettled(
+        this.issues,
+        staff,
+        parts.filter((p) => p.amountTsh >= p.invoice.left).map((p) => p.invoice),
+        tx,
+      );
 
       await this.audit.record(
         staff,
