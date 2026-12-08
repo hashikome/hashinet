@@ -7,7 +7,7 @@ export interface RowMenuItem {
   label: string;
   onSelect: () => void;
   /** Something that can't be taken back: red, after a rule. */
-  danger?: boolean;
+  danger: boolean;
 }
 
 /**

@@ -20,6 +20,21 @@ import { invoiceEmail, voidEmail } from "./invoice-emails.js";
 import { INVOICE_INCLUDE, type InvoiceRow, invoiceRecord } from "./invoice-record.js";
 import { OwnerMail } from "./owner-mail.js";
 
+/**
+ * The next number of a billing document: its prefix, the month it was issued in, then its own series
+ * (INV-2026-11-0001, CN-2026-12-0001).
+ */
+export async function documentNumber(
+  tx: Prisma.TransactionClient,
+  series: "invoice_number_seq" | "credit_note_number_seq",
+  prefix: "INV" | "CN",
+  now: Date,
+): Promise<string> {
+  const [next] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval(${series}::regclass) AS n`;
+  if (!next) throw new Error(`The ${series} sequence gave no number.`);
+  return `${prefix}-${businessDayOf(now).slice(0, 7)}-${String(next.n).padStart(4, "0")}`;
+}
+
 /** A month's invoice is due on this day of the next month; a one-off charge 7 days after it. */
 const MONTH_DUE_DAY = 7;
 const CHARGE_DUE_DAYS = 7;
@@ -333,11 +348,9 @@ export class Invoices {
     },
   ): Promise<InvoiceRow | null> {
     try {
-      const [next] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('invoice_number_seq') AS n`;
-      const month = businessDayOf(input.now).slice(0, 7);
       return await tx.invoice.create({
         data: {
-          number: `INV-${month}-${String(next?.n ?? 0).padStart(4, "0")}`,
+          number: await documentNumber(tx, "invoice_number_seq", "INV", input.now),
           businessId: input.businessId,
           kind: input.kind,
           period: input.period,
@@ -357,7 +370,7 @@ export class Invoices {
   }
 
   /** An invoice as issued, or that it is void and why, emailed to its owners. */
-  private emailOwners(invoice: InvoiceRow): Promise<void> {
+  emailOwners(invoice: InvoiceRow): Promise<void> {
     const record = invoiceRecord(invoice, new Date());
     return this.ownerMail.send(invoice.businessId, (to, letterhead) =>
       record.voided === null

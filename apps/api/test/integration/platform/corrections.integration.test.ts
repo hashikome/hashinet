@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { BillingAccount, VenueOnboarding } from "@hashinet/types";
+import type { BillingAccount, VenueOnboarding, VenueSites } from "@hashinet/types";
 import { ServiceAccessService } from "../../../src/platform/billing/service-access.js";
+import { packageKey } from "../../../src/platform/onboarding/begin.js";
+import { openHosts } from "../../../src/venues/sites/open-sites.js";
 import { browser, type Client, enrollAuthenticatorFor, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -230,5 +232,104 @@ describe("credit notes", () => {
     expect(await stage()).not.toBe("pay");
     // Credited is settled history: the package no longer changes under it.
     expect((await confirm(20_000)).status).toBe(409);
+  });
+
+  test("a part credited onboarding charge freezes its package; cleared, its setup issue says paid", async () => {
+    const asha = await staff("manager");
+    const c = await owner();
+    const created = await asha.request("POST", "/api/venues", {
+      businessId: await testBusinessId(t.db),
+      name: "Bahari Beach Bar",
+      region: "Dar es Salaam",
+      area: "Kunduchi",
+    });
+    const venueId = (created.body as { venue: { id: string } }).venue.id;
+    const confirm = (amountTsh: number) =>
+      asha.request("POST", `/api/venues/${venueId}/onboarding/confirm`, {
+        plan: "connect",
+        lines: [{ kind: "onboarding_fee", description: "In town", amountTsh }],
+      });
+    expect((await confirm(50_000)).status).toBe(200);
+    const [charge] = (await account(c)).invoices;
+    const credit = (amountTsh: number) =>
+      asha.request("POST", `/api/billing/invoices/${charge?.id}/credit-notes`, {
+        amountTsh,
+        reason: "Launch discount.",
+      });
+    expect((await credit(10_000)).status).toBe(204);
+    // Something is still left, but the credit already fixed the charge.
+    expect((await confirm(20_000)).status).toBe(409);
+    const paidSteps = async () =>
+      (
+        await t.db.issueEvent.findMany({
+          where: { issue: { key: packageKey(venueId) }, action: "step" },
+          select: { data: true },
+        })
+      ).filter((e) => (e.data as { step?: string } | null)?.step === "paid");
+    expect(await paidSteps()).toHaveLength(0);
+    expect((await credit(40_000)).status).toBe(204);
+    expect(await paidSteps()).toHaveLength(1);
+  });
+
+  test("a credited extra site opens, and stays when another site is removed", async () => {
+    const lodge = await t.db.venue.create({
+      data: {
+        businessId: await testBusinessId(t.db),
+        name: "Lodge",
+        region: "Mwanza",
+        area: "Isamilo",
+      },
+    });
+    const c = await owner();
+    const path = `/api/venues/${lodge.id}/sites`;
+    await c.request("POST", path, { host: "first.co.tz" });
+    const second = (await c.request("POST", path, { host: "second.co.tz" })).body as VenueSites;
+    const invoiceId = second.sites[1]?.invoice?.id ?? "";
+    expect(await openHosts(t.db, lodge.id)).toEqual(["first.co.tz"]);
+    const asha = await staff("manager");
+    expect(
+      (
+        await asha.request("POST", `/api/billing/invoices/${invoiceId}/credit-notes`, {
+          amountTsh: 10_000,
+          reason: "Goodwill for a slow setup.",
+        })
+      ).status,
+    ).toBe(204);
+    expect(await openHosts(t.db, lodge.id)).toEqual(["first.co.tz", "second.co.tz"]);
+    // Removing the first leaves one site and a credited slot: the slot is settled, so it stays.
+    const first = (await c.request("GET", path)).body as VenueSites;
+    await c.request("DELETE", `${path}/${first.sites[0]?.id}`);
+    expect(await t.db.siteSlot.count({ where: { venueId: lodge.id } })).toBe(1);
+    expect(await t.db.invoice.findUniqueOrThrow({ where: { id: invoiceId } })).toMatchObject({
+      voidedAt: null,
+    });
+  });
+
+  test("a credit note's PDF is its own business's, and says what was left once it was issued", async () => {
+    const { invoice } = await overdueMonth(10_000);
+    const c = await owner();
+    const asha = await staff("manager");
+    const credit = (amountTsh: number) =>
+      asha.request("POST", `/api/billing/invoices/${invoice.id}/credit-notes`, {
+        amountTsh,
+        reason: "Goodwill.",
+      });
+    await credit(1_000);
+    await credit(9_000);
+    const notes = await t.db.creditNote.findMany({ orderBy: { issuedAt: "asc" } });
+    const account = (await c.request("GET", "/api/billing/account")).body as BillingAccount;
+    expect(account.invoices[0]?.creditNotes.map((n) => n.dueAfterTsh)).toEqual([9_000, 0]);
+
+    const elsewhere = await testBusinessId(t.db, "Another Business");
+    await businessMember(t.db, {
+      email: "other@example.com",
+      name: "Other",
+      role: "owner",
+      businessId: elsewhere,
+    });
+    const other = await signedIn("other@example.com");
+    expect(
+      (await other.request("GET", `/api/billing/credit-notes/${notes[0]?.id}/pdf`)).status,
+    ).toBe(404);
   });
 });

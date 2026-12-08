@@ -10,13 +10,12 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine } from "../../core/http/validation.js";
-import { businessDayOf } from "../../core/time/business-day.js";
 import { IssuesService } from "../issues/issues.service.js";
 import { lockBusiness } from "./business-lock.js";
 import { creditNoteEmail, tsh } from "./invoice-emails.js";
-import { creditedOf, leftOn, paidOf } from "./invoice-state.js";
+import { leftOn, paidOf } from "./invoice-state.js";
 import { INVOICE_INCLUDE, invoiceRecord } from "./invoice-record.js";
-import { Invoices } from "./invoices.js";
+import { documentNumber, Invoices } from "./invoices.js";
 import { OwnerMail } from "./owner-mail.js";
 import { chargesSettled } from "./payments.js";
 
@@ -65,14 +64,18 @@ export class InvoiceCorrections {
         where: { id },
         include: INVOICE_INCLUDE,
       });
-      if (invoice.voidedAt) throw refused("It is void already.");
-      if (invoice.kind !== "monthly_fees") {
+      // The rule is the record's (`correctable.void`); the refusal says which part of it failed.
+      if (!invoiceRecord(invoice, new Date()).correctable.void) {
         throw refused(
-          "A one-off charge isn't voided: change its package, remove its site, or credit it.",
+          invoice.voidedAt
+            ? "It is void already."
+            : invoice.kind !== "monthly_fees"
+              ? "A one-off charge isn't voided: change its package, remove its site, or credit it."
+              : paidOf(invoice) > 0
+                ? "Payment has come in on it; credit it instead."
+                : "It has a credit note; credit the rest instead.",
         );
       }
-      if (paidOf(invoice) > 0) throw refused("Payment has come in on it; credit it instead.");
-      if (creditedOf(invoice) > 0) throw refused("It has a credit note; credit the rest instead.");
       const row = await this.invoices.void(tx, id, input.reason, staff.membershipId);
       await this.audit.record(
         staff,
@@ -90,7 +93,8 @@ export class InvoiceCorrections {
       );
       return row;
     });
-    await this.invoices.chargeChanged(voided.businessId, voided);
+    // The bill issue follows with service access, in the caller.
+    await this.invoices.emailOwners(voided);
     return voided.businessId;
   }
 
@@ -116,12 +120,9 @@ export class InvoiceCorrections {
           }),
         );
       }
-      const [next] = await tx.$queryRaw<
-        { n: bigint }[]
-      >`SELECT nextval('credit_note_number_seq') AS n`;
       const note = await tx.creditNote.create({
         data: {
-          number: `CN-${businessDayOf(now).slice(0, 7)}-${String(next?.n ?? 0).padStart(4, "0")}`,
+          number: await documentNumber(tx, "credit_note_number_seq", "CN", now),
           businessId: row.businessId,
           invoiceId: id,
           amountTsh: input.amountTsh,

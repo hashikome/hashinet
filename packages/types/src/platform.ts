@@ -77,6 +77,8 @@ export interface CreditNoteRecord {
   amountTsh: number;
   /** Why, as the owner reads it. */
   reason: string;
+  /** What was left on the invoice once it was issued: its PDF says so, whatever came after. */
+  dueAfterTsh: number;
 }
 
 /** One line of an invoice, as it was issued. */
@@ -129,6 +131,11 @@ export interface InvoiceRecord {
   state: InvoiceState;
   /** When it was voided and why; null unless it is void. */
   voided: { at: Timestamp; reason: string } | null;
+  /**
+   * How it may be corrected, by the rule alone (ADR-0013, 6); whether the reader may is
+   * `billing.correct`. `void`: a month's fees with nothing paid or credited; `credit`: anything left.
+   */
+  correctable: { void: boolean; credit: boolean };
   lines: InvoiceLineRecord[];
   /** What settled it, oldest first. */
   payments: InvoicePaymentRecord[];

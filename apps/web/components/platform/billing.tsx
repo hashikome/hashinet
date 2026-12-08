@@ -71,7 +71,7 @@ type Correction = { invoice: InvoiceRecord; kind: "credit" | "void" };
 /**
  * An invoice still owed on, for HashiNet's admins and managers: its PDF and its corrections in one
  * Actions menu (prototype `invoicesPanel`, ADR-0013, 6). Only a month's fees with nothing paid or
- * credited may be voided. The dialog opens from the panel, outside the table's cell.
+ * credited may be voided, as the API says (`correctable`). The dialog opens from the panel, outside the table's cell.
  */
 function InvoiceActions({
   invoice,
@@ -81,15 +81,21 @@ function InvoiceActions({
   correct: (c: Correction) => void;
 }) {
   const { download } = useDownload();
-  const voidable =
-    invoice.kind === "monthly_fees" && invoice.paidTsh === 0 && invoice.creditedTsh === 0;
   return (
     <RowMenu
       label={`Actions for ${invoice.number}`}
       items={[
-        { label: "Download PDF", onSelect: () => download(invoicePdf(invoice), invoice.number) },
-        { label: "Issue a credit note", onSelect: () => correct({ invoice, kind: "credit" }) },
-        ...(voidable
+        {
+          label: "Download PDF",
+          onSelect: () => download(invoicePdf(invoice), invoice.number),
+          danger: false,
+        },
+        {
+          label: "Issue a credit note",
+          onSelect: () => correct({ invoice, kind: "credit" }),
+          danger: false,
+        },
+        ...(invoice.correctable.void
           ? [
               {
                 label: "Void invoice",
@@ -142,7 +148,7 @@ export function InvoicesPanel({
         {tsh(i.totalTsh)}
       </span>,
       <InvoiceStatus invoice={i} key="s" />,
-      can("billing.correct") && i.dueTsh > 0 ? (
+      can("billing.correct") && i.correctable.credit ? (
         <InvoiceActions invoice={i} correct={setCorrecting} key="a" />
       ) : (
         <DownloadPdf path={invoicePdf(i)} name={i.number} key="pdf" />

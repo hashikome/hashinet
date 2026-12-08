@@ -132,7 +132,7 @@ export function creditNoteEmail(
       items: [
         invoiceItem(
           invoice,
-          `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · ${invoice.dueTsh > 0 ? `${tsh(invoice.dueTsh)} still due` : "nothing due"}`,
+          `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · ${note.dueAfterTsh > 0 ? `${tsh(note.dueAfterTsh)} still due` : "nothing due"}`,
         ),
       ],
       paragraphs: [

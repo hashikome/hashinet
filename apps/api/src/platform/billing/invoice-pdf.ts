@@ -185,7 +185,7 @@ export function invoicePdf(
     y = doc.y + 4;
   }
 
-  if (note) return creditNoteBody();
+  if (note) return creditNoteBody(note);
 
   // The lines, what came in, and what is left.
   y += 18;
@@ -359,8 +359,7 @@ export function invoicePdf(
   }
 
   /** A credit note's body: what it takes off, why, and what the invoice has left. */
-  function creditNoteBody(): Promise<Buffer> {
-    if (!note) return done;
+  function creditNoteBody(note: CreditNoteRecord): Promise<Buffer> {
     y += 18;
     doc.font("regular").fontSize(8).fillColor(MUTED);
     doc.text("Credited", left, y);
@@ -392,7 +391,7 @@ export function invoicePdf(
       .fontSize(10)
       .fillColor(INK)
       .text(
-        `${invoice.number} ${invoice.dueTsh > 0 ? `now has ${tsh(invoice.dueTsh)} still due` : "has nothing left to pay"}. A credit note only lowers what is owed; it is never paid out.`,
+        `${invoice.number} ${note.dueAfterTsh > 0 ? `had ${tsh(note.dueAfterTsh)} still due after it` : "had nothing left to pay after it"}. A credit note only lowers what is owed; it is never paid out.`,
         left,
         y,
         { width },

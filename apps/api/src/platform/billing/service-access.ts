@@ -19,6 +19,7 @@ import { IssuesService } from "../issues/issues.service.js";
 import { accessByBillsEmail, accessByHandEmail } from "./access-emails.js";
 import { type AccessByBills, accessByBills, type FeesBill } from "./access-rule.js";
 import { lockBusiness } from "./business-lock.js";
+import { creditedOf } from "./invoice-state.js";
 import { OwnerMail } from "./owner-mail.js";
 
 const REASONS = [
@@ -89,7 +90,7 @@ function billsOf(rows: BillRows): FeesBill[] {
   return rows.map((i) => ({
     dueOn: dateOf(i.dueOn),
     totalTsh: i.totalTsh,
-    creditedTsh: i.creditNotes.reduce((sum, c) => sum + c.amountTsh, 0),
+    creditedTsh: creditedOf(i),
     payments: i.allocations.map((a) => ({
       amountTsh: a.amountTsh,
       receivedOn: dateOf(a.payment.receivedOn),

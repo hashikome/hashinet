@@ -187,7 +187,8 @@ export class BillingAccounts {
       );
       const salesTsh = salesOf.get(b.id) ?? 0;
       const state: BillState =
-        billed === 0
+        // Fully credited, a period was billed and is settled: paid, not "no fee".
+        live.length === 0
           ? openInPeriod && salesTsh > 0
             ? "open"
             : "no_fee"
@@ -200,6 +201,8 @@ export class BillingAccounts {
               : "paid";
       const lines = months.flatMap((i) => i.lines);
       const feesTsh = sum(months, (i) => i.totalTsh - i.creditedTsh);
+      // The rate the bands came to, from the fees as invoiced: a credit is not a lower rate.
+      const invoicedFees = sum(months, (i) => i.totalTsh);
       const lowerRate = lines.some((l) => (l.netSalesTsh ?? 0) > terms.lowerRateAboveTsh);
       return {
         businessId: b.id,
@@ -222,7 +225,7 @@ export class BillingAccounts {
         monthsPaid: months.filter((i) => i.state === "paid" || i.state === "credited").length,
         // What its fees came to as a share of its sales, where the lower band brought it down.
         rateBp:
-          lowerRate && salesTsh > 0 ? Math.round((feesTsh / salesTsh) * 10_000) : terms.rateBp,
+          lowerRate && salesTsh > 0 ? Math.round((invoicedFees / salesTsh) * 10_000) : terms.rateBp,
         lowerRate,
         minimum: lines.some((l) => l.minimumTsh !== null),
       };

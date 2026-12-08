@@ -157,14 +157,14 @@ export class SitesService implements OnModuleInit {
 
   async remove(staff: Principal, venueId: string, siteId: string): Promise<VenueSites> {
     const venue = await this.venues.get(staff, venueId);
-    const cancelled = await this.db.$transaction(async (tx) => {
+    const voided = await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, venue.businessId);
       const site = await tx.venueSite.findFirst({ where: { id: siteId, venueId } });
       if (!site) throw notFound();
       await tx.venueSite.delete({ where: { id: siteId } });
       const count = await tx.venueSite.count({ where: { venueId } });
-      // Slots beyond the sites left go back, newest first, only if nothing was paid towards them;
-      // each one's invoice is cancelled, kept with its number.
+      // Slots beyond the sites left go back, newest first, only if nothing was paid or credited on them;
+      // each one's invoice is void, kept with its number.
       const slots = await tx.siteSlot.findMany({
         where: { venueId },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -205,14 +205,14 @@ export class SitesService implements OnModuleInit {
           target: { type: "venue", id: venueId },
           change: {
             before: { host: site.host },
-            after: { invoicesCancelled: withdrawn.map((i) => i.number).join(", ") || null },
+            after: { invoicesVoided: withdrawn.map((i) => i.number).join(", ") || null },
           },
         },
         tx,
       );
       return withdrawn;
     });
-    if (cancelled.length > 0) await this.invoices.chargeChanged(venue.businessId, ...cancelled);
+    if (voided.length > 0) await this.invoices.chargeChanged(venue.businessId, ...voided);
     await this.push(venueId);
     return this.list(staff, venueId);
   }

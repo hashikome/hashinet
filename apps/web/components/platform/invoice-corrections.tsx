@@ -19,13 +19,13 @@ function Reason({
   value: string;
   onChange: (v: string) => void;
   example: string;
-  error?: string;
+  error: string | null;
 }) {
   return (
     <Field
       label="Reason"
       id="cw"
-      error={error ? `The reason ${error}.` : undefined}
+      error={error === null ? undefined : `The reason ${error}.`}
       hint="Its owner reads this in their email and on the PDF."
     >
       <textarea
@@ -82,7 +82,7 @@ export function VoidInvoice({
           value={reason}
           onChange={setReason}
           example="Issued for test sales before the venue opened."
-          error={errors.reason}
+          error={errors.reason ?? null}
         />
         <div className="dialog-actions">
           <Button kind="danger" type="submit" busy={busy} disabled={!reason.trim()}>
@@ -163,7 +163,7 @@ export function IssueCreditNote({
           value={reason}
           onChange={setReason}
           example="A fault on HashiNet's side kept the venue from selling for a weekend."
-          error={errors.reason}
+          error={errors.reason ?? null}
         />
         <div className="dialog-actions">
           <Button
