@@ -1,12 +1,11 @@
 "use client";
 
 import type { BusinessList, InvitationList } from "@hashinet/types";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { InvitationRows } from "@/components/people/invitation-rows";
 import { InviteBusinessDialog } from "@/components/platform/invite-business";
-import { Dialog } from "@/components/ui/dialog";
-import { Button, CONDITION, Field, Head, Panel, Pill, Table, useToast } from "@/components/ui/ui";
-import { ApiRequestError, api, messageOf } from "@/lib/api";
+import { Button, CONDITION, Head, Panel, Pill, Table, useToast } from "@/components/ui/ui";
+import { api, messageOf } from "@/lib/api";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";

@@ -717,6 +717,13 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [x] (2026-12-13) Implemented; `bun run verify`, the businesses integration test.
   - [ ] Screens checked, released, and accepted live.
 
+- [ ] Walkthrough fixes (the walk of 8 December 2026: findings 2, 4, 5, 11–19, 23–25, 27, 28), on the
+  local branch `walkthrough-fixes` (on `platform-overview`): what the app got wrong against the approved
+  design. Findings 1, 3, 6–10, 21, 22, 31 and 39 change the design and go through the prototype first.
+  - [x] (2026-12-13) Implemented; `bun run verify`, 258/258 integration; the print, the portal editor
+    and Usage checked in a browser.
+  - [ ] Reviewed, released, and accepted live.
+
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
 `hashinet.hashikome.com`).

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Walkthrough fixes (8 December 2026's walk):
+  - Wording: Invite a business ends with "creates a passkey or a password"; a new venue is "Three
+    steps and your guests are online"; a venue whose name says whose it is reads "Confirm the package
+    for Juma's home", never "Juma's home's package"; an operator's package line starts with a capital.
+  - The router's setup script numbers its steps in order whatever is included, and names the
+    Hotspot port as the router's page does; the router page's breadcrumb is Venues, then its venue.
+  - The way back from Account and security names where it goes (Issues for HashiNet's operators).
+  - The seed gives every invented sale its voucher and ends invented sessions whose time has passed.
+  - Someone who sells at a venue whose router isn't set up reads that selling starts once it is, not
+    the owner's welcome; a logo that fails to load shows the initial.
+  - Ending soon lists devices online now (`GET /api/sessions?online=true`), each with its name or
+    "A device" and its end: a session without a voucher ends its package's length after it started
+    (`SessionRecord.endsAt`, replacing `voucherExpiresAt`).
+  - A sold voucher prints alone, whole, at the top of one page.
+  - A package added, changed or removed records its terms in the audit log; a change records only
+    what changed, from and to.
+  - The captive portal's editor follows how the venue sells: one that sells only at the counter shows
+    its own buy page and no online-buying pages, wording or "Opens on"; Where to buy says what an empty
+    field reads. The signature sits on the page's colour, so the arc passes behind it.
+  - Analytics: "So far" only for the week or month still going ("Part of a month: the period cuts it
+    short" otherwise); a calendar year is named ("Last year · 2025"); counts are grouped (1,326),
+    data reaches TB, and September is "Sep".
 - The platform's Overview (walkthrough finding 38): HashiNet's admin and managers start there, the
   menu's first entry: open issues at the top, devices online, businesses, venues and routers, the three
   businesses to look at first (`GET /api/businesses/overview`, `platform.overview`), the latest
