@@ -32,4 +32,5 @@ links stay valid.
 | [0015](0015-voucher-online-limit-through-radius.md) | A voucher is limited by the devices online at once, through RADIUS | accepted |
 | [0016](0016-the-product-is-hashinet.md) | The product is HashiNet | accepted |
 | [0017](0017-a-voucher-exists-only-by-its-sale.md) | A voucher exists only by its sale | accepted |
-| [0018](0018-sign-in-with-a-passkey-or-a-password.md) | Sign-in with a passkey or a password, on Better Auth inside HashiNet (replaces 0007) | accepted |
+| [0018](0018-sign-in-with-a-passkey-or-a-password.md) | Sign-in with a passkey or a password, on Better Auth inside HashiNet (replaces 0007) | accepted; replaced by 0019 when it lands |
+| [0019](0019-sign-in-through-auths-sign-in-service.md) | Sign-in through auth's sign-in service, at hashinet.app, starting fresh | accepted, to be implemented |

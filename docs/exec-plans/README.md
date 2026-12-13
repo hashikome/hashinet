@@ -30,3 +30,4 @@ A plan must make sense with `ref/` empty while it runs.
 | [active/build-hashinet.md](active/build-hashinet.md) | M1 to M5 done; M6 built, awaiting provider accounts (slice 6) |
 | [active/restructure.md](active/restructure.md) | The code grouped into eight areas: the moves done; the upward imports and large files left |
 | [active/provider-gateways.md](active/provider-gateways.md) | Payment and SMS providers behind gateways, one file each: in progress |
+| [active/sign-in-service.md](active/sign-in-service.md) | Sign-in through auth's sign-in service at hashinet.app, starting fresh (ADR-0019): planned, waiting on auth's setup |
