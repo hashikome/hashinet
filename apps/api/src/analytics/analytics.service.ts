@@ -72,16 +72,17 @@ export class AnalyticsService {
       { venue_id: string; today: string; sold_today: number; week: string; sold_week: number }[]
     >`
       WITH ${REVENUE_EVENTS},
-      days AS (SELECT venue_id, kind, amount, ${businessDaySql(Prisma.sql`occurred_at`)} AS day
+      days AS (SELECT venue_id, kind, refunded, amount, ${businessDaySql(Prisma.sql`occurred_at`)} AS day
                FROM revenue_events
                WHERE occurred_at >= ${businessDayStart(weekStart)}
                  AND ${venueFilter(Prisma.sql`venue_id`, venues)})
       SELECT venue_id,
              COALESCE(SUM(amount) FILTER (WHERE day = ${today}::date), 0)::numeric(14,2)::text
                AS today,
-             (count(*) FILTER (WHERE kind = 'sale' AND day = ${today}::date))::int AS sold_today,
+             (count(*) FILTER (WHERE kind = 'sale' AND NOT refunded AND day = ${today}::date))::int
+               AS sold_today,
              ${moneySum(Prisma.sql`amount`)} AS week,
-             (count(*) FILTER (WHERE kind = 'sale'))::int AS sold_week
+             (count(*) FILTER (WHERE kind = 'sale' AND NOT refunded))::int AS sold_week
       FROM days WHERE day >= ${weekStart}::date AND day <= ${today}::date
       GROUP BY venue_id`;
     const byVenue = new Map(rows.map((r) => [r.venue_id, r]));
@@ -120,7 +121,7 @@ export class AnalyticsService {
         >`
       WITH ${REVENUE_EVENTS}
       SELECT e.package_id, p.name,
-             (count(*) FILTER (WHERE e.kind = 'sale') - count(*) FILTER (WHERE e.kind = 'refund'))::int AS sold,
+             (count(*) FILTER (WHERE e.kind = 'sale' AND NOT e.refunded))::int AS sold,
              ${moneySum(Prisma.sql`e.amount`)} AS takings
       FROM revenue_events e LEFT JOIN packages p ON p.id = e.package_id
       WHERE ${businessDaySql(Prisma.sql`e.occurred_at`)} = ${day}::date

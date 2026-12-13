@@ -13,6 +13,7 @@ import { firstSignInToken } from "../../core/auth/passwords.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import type { EmailMessage } from "../../core/email/email-sender.js";
 import { letterheadOf } from "../../core/email/layout.js";
 import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
@@ -88,6 +89,7 @@ export class InvitationsService {
 
   /** Invites someone to start a business. A listed invitation to the same email is replaced. */
   async inviteBusiness(staff: Principal, email: string): Promise<InvitationRecord> {
+    const send = await this.mail.reserve();
     const { token, digest } = newInvitationToken();
     const row = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
@@ -116,7 +118,7 @@ export class InvitationsService {
       );
       return created;
     });
-    await this.send(email, token);
+    await this.send(send, email, token);
     const [record] = (await this.listedBusinesses()).filter((r) => r.id === row.id);
     if (!record) throw invitationGone();
     return record;
@@ -129,6 +131,7 @@ export class InvitationsService {
       where: { id, ...listed(), ...NEW_BUSINESS },
     });
     if (!current) throw invitationGone();
+    const send = await this.mail.reserve();
     const { token, digest } = newInvitationToken();
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
@@ -149,7 +152,7 @@ export class InvitationsService {
         tx,
       );
     });
-    await this.send(current.email, token);
+    await this.send(send, current.email, token);
     const [record] = (await this.listedBusinesses()).filter((r) => r.id === id);
     if (!record) throw invitationGone();
     return record;
@@ -397,10 +400,14 @@ export class InvitationsService {
     };
   }
 
-  /** Sends the email now, within HashiNet's daily share; past it, the inviter is told at once and resends tomorrow. */
-  private async send(email: string, token: string): Promise<void> {
+  /** Sends the invitation with the email reserved from today's share before it was written. */
+  private async send(
+    send: (message: EmailMessage) => Promise<void>,
+    email: string,
+    token: string,
+  ): Promise<void> {
     const link = `${this.config.frontendOrigin}/invite#token=${token}`;
-    await this.mail.sendNow(businessInvitationEmail(email, link, letterheadOf(this.config)));
+    await send(businessInvitationEmail(email, link, letterheadOf(this.config)));
   }
 }
 

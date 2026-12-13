@@ -1,12 +1,6 @@
 "use client";
 
-import type {
-  BillingAccount,
-  BillingOverview,
-  BillingRow,
-  BillPaymentMethod,
-  BillState,
-} from "@hashinet/types";
+import type { BillingAccount, BillingOverview, BillingRow, BillState } from "@hashinet/types";
 import { useState } from "react";
 import { InvoicesPanel, percent } from "@/components/platform/billing";
 import { Attention, Figs, Head, Panel, Pill, type PillKind, Table } from "@/components/ui/ui";
@@ -43,8 +37,7 @@ function OwnerBilling() {
   }
   const a = load.data;
   if (!a) return head;
-  const made = paymentsMade(a);
-  const last = made[0] ?? null;
+  const last = a.payments[0] ?? null;
   return (
     <>
       {head}
@@ -73,12 +66,12 @@ function OwnerBilling() {
         ownerName={a.owner?.name ?? null}
         onChanged={load.reload}
       />
-      {made.length ? (
+      {a.payments.length ? (
         <Panel title="Payments to HashiNet">
           <Table
             cols={[["Date"], ["For"], ["How"], ["Amount", true]]}
-            rows={made.map((m) => ({
-              key: `${m.receivedOn}|${m.reference ?? ""}|${m.method}`,
+            rows={a.payments.map((m) => ({
+              key: m.id,
               cells: [
                 fullDay(m.receivedOn),
                 m.invoices.join(", "),
@@ -91,39 +84,6 @@ function OwnerBilling() {
       ) : null}
     </>
   );
-}
-
-/**
- * Each payment as it was made: its parts over several invoices put back together (same day, method and
- * reference), newest first.
- */
-function paymentsMade(a: BillingAccount) {
-  const made = new Map<
-    string,
-    {
-      receivedOn: string;
-      method: BillPaymentMethod;
-      reference: string | null;
-      amountTsh: number;
-      invoices: string[];
-    }
-  >();
-  for (const invoice of a.invoices) {
-    for (const p of invoice.payments) {
-      const key = `${p.receivedOn}|${p.method}|${p.reference ?? ""}`;
-      const m = made.get(key) ?? {
-        receivedOn: p.receivedOn,
-        method: p.method,
-        reference: p.reference,
-        amountTsh: 0,
-        invoices: [],
-      };
-      m.amountTsh += p.amountTsh;
-      m.invoices.push(invoice.number);
-      made.set(key, m);
-    }
-  }
-  return [...made.values()].sort((x, y) => y.receivedOn.localeCompare(x.receivedOn));
 }
 
 /** A bill's state over a period: an invoice's, and two more for a period with nothing invoiced. */

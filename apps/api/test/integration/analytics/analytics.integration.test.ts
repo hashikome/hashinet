@@ -213,6 +213,45 @@ describe("sales", () => {
     expect((one.body as Body).takingsTsh).toBe("3000.00");
   });
 
+  test("a sale refunded in a later month is no sale in its own, and never below nothing in the later", async () => {
+    const c = await owner();
+    const { home, day } = await october(null);
+    // 1 October's cash sale, refunded on 2 November.
+    const first = await t.db.payment.findFirstOrThrow({
+      where: { venueId: home.id, paidAt: new Date("2026-09-30T21:30:00Z") },
+    });
+    await t.db.refund.create({
+      data: {
+        voucherId: first.voucherId ?? "",
+        paymentId: first.id,
+        venueId: home.id,
+        packageId: day.id,
+        amountTsh: 1000,
+        method: "cash",
+        createdAt: new Date("2026-11-02T09:00:00Z"),
+      },
+    });
+    // October keeps its money (the refund is November's) but no longer counts the voucher.
+    const oct = (await c.request("GET", `/api/analytics/sales?${OCTOBER}`)).body as Body;
+    expect(oct).toMatchObject({
+      vouchers: 3,
+      refunded: 0,
+      takingsTsh: "9000.00",
+      averageSaleTsh: "2667.00",
+    });
+    // November: the refund is its own line, and nothing sold is nothing, never minus one.
+    const nov = (
+      await c.request("GET", "/api/analytics/sales?range=custom&from=2026-11-01&to=2026-11-30")
+    ).body as Body;
+    expect(nov).toMatchObject({
+      vouchers: 0,
+      refunded: 1,
+      refundedTsh: "1000.00",
+      takingsTsh: "-1000.00",
+      averageSaleTsh: null,
+    });
+  });
+
   test("a venue manager sees only their venues; HashiNet's team uses its own report", async () => {
     const m = await manager("m@example.com");
     const { home, other } = await october(m.id);
@@ -667,10 +706,11 @@ describe("each venue's takings", () => {
     };
     const of = (id: string) => all.venues.find((v) => v.venueId === id);
     expect(of(home.id)).toMatchObject({
+      // Today's refunded voucher is no sale.
       todayTsh: "1000.00",
-      soldToday: 2,
+      soldToday: 1,
       weekTsh: "2000.00",
-      soldWeek: 3,
+      soldWeek: 2,
     });
     expect(of(cafe.id)).toMatchObject({ todayTsh: "0.00", weekTsh: "1000.00", soldWeek: 1 });
     expect(of(quiet.id)).toMatchObject({ todayTsh: "0.00", soldWeek: 0 });

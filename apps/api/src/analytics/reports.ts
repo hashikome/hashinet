@@ -65,8 +65,9 @@ export class AnalyticsReports {
       venues.map((v) => v.id),
     );
     // One pass: the totals, each package's and each venue's.
-    // A refunded voucher is no sale (Paul, 8 December 2026): each refund takes one off the count.
+    // A refunded voucher is no sale (Paul, 8 December 2026): only sales not refunded count.
     let take = 0;
+    let keptCents = 0;
     let vouchers = 0;
     let refunded = 0;
     let refundedCents = 0;
@@ -77,8 +78,9 @@ export class AnalyticsReports {
     const byVenue = new Map<string, { vouchers: number; cents: number }>();
     for (const r of rows) {
       const cents = centsOf(r.amount);
-      const sold = r.kind === "sale" ? r.n : -r.n;
+      const sold = r.kind === "sale" ? r.kept : 0;
       take += cents;
+      if (r.kind === "sale") keptCents += centsOf(r.kept_amount);
       vouchers += sold;
       if (r.kind === "refund") {
         refunded += r.n;
@@ -116,7 +118,7 @@ export class AnalyticsReports {
       refunded,
       refundedTsh: money(refundedCents),
       // What a kept voucher brought in, to the nearest shilling.
-      averageSaleTsh: vouchers > 0 ? money(Math.round(take / vouchers / 100) * 100) : null,
+      averageSaleTsh: vouchers > 0 ? money(Math.round(keptCents / vouchers / 100) * 100) : null,
       bestSeller: best && best.vouchers > 0 ? { name: best.name, vouchers: best.vouchers } : null,
       series: seriesOf(
         period,
@@ -346,12 +348,16 @@ export class AnalyticsReports {
         kind: "sale" | "refund";
         amount: string;
         n: number;
+        kept: number;
+        kept_amount: string;
       }[]
     >`
       WITH ${REVENUE_EVENTS}
       SELECT ${keySql(Prisma.sql`e.occurred_at`, period)} AS key, e.venue_id, e.package_id,
              p.name AS package_name, e.kind,
-             SUM(e.amount)::numeric(14,2)::text AS amount, count(*)::int AS n
+             SUM(e.amount)::numeric(14,2)::text AS amount, count(*)::int AS n,
+             count(*) FILTER (WHERE NOT e.refunded)::int AS kept,
+             COALESCE(SUM(e.amount) FILTER (WHERE NOT e.refunded), 0)::numeric(14,2)::text AS kept_amount
       FROM revenue_events e LEFT JOIN packages p ON p.id = e.package_id
       WHERE e.occurred_at >= ${from} AND e.occurred_at < ${to}
         AND ${venueFilter(Prisma.sql`e.venue_id`, venueIds)}

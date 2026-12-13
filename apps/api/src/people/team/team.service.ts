@@ -20,6 +20,7 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import type { EmailMessage } from "../../core/email/email-sender.js";
 import { letterheadOf } from "../../core/email/layout.js";
 import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
@@ -139,6 +140,7 @@ export class TeamService {
         apiError("CONFLICT", "Someone above you has already invited this person."),
       );
     }
+    const send = await this.mail.reserve();
     const { token, digest } = newInvitationToken();
     const id = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
@@ -169,13 +171,14 @@ export class TeamService {
       );
       return created.id;
     });
-    await this.send(staff, input.email, input.role, token);
+    await this.send(send, staff, input.email, input.role, token);
     return this.pendingInvitation(staff, id);
   }
 
   /** Sends a pending invitation again, with a new link; the old link stops working. */
   async resend(staff: Principal, id: string): Promise<InvitationRecord> {
     const current = await this.ownInvitation(staff, id);
+    const send = await this.mail.reserve();
     const { token, digest } = newInvitationToken();
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
@@ -196,7 +199,7 @@ export class TeamService {
         tx,
       );
     });
-    await this.send(staff, current.email, current.role, token);
+    await this.send(send, staff, current.email, current.role, token);
     return this.pendingInvitation(staff, id);
   }
 
@@ -338,8 +341,14 @@ export class TeamService {
     return found;
   }
 
-  /** Sends the email now, within HashiNet's daily share; past it, the inviter is told at once and resends tomorrow. */
-  private async send(staff: Principal, email: string, role: string, token: string) {
+  /** Sends the invitation with the email reserved from today's share before it was written. */
+  private async send(
+    send: (message: EmailMessage) => Promise<void>,
+    staff: Principal,
+    email: string,
+    role: string,
+    token: string,
+  ) {
     const link = `${this.config.frontendOrigin}/invite#token=${token}`;
     const business =
       staff.businessId === null
@@ -348,7 +357,7 @@ export class TeamService {
             where: { id: staff.businessId },
             select: { name: true },
           });
-    await this.mail.sendNow(
+    await send(
       memberInvitationEmail(email, role, business?.name ?? null, link, letterheadOf(this.config)),
     );
   }

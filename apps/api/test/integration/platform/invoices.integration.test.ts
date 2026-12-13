@@ -506,9 +506,16 @@ describe("a business's account and the platform's Payments", () => {
     });
     expect(november.totals).toMatchObject({
       billedTsh: 60_000,
-      owing: 1,
-      overdue: ["Test Business"],
+      owedNowTsh: 60_000,
+      overdueNowTsh: 50_000,
+      overdueNow: ["Test Business"],
     });
+    // The month in progress shows what is overdue now, though it was billed in another month.
+    const thisMonth = businessDayOf(new Date()).slice(0, 7);
+    const running = (
+      await asha.request("GET", `/api/billing/overview?from=${thisMonth}&to=${thisMonth}`)
+    ).body as BillingOverview;
+    expect(running.totals).toMatchObject({ overdueNowTsh: 50_000, overdueNow: ["Test Business"] });
 
     // Paid, it stays in October's period only.
     await asha.request("POST", "/api/billing/payments", {
@@ -527,6 +534,12 @@ describe("a business's account and the platform's Payments", () => {
       paidTsh: 10_000,
       state: "paid",
     });
+    // Nothing owed, a venue serving: the month in progress is Open (billed on the 1st), sales or not.
+    const open = (
+      await asha.request("GET", `/api/billing/overview?from=${thisMonth}&to=${thisMonth}`)
+    ).body as BillingOverview;
+    expect(open.rows.find((r) => r.businessId === businessId)).toMatchObject({ state: "open" });
+    expect(open.totals).toMatchObject({ overdueNowTsh: 0, overdueNow: [] });
     expect((await c.request("GET", "/api/billing/overview?from=2026-11&to=2026-11")).status).toBe(
       403,
     );

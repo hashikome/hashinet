@@ -143,6 +143,18 @@ export interface InvoiceRecord {
   creditNotes: CreditNoteRecord[];
 }
 
+/** One payment to HashiNet, as it arrived. */
+export interface BillPaymentRecord {
+  id: string;
+  /** The day it arrived, YYYY-MM-DD. */
+  receivedOn: string;
+  method: BillPaymentMethod;
+  reference: string | null;
+  amountTsh: number;
+  /** The invoice numbers it settled, oldest first. */
+  invoices: string[];
+}
+
 /** Who a business is to HashiNet's billing: its name, who is billed, its terms, where it pays. */
 export interface BillingProfile {
   business: { id: string; name: string; region: string; area: string };
@@ -162,6 +174,8 @@ export interface BillingAccount extends BillingProfile {
   owed: InvoiceRecord[];
   /** Every invoice, newest first. */
   invoices: InvoiceRecord[];
+  /** Every payment it made HashiNet, newest first, with the invoices each settled. */
+  payments: BillPaymentRecord[];
   /** What it may do, as its bills or a hold set it (ADR-0014, 2). */
   access: ServiceAccessState;
 }
@@ -223,12 +237,8 @@ export interface BillingOverview {
     paidTsh: number;
     /** What was paid of what was billed (basis points); null with nothing billed. */
     collectedBp: number | null;
-    dueTsh: number;
-    overdueTsh: number;
     salesTsh: number;
     venues: number;
-    owing: number;
-    overdue: string[];
     /** Owed and overdue now, from any month: the period never hides them. */
     owedNowTsh: number;
     overdueNowTsh: number;

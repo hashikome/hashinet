@@ -11,20 +11,23 @@ import { Prisma } from "../generated/prisma/client.js";
  *   (ADR-0017, 8).
  *
  * `actor_id` is the membership that sold it or refunded it; null for a guest's own purchase.
- * Sums over it are net sales; a count of vouchers sold counts `kind = 'sale'` only.
+ * `refunded` marks a sale since refunded. Sums over it are net sales; a count of vouchers sold counts
+ * the sales not refunded (a refunded voucher is no sale, Paul, 8 December 2026), so a refund made in a
+ * later period takes the sale off its own period and a count is never below nothing.
  */
 export const REVENUE_EVENTS = Prisma.sql`
   revenue_events AS (
     SELECT p.id, (CASE WHEN p.provider = 'mobile_money' THEN 'mobile_money'
                        WHEN p.provider = 'card' THEN 'card' ELSE 'cash' END) AS source,
            p.amount_tsh AS amount, p.paid_at AS occurred_at, p.venue_id, p.package_id,
-           p.provider_reference AS reference, 'sale' AS kind, p.recorded_by_id AS actor_id
+           p.provider_reference AS reference, 'sale' AS kind, p.recorded_by_id AS actor_id,
+           EXISTS (SELECT 1 FROM refunds x WHERE x.payment_id = p.id) AS refunded
     FROM payments p
     WHERE p.status = 'paid' AND p.paid_at IS NOT NULL
     UNION ALL
     SELECT r.id, (CASE WHEN r.method = 'mobile_money' THEN 'mobile_money' ELSE 'cash' END),
            -r.amount_tsh, r.created_at, r.venue_id, r.package_id, r.reference, 'refund',
-           r.refunded_by_id
+           r.refunded_by_id, false
     FROM refunds r
   )`;
 

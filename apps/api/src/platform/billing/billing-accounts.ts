@@ -65,12 +65,21 @@ export class BillingAccounts {
   async account(staff: Principal, businessId: string | null): Promise<BillingAccount> {
     const id = this.businessOf(staff, businessId);
     const now = new Date();
-    const [profile, rows, owed, access] = await Promise.all([
+    const [profile, rows, paid, owed, access] = await Promise.all([
       this.profile(id),
       this.db.invoice.findMany({
         where: { businessId: id },
         include: INVOICE_INCLUDE,
         orderBy: { issuedAt: "desc" },
+      }),
+      this.db.billPayment.findMany({
+        where: { businessId: id },
+        include: {
+          allocations: {
+            select: { invoice: { select: { number: true, dueOn: true } } },
+          },
+        },
+        orderBy: [{ receivedOn: "desc" }, { createdAt: "desc" }],
       }),
       this.reminders.owing(id, now),
       this.access.state(id, true, now),
@@ -88,6 +97,17 @@ export class BillingAccounts {
       ),
       owed,
       invoices,
+      payments: paid.map((p) => ({
+        id: p.id,
+        receivedOn: p.receivedOn.toISOString().slice(0, 10),
+        method: p.method,
+        reference: p.reference,
+        amountTsh: p.amountTsh,
+        invoices: p.allocations
+          .map((a) => a.invoice)
+          .sort((x, y) => x.dueOn.getTime() - y.dueOn.getTime())
+          .map((i) => i.number),
+      })),
       access,
     };
   }
@@ -260,12 +280,8 @@ export class BillingAccounts {
           total((r) => r.billedTsh) > 0
             ? Math.round((total((r) => r.paidTsh) / total((r) => r.billedTsh)) * 10_000)
             : null,
-        dueTsh: total((r) => r.dueTsh),
-        overdueTsh: total((r) => r.overdueTsh),
         salesTsh: total((r) => r.salesTsh),
         venues: total((r) => r.venues),
-        owing: result.filter((r) => r.dueTsh > 0).length,
-        overdue: result.filter((r) => r.overdueTsh > 0).map((r) => r.name),
         owedNowTsh: total((r) => r.owedTsh),
         overdueNowTsh: total((r) => r.overdueNowTsh),
         overdueNow: result.filter((r) => r.overdueNowTsh > 0).map((r) => r.name),

@@ -20,7 +20,7 @@ describe("HashiNet's daily share of the shared email account", () => {
     for (let n = 0; n < DAILY_PRODUCT_EMAILS + 2; n += 1) await mail.notify(message(n), today);
     expect(sender.sent).toHaveLength(DAILY_PRODUCT_EMAILS);
     expect(await t.db.heldEmail.count()).toBe(2);
-    await expect(mail.sendNow(message(99), today)).rejects.toBeInstanceOf(MailLimitReached);
+    await expect(mail.reserve(today)).rejects.toBeInstanceOf(MailLimitReached);
     // 23:30 in Dar es Salaam is still the same business day: nothing goes out.
     expect(await mail.releaseHeld(new Date("2026-12-13T20:30:00Z"))).toBe(0);
     // The next business day: the held notices go first, oldest first.

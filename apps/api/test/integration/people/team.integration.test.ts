@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { DAILY_PRODUCT_EMAILS } from "../../../src/core/email/email-share.js";
+import { ProductMail } from "../../../src/core/email/product-mail.js";
+import { businessDayOf } from "../../../src/core/time/business-day.js";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -355,5 +358,28 @@ describe("a business's team", () => {
     expect(await venues()).toEqual([kijiwe.id, lodge.id].sort());
     expect((await put({ role: "business_manager", venueIds: [] })).status).toBe(204);
     expect(await venues()).toEqual([]);
+  });
+
+  test("past HashiNet's emails for the day, an invitation is refused at once and nothing is written", async () => {
+    const { c } = await staff("admin");
+    // The test app sends no real mail, so it counts no share; this one counts it, with today used up.
+    Object.assign(api.app.get(ProductMail), { share: DAILY_PRODUCT_EMAILS });
+    await t.db.emailDay.create({
+      data: {
+        day: new Date(`${businessDayOf(new Date())}T00:00:00Z`),
+        sent: DAILY_PRODUCT_EMAILS,
+      },
+    });
+    const refused = await c.request("POST", "/api/team/invitations", {
+      email: "asha@example.com",
+      role: "manager",
+    });
+    Object.assign(api.app.get(ProductMail), { share: null });
+    expect(refused.status).toBe(429);
+    expect(refused.body).toMatchObject({
+      code: "EMAIL_LIMIT",
+      message: `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
+    });
+    expect(await t.db.invitation.count()).toBe(0);
   });
 });

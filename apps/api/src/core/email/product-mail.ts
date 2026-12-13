@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "../database/client.js";
 import { PrismaService } from "../database/prisma.service.js";
+import { apiError } from "../http/error-envelope.js";
 import { captureFailure } from "../observability/telemetry.js";
 import { businessDayOf } from "../time/business-day.js";
 import { EMAIL_SENDER, type EmailMessage, type EmailSender } from "./email-sender.js";
@@ -12,7 +13,10 @@ import { DAILY_PRODUCT_EMAILS, EMAIL_SHARE } from "./email-share.js";
 export class MailLimitReached extends HttpException {
   constructor() {
     super(
-      `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
+      apiError(
+        "EMAIL_LIMIT",
+        `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
+      ),
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
@@ -60,10 +64,14 @@ export class ProductMail {
     });
   }
 
-  /** What someone is waiting on: sent now, or refused with MailLimitReached. */
-  async sendNow(message: EmailMessage, now = new Date()): Promise<void> {
+  /**
+   * For what someone is waiting on: takes one email from today's share before anything is written, or
+   * refuses with MailLimitReached, so a refusal leaves nothing behind (no invitation nobody received).
+   * Returns the send that uses it.
+   */
+  async reserve(now = new Date()): Promise<(message: EmailMessage) => Promise<void>> {
     if (!(await this.take(now))) throw new MailLimitReached();
-    await this.sender.send(message);
+    return (message) => this.sender.send(message);
   }
 
   /** Sends held notices, oldest first, while today has room; the hourly job calls it. */
