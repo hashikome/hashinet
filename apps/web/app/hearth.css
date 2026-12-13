@@ -2741,61 +2741,33 @@ td {
 }
 
 /* The invitation's steps: the same language as a checklist, laid out along the top. */
-.inv-steps {
-  display: flex;
-  list-style: none;
-  margin: 0 0 2px;
-  padding: 0;
-  font-size: 12.5px;
-  color: var(--muted-fg);
-}
-.inv-steps li {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-/* The last step takes only its own width, so the steps run the card's full width and end at its edge. */
-.inv-steps li:last-child {
-  flex: 0 0 auto;
-}
-.inv-steps li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: 30px;
-  right: 6px;
-  top: 10px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--border);
-}
-.inv-steps span {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.inv-steps .now {
-  color: var(--foreground);
-  font-weight: 600;
-}
-.inv-steps .now span {
-  box-shadow: inset 0 0 0 1px var(--foreground);
-}
-.inv-steps .done span {
-  color: var(--positive);
-}
 .inv-nav {
   display: flex;
+  justify-content: flex-end;
   gap: 10px;
 }
-.inv-nav .btn {
-  flex: 1;
+/* A flow's place, above its title: the back arrow and "Step 1 of 3". */
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-fg);
+  font-size: 13px;
+}
+.icon-back {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.icon-back:hover {
+  background: var(--secondary);
+  color: var(--foreground);
 }
 .auth {
   --selected-fg: var(--foreground);
@@ -4176,22 +4148,15 @@ td .btn.paused {
   width: 100%;
   max-width: 56rem;
 }
-/* A dialog with steps (StepDialog): one size through every step (the tallest, a QR code's), at one
-   place, so moving on never resizes or moves it; its name with a quiet line for where you are, clear
-   of the × in the corner. */
+/* A dialog with steps (StepDialog): each step fits its own content (walkthrough finding 6), at one
+   width and one top edge, so moving on never moves it sideways; "Step n of N" above its title, clear of
+   the × in the corner. */
 .dialog.step-dialog {
   display: grid;
   gap: 18px;
   align-content: start;
   width: min(480px, 100%);
-  height: min(600px, calc(100dvh - 32px));
   padding: 22px 24px 24px;
-}
-/* A short flow whose steps don't hand work to each other (add a passkey, then try it) fits its
-   content, at the same width and place; the floor keeps its steps one height. */
-.dialog.step-dialog.fit {
-  height: auto;
-  min-height: 256px;
 }
 .dialog-wrap:has(> .dialog.step-dialog) {
   place-items: start center;

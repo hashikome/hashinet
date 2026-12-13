@@ -31,6 +31,7 @@ const ICONS = {
   menu: `<path d="M4 7h16M4 12h16M4 17h16"/>`,
   scan: `<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>`,
   close: `<path d="M6 6l12 12M18 6L6 18"/>`,
+  back: `<path d="M19 12H5M12 19l-7-7 7-7"/>`,
 } as const;
 
 export type IconName = keyof typeof ICONS;

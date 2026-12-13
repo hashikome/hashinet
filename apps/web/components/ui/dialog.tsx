@@ -122,17 +122,14 @@ export function StepDialog({
   title,
   step,
   leave = null,
-  fit = false,
   onClose,
   className = "",
   children,
 }: {
   title: string;
-  /** Where this step is: its name, its place and how many; null for a flow of one step. */
-  step: { name: string; at: number; of: number } | null;
+  /** Where this step is: its place and how many; null for a flow of one step. */
+  step: { at: number; of: number } | null;
   leave?: LeaveQuestion | null;
-  /** Fits its content rather than the tallest step: for flows whose steps don't hand work on. */
-  fit?: boolean;
   onClose: () => void;
   /** The flow's own look inside, such as Account's (`acct-flow`). */
   className?: string;
@@ -142,11 +139,7 @@ export function StepDialog({
   const stay = () => setLeaving(false);
   const close = leaving ? stay : leave ? () => setLeaving(true) : onClose;
   return (
-    <Dialog
-      label={title}
-      className={`step-dialog${fit ? " fit" : ""} ${className}`.trim()}
-      onClose={close}
-    >
+    <Dialog label={title} className={`step-dialog ${className}`.trim()} onClose={close}>
       <DialogClose onClose={close} />
       {leaving && leave ? (
         <>
@@ -164,13 +157,15 @@ export function StepDialog({
           </div>
         </>
       ) : (
+        // The steps view (every product's rule, 13 December 2026): where you are above the title,
+        // which names the task.
         <div className="step-head">
-          <h2>{title}</h2>
           {step && step.of > 1 ? (
             <p className="step-where">
-              {step.name} · {step.at} of {step.of}
+              Step {step.at} of {step.of}
             </p>
           ) : null}
+          <h2>{title}</h2>
         </div>
       )}
       {/* Kept while the question shows, so Keep going returns to the step as it was. */}

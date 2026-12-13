@@ -9,6 +9,10 @@
   - The router's setup script numbers its steps in order whatever is included, and names the
     Hotspot port as the router's page does; the router page's breadcrumb is Venues, then its venue.
   - The way back from Account and security names where it goes (Issues for HashiNet's operators).
+  - Step flows use the steps view: "Step n of N" above the title (the invitation adds the back arrow from
+    its second step, and its button sits at the bottom right with no Back below); a step dialog fits each
+    step's content instead of holding the tallest step's height.
+  - The Businesses list names each business and its owner, without a line of venue names.
   - The seed gives every invented sale its voucher and ends invented sessions whose time has passed.
   - Someone who sells at a venue whose router isn't set up reads that selling starts once it is, not
     the owner's welcome; a logo that fails to load shows the initial.

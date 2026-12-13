@@ -16,8 +16,6 @@ export interface Flow {
   kind: Kind;
   steps: Step[];
   step: Step;
-  /** Fits its content: its steps don't hand work on, so it needn't hold the tallest one's size. */
-  fit: boolean;
   /** The passkey a removal is for, or the one just added to try. */
   passkey?: MyPasskey;
   totpURI?: string;
@@ -29,14 +27,6 @@ export interface Flow {
 
 /** The changes that ask for the password of someone who has one. */
 export const ASKS_PASSWORD: ReadonlySet<Kind> = new Set(["setup", "replace"]);
-
-const STEP_NAME: Record<Step, string> = {
-  confirm: "Confirm it's you",
-  password: "Your password",
-  scan: "Scan and verify",
-  add: "Add it",
-  try: "Try it",
-};
 
 const TITLE: Record<Kind, string> = {
   setup: "Set up your authenticator app",
@@ -80,12 +70,10 @@ export function FlowCard({
     <StepDialog
       title={TITLE[flow.kind]}
       step={{
-        name: STEP_NAME[flow.step],
         at: flow.steps.indexOf(flow.step) + 1,
         of: flow.steps.length,
       }}
       leave={leave}
-      fit={flow.fit}
       onClose={onCancel}
       className="acct-flow"
     >

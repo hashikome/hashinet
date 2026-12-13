@@ -111,9 +111,6 @@ export default function BusinessesPage() {
                       <div key="n">
                         <div className="name">{b.name}</div>
                         <div className="sub">{b.owner?.name ?? "No owner yet"}</div>
-                        {b.venues.length ? (
-                          <div className="sub">{b.venues.map((v) => v.name).join(" · ")}</div>
-                        ) : null}
                       </div>,
                       b.region,
                       b.area,

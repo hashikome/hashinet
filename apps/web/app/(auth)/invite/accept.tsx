@@ -10,6 +10,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
 import { ChooseSignIn } from "@/components/people/choose-sign-in";
+import { Icon } from "@/components/ui/icons";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { ROLE_NAME } from "@/lib/nav";
 
@@ -365,18 +366,23 @@ export function AcceptInvitation() {
 
   return (
     <AuthFrame>
-      <ol className="inv-steps">
-        {STEPS.map((title, i) => (
-          <li
-            key={title}
-            className={i < step ? "done" : i === step ? "now" : ""}
-            aria-current={i === step ? "step" : undefined}
+      {/* The steps view (every product's rule, 13 December 2026): the back arrow from the second
+          step and "Step n of 3" above the title; the step's own button at the bottom right. */}
+      <div className="step-row">
+        {step ? (
+          <button
+            className="icon-back"
+            type="button"
+            aria-label="Back"
+            onClick={() => setStep(step - 1)}
           >
-            <span>{i < step ? "✓" : i + 1}</span>
-            {title}
-          </li>
-        ))}
-      </ol>
+            <Icon name="back" size={16} />
+          </button>
+        ) : null}
+        <span>
+          Step {step + 1} of {STEPS.length}
+        </span>
+      </div>
       <h1>{TITLES[step]}</h1>
       {step === 0 ? (
         <p className="lead">
@@ -441,12 +447,7 @@ export function AcceptInvitation() {
           </p>
         ) : null}
         <div className="inv-nav">
-          {step ? (
-            <button className="btn big" type="button" onClick={() => setStep(step - 1)}>
-              Back
-            </button>
-          ) : null}
-          <button className="btn primary big" type="submit" disabled={busy}>
+          <button className="btn primary" type="submit" disabled={busy}>
             {step === STEPS.length - 1 ? "Create business" : "Continue"}
           </button>
         </div>

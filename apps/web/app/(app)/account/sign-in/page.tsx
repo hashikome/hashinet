@@ -78,13 +78,10 @@ function SignInSettings() {
       ...(kind === "setup" || kind === "replace" ? (["scan"] as Step[]) : []),
       ...(kind === "passkey" ? (["add", "try"] as Step[]) : []),
     ];
-    // Chosen once, so a proof asked for on the way never resizes the dialog mid-flow.
-    const fit = kind === "passkey" || kind === "remove";
     const next: Flow = {
       kind,
       steps,
       step: steps[0] ?? "confirm",
-      fit,
       passkey,
       password: null,
       passwordError: null,
