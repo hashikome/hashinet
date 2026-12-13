@@ -289,7 +289,7 @@ export function Shell({
   useEffect(() => setSide(false), [path]);
   const entries = nav ?? navOf(me, venues);
   const openIssues = useOpenIssues(me);
-  const { filter, setFilter, shown } = useVenues();
+  const { filter, setFilter, shown, businesses, business, setBusiness } = useVenues();
   // On a phone, anyone in a business working at one serving venue has its pages and Sell under the
   // thumb (DESIGN.md): an operator always, an owner or manager once their view is one venue.
   const tabbed =
@@ -315,6 +315,24 @@ export function Shell({
                 {venues.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.name}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chev" size={14} />
+            </div>
+          ) : null}
+          {!space && me.active.scope === "platform" && businesses.length > 1 ? (
+            // The platform's business picker (walkthrough finding 39): the key pages follow it.
+            <div className="switcher">
+              <select
+                aria-label="Filter by business"
+                value={business}
+                onChange={(e) => setBusiness(e.target.value)}
+              >
+                <option value="all">All businesses</option>
+                {businesses.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
                   </option>
                 ))}
               </select>

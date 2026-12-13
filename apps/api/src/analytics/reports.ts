@@ -59,7 +59,7 @@ export class AnalyticsReports {
       throw new ForbiddenException(apiError("FORBIDDEN", "These figures are a business's own."));
     }
     const period = periodOf(query, businessNow(now));
-    const venues = await this.venues(staff, query.venueId);
+    const venues = await this.venues(staff, query.venueId, query.businessId);
     const rows = await this.events(
       period,
       venues.map((v) => v.id),
@@ -153,9 +153,20 @@ export class AnalyticsReports {
    */
   async platformSales(query: PeriodQuery, now = new Date()): Promise<PlatformSalesReport> {
     const period = periodOf(query, businessNow(now));
+    // Narrowed to one business by the menu's picker: its venues' sales and its own row.
+    const only =
+      query.businessId === null
+        ? null
+        : (
+            await this.db.venue.findMany({
+              where: { businessId: query.businessId },
+              select: { id: true },
+            })
+          ).map((v) => v.id);
     const [rows, businesses] = await Promise.all([
-      this.events(period, null),
+      this.events(period, only),
       this.db.business.findMany({
+        where: query.businessId === null ? {} : { id: query.businessId },
         select: {
           id: true,
           name: true,
@@ -239,7 +250,7 @@ export class AnalyticsReports {
   async usage(staff: Principal, query: PeriodQuery, now = new Date()): Promise<UsageReport> {
     const period = periodOf(query, businessNow(now));
     const platform = staff.scope === "platform";
-    const venues = await this.venues(staff, query.venueId);
+    const venues = await this.venues(staff, query.venueId, query.businessId);
     const ids = venues.map((v) => v.id);
     const inScope = venueFilter(
       Prisma.sql`venue_id`,
@@ -370,9 +381,14 @@ export class AnalyticsReports {
   private async venues(
     staff: Principal,
     venueId: string | null,
+    businessId: string | null,
   ): Promise<{ id: string; name: string; business: string }[]> {
     const rows = await this.db.venue.findMany({
-      where: { ...venueScope(staff), ...(venueId === null ? {} : { id: venueId }) },
+      where: {
+        ...venueScope(staff),
+        ...(venueId === null ? {} : { id: venueId }),
+        ...(businessId === null ? {} : { businessId }),
+      },
       select: { id: true, name: true, business: { select: { name: true } } },
       orderBy: { name: "asc" },
     });

@@ -115,7 +115,7 @@ export function usePeriodFilter(): {
   const path = usePathname();
   const params = useSearchParams();
   const { me } = useSession();
-  const { filter: venue, all } = useVenues();
+  const { filter: venue, all, business, businesses } = useVenues();
   const has = params.has("range");
   const filter: PeriodFilter = has
     ? {
@@ -168,10 +168,14 @@ export function usePeriodFilter(): {
   if (filter.show) q.set("show", filter.show);
   const venueId = venue === "all" ? null : venue;
   if (venueId) q.set("venueId", venueId);
-  const scope =
-    me.active.scope === "platform"
+  // HashiNet's team narrowed to one business by the menu's picker (walkthrough finding 39).
+  const platform = me.active.scope === "platform";
+  if (platform && business !== "all") q.set("businessId", business);
+  const scope = platform
+    ? business === "all"
       ? "All businesses"
-      : (all.find((v) => v.id === venueId)?.name ?? me.active.business?.name ?? "");
+      : (businesses.find((b) => b.id === business)?.name ?? "One business")
+    : (all.find((v) => v.id === venueId)?.name ?? me.active.business?.name ?? "");
   return { filter, set, query: q.toString(), scope, venueId };
 }
 

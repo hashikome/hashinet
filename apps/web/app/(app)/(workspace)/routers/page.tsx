@@ -15,7 +15,7 @@ import { useVenues } from "@/lib/venues";
  */
 export default function RoutersPage() {
   const { me } = useSession();
-  const { shown } = useVenues();
+  const { shown, business } = useVenues();
   const platform = me.active.scope === "platform";
   const [search, setSearch] = useState("");
   const [state, setState] = useState<RouterCondition | "">("");
@@ -30,9 +30,16 @@ export default function RoutersPage() {
     (data.data?.businesses ?? []).flatMap((b) => b.venues.map((v) => [v.id, b.name] as const)),
   );
   // A business sees the venues its menu picks; the platform, every router.
-  const all = (data.data?.routers ?? []).filter(
-    (r) => platform || shown.some((v) => v.id === r.venueId),
+  // The platform's business picker, or a business's venue picker, narrows them.
+  const businessIdOf = new Map(
+    (data.data?.businesses ?? []).flatMap((b) => b.venues.map((v) => [v.id, b.id] as const)),
   );
+  const all = (data.data?.routers ?? []).filter((r) =>
+    platform
+      ? business === "all" || businessIdOf.get(r.venueId) === business
+      : shown.some((v) => v.id === r.venueId),
+  );
+  const acrossBusinesses = platform && business === "all";
   // The venue column where the scope spans venues, never because the rows happen to share one.
   const manyVenues = platform || shown.length > 1;
   const list = all.filter(
@@ -93,7 +100,7 @@ export default function RoutersPage() {
                 ["RouterOS"],
                 ["Status"],
                 ["Devices", true],
-                ...(platform ? [["Business"] as Column] : []),
+                ...(acrossBusinesses ? [["Business"] as Column] : []),
                 ...(manyVenues ? [["Venue"] as Column] : []),
               ]}
               rows={list.map((r) => {
@@ -115,7 +122,7 @@ export default function RoutersPage() {
                       {label}
                     </Pill>,
                     r.connectedDevices,
-                    ...(platform ? [businessOf.get(r.venueId) ?? ""] : []),
+                    ...(acrossBusinesses ? [businessOf.get(r.venueId) ?? ""] : []),
                     ...(manyVenues ? [r.venueName] : []),
                   ],
                 };

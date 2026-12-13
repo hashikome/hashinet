@@ -510,6 +510,13 @@ describe("a business's account and the platform's Payments", () => {
       overdueNowTsh: 50_000,
       overdueNow: ["Test Business"],
     });
+    // Narrowed to one business, the rows and the totals are its alone.
+    const other = await testBusinessId(t.db, "Other Business");
+    const narrowed = (
+      await asha.request("GET", `/api/billing/overview?from=2026-11&to=2026-11&businessId=${other}`)
+    ).body as BillingOverview;
+    expect(narrowed.rows.map((r) => r.name)).toEqual(["Other Business"]);
+    expect(narrowed.totals).toMatchObject({ billedTsh: 0, overdueNowTsh: 0 });
     // The month in progress shows what is overdue now, though it was billed in another month.
     const thisMonth = businessDayOf(new Date()).slice(0, 7);
     const running = (

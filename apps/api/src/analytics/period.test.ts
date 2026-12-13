@@ -10,6 +10,7 @@ const q = (over: Partial<PeriodQuery>): PeriodQuery => ({
   to: null,
   show: null,
   venueId: null,
+  businessId: null,
   ...over,
 });
 const span = (over: Partial<PeriodQuery>) => {

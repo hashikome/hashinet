@@ -50,7 +50,7 @@ const dayHeading = (day: string) =>
  */
 export function AuditLog({ opened }: { opened: string | null }) {
   const { me } = useSession();
-  const { all } = useVenues();
+  const { all, business } = useVenues();
   const platform = me.active.scope === "platform";
   const [search, setSearch] = useState("");
   const [typed, setTyped] = useState("");
@@ -58,7 +58,9 @@ export function AuditLog({ opened }: { opened: string | null }) {
   const [range, setRange] = useState<Range>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [businessId, setBusinessId] = useState("");
+  // Starts on the menu's business, when the team has picked one (walkthrough finding 39).
+  const [businessId, setBusinessId] = useState(business === "all" ? "" : business);
+  useEffect(() => setBusinessId(business === "all" ? "" : business), [business]);
   const [venueId, setVenueId] = useState("");
   const [session, setSession] = useState("");
   const [open, setOpen] = useState<string | null>(opened);

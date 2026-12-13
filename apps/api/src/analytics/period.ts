@@ -32,6 +32,8 @@ export const periodQuery = z.object({
   to: z.iso.date().nullable().default(null),
   show: z.enum(["hour", "day", "week", "month"]).nullable().default(null),
   venueId: z.uuid().nullable().default(null),
+  /** HashiNet's team narrowed to one business by the menu's picker; a business's own scope stands. */
+  businessId: z.uuid().nullable().default(null),
 });
 
 export type PeriodQuery = z.infer<typeof periodQuery>;

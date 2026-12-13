@@ -2,12 +2,13 @@
 
 import type { BusinessList } from "@hashinet/types";
 import { useState } from "react";
-import { Head, Panel, Pill, Table } from "@/components/ui/ui";
+import { type Column, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { venueStatus } from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useSession } from "@/lib/session";
+import { useVenues } from "@/lib/venues";
 import { BusinessVenues } from "./business-venues";
 
 /** The platform's Venues across every business, or a business's own. */
@@ -23,7 +24,9 @@ export default function VenuesPage() {
 function PlatformVenues() {
   const { me } = useSession();
   const [search, setSearch] = useState("");
-  const [business, setBusiness] = useState("");
+  // The menu's business picker narrows them (walkthrough finding 39); no picker of the page's own.
+  const { business } = useVenues();
+  const across = business === "all";
   const data = useLoad("businesses", () => api.get<BusinessList>("/api/businesses"), [
     me.active.id,
   ]);
@@ -32,15 +35,14 @@ function PlatformVenues() {
   );
   const list = all.filter(
     (v) =>
-      (!business || v.business.id === business) &&
+      (across || v.business.id === business) &&
       matchesSearch(search, v.name, v.area, v.region, v.business.name),
   );
-  const businesses = data.data?.businesses ?? [];
   return (
     <>
       <Head
         title="Venues"
-        sub={`${all.length} ${all.length === 1 ? "venue" : "venues"} · every business. Each business edits its own.`}
+        sub={`${list.length} ${list.length === 1 ? "venue" : "venues"} · ${across ? "every business" : (all.find((v) => v.business.id === business)?.business.name ?? "one business")}. Each business edits its own.`}
       />
       {data.error ? <LoadFailed error={data.error} retry={data.reload} /> : null}
       <section className="panel">
@@ -55,31 +57,19 @@ function PlatformVenues() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {businesses.length > 1 ? (
-            <div className="field">
-              <label htmlFor="vb">Business</label>
-              <select
-                id="vb"
-                className="input"
-                value={business}
-                onChange={(e) => setBusiness(e.target.value)}
-              >
-                <option value="">All businesses</option>
-                {businesses.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
         </form>
       </section>
       {data.data ? (
         <Panel title={`${list.length} ${list.length === 1 ? "venue" : "venues"}`}>
           {list.length ? (
             <Table
-              cols={[["Venue"], ["Status"], ["Routers", true], ["Online now", true], ["Business"]]}
+              cols={[
+                ["Venue"],
+                ["Status"],
+                ["Routers", true],
+                ["Online now", true],
+                ...(across ? [["Business"] as Column] : []),
+              ]}
               rows={list.map((v) => {
                 const [state, kind] = venueStatus(v);
                 return {
@@ -97,7 +87,7 @@ function PlatformVenues() {
                     </Pill>,
                     v.routers,
                     v.onlineNow,
-                    v.business.name,
+                    ...(across ? [v.business.name] : []),
                   ],
                 };
               })}

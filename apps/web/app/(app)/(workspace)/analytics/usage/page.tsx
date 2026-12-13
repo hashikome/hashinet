@@ -20,6 +20,7 @@ import { count, dataSize } from "@/lib/data-size";
 import { hoursAndMinutes } from "@/lib/duration";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useSession } from "@/lib/session";
+import { useVenues } from "@/lib/venues";
 
 export default function UsagePage() {
   return (
@@ -42,6 +43,9 @@ function Usage() {
   ]);
   const r = report.data;
   const platform = me.active.scope === "platform";
+  // The Business column where the scope spans businesses: not once the menu's picker names one.
+  const { business } = useVenues();
+  const acrossBusinesses = platform && business === "all";
   return (
     <>
       <Head title="Usage" sub={r ? `${periodTitle(r.period)} · ${scope}` : scope} />
@@ -89,7 +93,7 @@ function Usage() {
                   ["Sessions", true],
                   ["Data used", true],
                   ["Online now", true],
-                  ...(platform ? ([["Business"]] as [string][]) : []),
+                  ...(acrossBusinesses ? ([["Business"]] as [string][]) : []),
                 ]}
                 rows={r.venues.map((v) => {
                   const top = Math.max(...r.venues.map((x) => x.sessions), 1);
@@ -107,7 +111,7 @@ function Usage() {
                       </span>,
                       dataSize(v.dataBytes),
                       v.onlineNow,
-                      ...(platform ? [v.business ?? ""] : []),
+                      ...(acrossBusinesses ? [v.business ?? ""] : []),
                     ],
                   };
                 })}

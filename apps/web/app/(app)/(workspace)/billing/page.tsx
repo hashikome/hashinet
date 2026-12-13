@@ -10,6 +10,7 @@ import { monthName } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useSession } from "@/lib/session";
+import { useVenues } from "@/lib/venues";
 
 /** HashiNet's own Payments for its staff; an owner's Billing for a business. */
 export default function BillingPage() {
@@ -121,14 +122,17 @@ function Payments() {
   const [range, setRange] = useState<[string, string] | null>(null);
   const [search, setSearch] = useState("");
   const [state, setState] = useState<BillState | "">("");
-  const load = useLoad(
-    "billing-overview",
-    () =>
-      api.get<BillingOverview>(
-        range ? `/api/billing/overview?from=${range[0]}&to=${range[1]}` : "/api/billing/overview",
-      ),
-    [range?.[0], range?.[1]],
-  );
+  // The menu's business picker narrows the rows and the figures to one business.
+  const { business } = useVenues();
+  const load = useLoad("billing-overview", () => {
+    const q = new URLSearchParams();
+    if (range) {
+      q.set("from", range[0]);
+      q.set("to", range[1]);
+    }
+    if (business !== "all") q.set("businessId", business);
+    return api.get<BillingOverview>(`/api/billing/overview${q.size ? `?${q}` : ""}`);
+  }, [range?.[0], range?.[1], business]);
   const o = load.data;
   const months = o?.months ?? [];
   const list = periods(by, months);

@@ -319,6 +319,12 @@ describe("platform sales", () => {
       ["Other Business", "20000.00", "2000.00", 69],
       ["Test Business", "9000.00", "450.00", 31],
     ]);
+    // Narrowed to one business by the menu's picker: its sales and its row alone.
+    const one = (
+      await a.request("GET", `/api/analytics/platform-sales?${OCTOBER}&businessId=${otherId}`)
+    ).body as Body & { businesses: Body[] };
+    expect(one).toMatchObject({ salesTsh: "20000.00", feesTsh: "2000.00" });
+    expect(one.businesses.map((b) => b.name)).toEqual(["Other Business"]);
 
     // Its operators support businesses; the money across them is the admins' and managers'.
     await platformMember(t.db, { email: "op@example.com", name: "Op", role: "operator" });

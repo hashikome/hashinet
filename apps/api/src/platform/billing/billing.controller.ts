@@ -34,7 +34,12 @@ import { ServiceAccessService } from "./service-access.js";
 const accountQuery = z.object({ businessId: z.uuid().optional() });
 const remindInput = z.object({ businessId: z.uuid() });
 const overviewQuery = z
-  .object({ from: monthParam.optional(), to: monthParam.optional() })
+  .object({
+    from: monthParam.optional(),
+    to: monthParam.optional(),
+    // Narrowed to one business by the menu's picker.
+    businessId: z.uuid().nullable().default(null),
+  })
   .refine((q) => (q.from === undefined) === (q.to === undefined), {
     path: ["to"],
     message: "comes with from",
@@ -86,8 +91,8 @@ export class BillingController {
   @Get("overview")
   @Can("billing.overview")
   async overview(@Query() query: unknown): Promise<BillingOverview> {
-    const { from, to } = parseInput(overviewQuery, query);
-    return this.accounts.overview(from && to ? { from, to } : null);
+    const { from, to, businessId } = parseInput(overviewQuery, query);
+    return this.accounts.overview(from && to ? { from, to } : null, businessId);
   }
 
   /** Money a business paid, as it arrived: on an invoice, or the oldest first. */

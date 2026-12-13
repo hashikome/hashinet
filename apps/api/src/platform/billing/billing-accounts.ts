@@ -117,7 +117,10 @@ export class BillingAccounts {
    * fees invoiced, one-off charges issued then or still unpaid, what was paid on them and what is
    * due (the platform's Payments).
    */
-  async overview(asked: { from: string; to: string } | null): Promise<BillingOverview> {
+  async overview(
+    asked: { from: string; to: string } | null,
+    businessId: string | null,
+  ): Promise<BillingOverview> {
     const now = new Date();
     // Unasked, the month in progress.
     const { from, to } = asked ?? {
@@ -135,6 +138,7 @@ export class BillingAccounts {
         WHERE e.occurred_at >= ${businessDayStart(first)} AND e.occurred_at < ${businessDayStart(after)}
         GROUP BY v.business_id`,
       this.db.business.findMany({
+        where: businessId === null ? {} : { id: businessId },
         orderBy: { name: "asc" },
         include: {
           memberships: {

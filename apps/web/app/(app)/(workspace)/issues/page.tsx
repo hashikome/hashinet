@@ -9,6 +9,7 @@ import { issuePill, issueTitle, issueWhere, KIND_NAME } from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
+import { useVenues } from "@/lib/venues";
 
 type Status = "open" | "stalled" | "resolved" | "all";
 
@@ -24,9 +25,13 @@ export default function IssuesPage() {
   const [kind, setKind] = useState<IssueKind | "">("");
   const [search, setSearch] = useState("");
   const asked = status === "stalled" ? "open" : status;
-  const list = useLoad("issues", () => api.get<IssueList>(`/api/issues?status=${asked}`), [
+  // The platform's business picker narrows them to one business.
+  const { business } = useVenues();
+  const only = platform && business !== "all" ? `&businessId=${business}` : "";
+  const list = useLoad("issues", () => api.get<IssueList>(`/api/issues?status=${asked}${only}`), [
     me.active.id,
     asked,
+    only,
   ]);
   const rows = (list.data?.issues ?? []).filter(
     (i) =>
