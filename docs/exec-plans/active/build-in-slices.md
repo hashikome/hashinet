@@ -715,21 +715,25 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   counts and the three businesses to look at first, worst standing then busiest; the web's Overview
   shows it for the platform, first in its menu and where its admin and managers land.
   - [x] (2026-12-13) Implemented; `bun run verify`, the businesses integration test.
-  - [ ] Screens checked, released, and accepted live.
+  - [x] (2026-12-14) Screens checked; reviewed; released in 0b50bcd.
+  - [ ] Accepted live.
 
 - [ ] Walkthrough fixes (the walk of 8 December 2026: findings 2, 4, 5, 11–19, 23–25, 27, 28), on the
   local branch `walkthrough-fixes` (on `platform-overview`): what the app got wrong against the approved
   design. Findings 1, 3, 6–10, 21, 22, 31 and 39 change the design and go through the prototype first.
   - [x] (2026-12-13) Implemented; `bun run verify`, 258/258 integration; the print, the portal editor
     and Usage checked in a browser.
-  - [ ] Reviewed, released, and accepted live.
+  - [x] (2026-12-14) Reviewed; released in 0b50bcd.
+  - [ ] Accepted live.
 
 - [ ] Design findings (the walk of 8 December 2026: 7, 9, 10, 21, 22, 31, 39; prototype AMENDMENTS 13
   December), on the local branch `design-findings` (on `walkthrough-fixes`). Page and form widths
   (finding 8) wait for Paul to pick them with the prototype's tunes.
   - [x] (2026-12-14) Implemented; `bun run verify`, 258/258 integration; the business picker and
     Payments checked in a browser.
-  - [ ] Reviewed, Paul's walk of the prototype changes, released, and accepted live.
+  - [x] (2026-12-14) Reviewed (code; a cross-tenant analytics read and Usage's scope fixed with tests);
+    released with the two below: `main` at 0b50bcd, run 49170853334 green, production web serving it.
+  - [ ] Paul's walk of the prototype changes, the widths picked, and accepted live.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
