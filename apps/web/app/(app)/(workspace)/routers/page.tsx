@@ -29,7 +29,6 @@ export default function RoutersPage() {
   const businessOf = new Map(
     (data.data?.businesses ?? []).flatMap((b) => b.venues.map((v) => [v.id, b.name] as const)),
   );
-  // A business sees the venues its menu picks; the platform, every router.
   // The platform's business picker, or a business's venue picker, narrows them.
   const businessIdOf = new Map(
     (data.data?.businesses ?? []).flatMap((b) => b.venues.map((v) => [v.id, b.id] as const)),
@@ -70,7 +69,7 @@ export default function RoutersPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            {states.length > 1 ? (
+            {states.length > 1 || state ? (
               <div className="field">
                 <label htmlFor="rs">Status</label>
                 <select

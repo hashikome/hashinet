@@ -188,8 +188,7 @@ function NavList({
 }) {
   const path = usePathname();
   // A space's first link is its own root, so it is on only there.
-  // A link is on for its own page, and for a page under it that no more specific link in the menu claims
-  // (a venue's page gives way to its router's).
+  // A link is on for its own page, and for a page under it that no more specific link in the menu claims.
   const hrefs = entries.flatMap((e) =>
     "href" in e ? [e.href] : "links" in e ? e.links.map((l) => l.href) : [],
   );

@@ -252,9 +252,10 @@ export class AnalyticsReports {
     const platform = staff.scope === "platform";
     const venues = await this.venues(staff, query.venueId, query.businessId);
     const ids = venues.map((v) => v.id);
+    // Every venue only for the platform unnarrowed; a venue, or the business its picker names, by id.
     const inScope = venueFilter(
       Prisma.sql`venue_id`,
-      platform && query.venueId === null ? null : ids,
+      platform && query.venueId === null && query.businessId === null ? null : ids,
     );
     const { from, to } = instantsOf(period);
     const started = Prisma.sql`started_at >= ${from} AND started_at < ${to} AND ${inScope}`;

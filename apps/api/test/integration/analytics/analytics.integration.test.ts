@@ -416,6 +416,21 @@ describe("usage", () => {
     await t.db.membershipVenue.create({ data: { membershipId: m.id, venueId: other.id } });
     const theirs = await m.client.request("GET", `/api/analytics/usage?${OCTOBER}`);
     expect(theirs.body).toMatchObject({ sessions: 1, devices: 1 });
+
+    // HashiNet's team: every business, or the one its menu's picker names, in every figure.
+    const elsewhere = await testBusinessId(t.db, "Elsewhere");
+    const far = await t.db.venue.create({
+      data: { businessId: elsewhere, name: "Far", region: "Dar es Salaam", area: "Mwanza" },
+    });
+    await session(far.id, "AA:00:00:00:00:09", "2026-10-05T10:00:00Z", "2026-10-05T11:00:00Z", 100);
+    const a = await admin();
+    const everyone = (await a.request("GET", `/api/analytics/usage?${OCTOBER}`)).body as Body;
+    expect(everyone).toMatchObject({ sessions: 4 });
+    const mine = await testBusinessId(t.db);
+    const one = (await a.request("GET", `/api/analytics/usage?${OCTOBER}&businessId=${mine}`))
+      .body as Body & { venues: Body[] };
+    expect(one).toMatchObject({ sessions: 3, devices: 2 });
+    expect(one.venues.map((v) => v.name)).toEqual(["Home", "Other"]);
   });
 });
 
