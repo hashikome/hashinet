@@ -24,7 +24,12 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   people"); at go-live auth's `bootstrap.py product hashinet` makes the project, app and key. HashiNet's
   copies: `hashinet_signin_key_<date>_v1` and `hashinet_signin_client_<date>_v1`. Email links:
   `/reset-password?token=`, `/invite?invite=`, `/sign-in`; support `https://auth.hashikome.com/support`.
-  Sending from `hashinet.app` needs Paul's Resend domain and key. Released on Paul's go.
+  Sending from `hashinet.app` needs Paul's Resend domain and key; until then auth sends HashiNet's
+  emails from HashiNet's current `EMAIL_FROM` (notify.hashikome.com), replies to its support inbox.
+  The service appends the query: `/reset-password?token=<user>.<code>`, `/invite?invite=…`. Invitation
+  words are fixed ("Join HashiNet", "You've been invited to HashiNet."); HashiNet's invitation page names
+  the team and the role. Infra's branch `hashinet-app` allows both hosts and the network. Released on
+  Paul's go.
 - [ ] infra: `hashinet.app` in the deploy agent's allowances (`deploy/agent/products.json`), its route,
   and `hashinet.hashikome.com` redirecting; Cloudflare DNS and certificate for `hashinet.app` (Paul).
 - [ ] HashiNet API: the sign-in service client; sign-in, sign-out, invitations, Settings › Sign-in and
