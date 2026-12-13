@@ -29,8 +29,11 @@ export const ROLE_NAME: Record<MembershipRole, string> = {
   venue_operator: "Venue operator",
 };
 
-/** Where a workspace opens: the platform's worklist, or the business's Overview. */
-export const homeOf = (me: Me) => (me.active.scope === "platform" ? "/issues" : "/overview");
+/** Where a workspace opens: the Overview, or for the platform's operators their worklist. */
+export const homeOf = (me: Me) =>
+  me.active.scope === "platform" && !me.active.capabilities.includes("platform.overview")
+    ? "/issues"
+    : "/overview";
 
 /**
  * The menu, from what the workspace may do (`capabilities`) and only the screens that exist; the
@@ -75,6 +78,9 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       ];
     }
     return [
+      ...(can("platform.overview")
+        ? [{ href: "/overview", label: "Overview", icon: "overview" as const }]
+        : []),
       ...issues,
       ...(analytics.length
         ? [{ label: "Analytics", icon: "analytics" as const, links: analytics }]

@@ -1,8 +1,11 @@
 import type {
   BusinessDetail,
   BusinessList,
+  BusinessStanding,
   BusinessSummary,
+  PlatformOverview,
   Region,
+  RouterCondition,
   ServiceAccessDetail,
 } from "@hashinet/types";
 import { Body, Controller, Get, NotFoundException, Param, Put } from "@nestjs/common";
@@ -69,6 +72,77 @@ export class BusinessesController {
           createdAt: b.createdAt.toISOString(),
         };
       }),
+    };
+  }
+
+  /** The platform's Overview: every business at a glance, and the three to look at first. */
+  @Get("overview")
+  @Can("platform.overview")
+  async overview(): Promise<PlatformOverview> {
+    const [rows, counts] = await Promise.all([
+      this.db.business.findMany({
+        where: { status: "active" },
+        include: {
+          memberships: {
+            where: { role: "owner", status: "active" },
+            orderBy: { createdAt: "asc" },
+            take: 1,
+            include: { user: { select: { name: true } } },
+          },
+          venues: venueSelect,
+        },
+      }),
+      this.guestCounts({}),
+    ]);
+    const all = rows.map((b) => {
+      const conditions = b.venues.flatMap((v) => v.routers.map(routerCondition));
+      const venues = b.venues.map((v) => venueOf(v, counts));
+      const down = conditions.filter((c) => DOWN.has(c)).length;
+      const settingUp = venues.some((v) => v.condition === "setting-up");
+      const standing: BusinessStanding =
+        b.access !== "enabled"
+          ? { kind: "access", access: b.access }
+          : down > 0
+            ? { kind: "routers_down", routers: down }
+            : settingUp
+              ? { kind: "setting_up" }
+              : { kind: "serving" };
+      return {
+        row: {
+          id: b.id,
+          name: b.name,
+          region: b.region as Region,
+          area: b.area,
+          ownerName: b.memberships[0]?.user.name ?? null,
+          standing,
+          venues: venues.length,
+          routers: conditions.length,
+          devicesOnline: venues.reduce((n, v) => n + v.onlineNow, 0),
+        },
+        conditions,
+        venues,
+        settingUp,
+      };
+    });
+    const venues = all.flatMap((b) => b.venues);
+    const conditions = all.flatMap((b) => b.conditions);
+    return {
+      devicesOnline: venues.reduce((n, v) => n + v.onlineNow, 0),
+      businesses: all.length,
+      businessesSettingUp: all.filter((b) => b.settingUp).length,
+      venues: venues.length,
+      venuesServing: venues.filter((v) => v.condition === "serving").length,
+      routersOnline: conditions.filter((c) => c === "serving").length,
+      routersDown: conditions.filter((c) => DOWN.has(c)).length,
+      first: all
+        .map((b) => b.row)
+        .sort(
+          (a, b) =>
+            URGENCY[a.standing.kind] - URGENCY[b.standing.kind] ||
+            b.devicesOnline - a.devicesOnline ||
+            a.name.localeCompare(b.name),
+        )
+        .slice(0, 3),
     };
   }
 
@@ -163,6 +237,17 @@ export class BusinessesController {
     return counts;
   }
 }
+
+/** A router that should serve and doesn't. */
+const DOWN = new Set<RouterCondition>(["offline", "no-internet", "needs-attention"]);
+
+/** Which standing is looked at first. */
+const URGENCY: Record<BusinessStanding["kind"], number> = {
+  access: 0,
+  routers_down: 1,
+  setting_up: 2,
+  serving: 3,
+};
 
 /** A venue as the platform lists it: where it is, its condition and stage, its guests as counts. */
 function venueOf(

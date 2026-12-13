@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { BusinessDetail, BusinessList, IssueList } from "@hashinet/types";
+import type { BusinessDetail, BusinessList, IssueList, PlatformOverview } from "@hashinet/types";
 import { beginOnboarding } from "../../../src/platform/onboarding/begin.js";
 import { browser, type Client, enrollAuthenticatorFor, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
-import { businessMember, platformMember, testBusinessId } from "../people.js";
+import { businessMember, platformMember, sellingVenue, testBusinessId } from "../people.js";
 
 const t = useTestDatabase();
 const api = useApi();
@@ -122,5 +122,65 @@ describe("a business's guests, for HashiNet's team", () => {
     expect(
       (await asha.request("GET", "/api/businesses/01a1d4dc-0abd-72b4-899c-c0ea84303684")).status,
     ).toBe(404);
+  });
+});
+
+describe("the platform's Overview", () => {
+  test("every business at a glance, and the three to look at first, for the admin and managers", async () => {
+    await platformMember(t.db, { email: "asha@example.com", name: "Asha", role: "manager" });
+    await platformMember(t.db, { email: "hamisi@example.com", name: "Hamisi", role: "operator" });
+    // Serving, and busy.
+    const serving = await testBusinessId(t.db, "Mama Neema");
+    const cafe = await venue(serving, "Cafe");
+    await sellingVenue(t.db, cafe.id);
+    const router = await t.db.router.findFirstOrThrow({ where: { venueId: cafe.id } });
+    for (const mac of ["02:00:00:00:00:01", "02:00:00:00:00:02"]) {
+      await t.db.wifiSession.create({
+        data: { venueId: cafe.id, routerId: router.id, macAddress: mac, status: "connected" },
+      });
+    }
+    // A router that served and is down.
+    const down = await testBusinessId(t.db, "Bahari");
+    const bar = await venue(down, "Bar");
+    await t.db.router.create({
+      data: {
+        venueId: bar.id,
+        name: "Bar",
+        ipAddress: "192.0.2.2",
+        lastSetup: { ok: true, phases: [], blockers: [] },
+        status: "offline",
+      },
+    });
+    // Still setting up: a venue with no router yet.
+    const kona = await testBusinessId(t.db, "Kona");
+    await venue(kona, "Sinza");
+    // Read-only by its bills.
+    const juma = await testBusinessId(t.db, "Juma");
+    await venue(juma, "Home");
+    await t.db.business.update({ where: { id: juma }, data: { access: "read_only" } });
+
+    const asha = await signedIn("asha@example.com");
+    const reply = await asha.request("GET", "/api/businesses/overview");
+    expect(reply.status).toBe(200);
+    const o = reply.body as PlatformOverview;
+    expect(o).toMatchObject({
+      devicesOnline: 2,
+      businesses: 4,
+      businessesSettingUp: 2,
+      venues: 4,
+      venuesServing: 1,
+      routersOnline: 1,
+      routersDown: 1,
+    });
+    // The worst first: held access, then a router down, then setting up; the busy one waits.
+    expect(o.first.map((b) => [b.name, b.standing])).toEqual([
+      ["Juma", { kind: "access", access: "read_only" }],
+      ["Bahari", { kind: "routers_down", routers: 1 }],
+      ["Kona", { kind: "setting_up" }],
+    ]);
+
+    // Operators start at their issues; a business has its own Overview.
+    const hamisi = await signedIn("hamisi@example.com");
+    expect((await hamisi.request("GET", "/api/businesses/overview")).status).toBe(403);
   });
 });

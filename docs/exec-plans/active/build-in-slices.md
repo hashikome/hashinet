@@ -710,6 +710,13 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [ ] Screens checked at 1440, 768 and 390 (no browser this session), and accepted live: a refunded
     voucher off Sales, Payments' Due now and Overdue now, the owner's Billing with its payments.
 
+- [ ] The platform's Overview (walkthrough finding 38; prototype `platformOverview`), on the local branch
+  `platform-overview`: `GET /api/businesses/overview` (`platform.overview`, admin and managers) with the
+  counts and the three businesses to look at first, worst standing then busiest; the web's Overview
+  shows it for the platform, first in its menu and where its admin and managers land.
+  - [x] (2026-12-13) Implemented; `bun run verify`, the businesses integration test.
+  - [ ] Screens checked, released, and accepted live.
+
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
 `hashinet.hashikome.com`).

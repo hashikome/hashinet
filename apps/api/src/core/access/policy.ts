@@ -90,6 +90,9 @@ const POLICY = {
   "billing.correct": PLATFORM_STAFF,
   // Businesses: only HashiNet invites them (ADR-0011, 5); its whole team sees who is pending.
   "business.read": PLATFORM_ALL,
+  // The platform's Overview: how every business serves, for the admin and managers; operators start
+  // at the issues handed to them.
+  "platform.overview": PLATFORM_STAFF,
   // A business's own profile, its name, address and logo (ADR-0009, 1): those who reach the whole
   // business read it; its owner alone changes it.
   "business.profile.read": WHOLE_BUSINESS,

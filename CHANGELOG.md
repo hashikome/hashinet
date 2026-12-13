@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The platform's Overview (walkthrough finding 38): HashiNet's admin and managers start there, the
+  menu's first entry: open issues at the top, devices online, businesses, venues and routers, the three
+  businesses to look at first (`GET /api/businesses/overview`, `platform.overview`), the latest
+  activity, and Invite a business (the dialog shared with Businesses). Operators still start at Issues.
 - HashiNet's own email keeps within its daily share of the shared Resend account (10 a UTC day, as
   every product counts, so the sign-in service's codes always have room; workspace
   backlog/messaging-delivery.md). Invitations may use 6 of the 10 and one business 3, so billing notices

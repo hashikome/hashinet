@@ -12,6 +12,7 @@ import type {
 import Link from "next/link";
 import { ProtectNotice } from "@/components/people/protect";
 import { GettingStarted } from "@/components/platform/onboarding";
+import { PlatformOverviewPage } from "@/components/platform/platform-overview";
 import { SellButton } from "@/components/sales/sell";
 import { LineChart } from "@/components/ui/chart";
 import {
@@ -33,11 +34,17 @@ import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 
+/** The Overview: the platform's for HashiNet's admin and managers, otherwise the business's. */
+export default function OverviewPage() {
+  const { me } = useSession();
+  return me.active.scope === "platform" ? <PlatformOverviewPage /> : <BusinessOverview />;
+}
+
 /**
  * A business's Overview (prototype `overview`): is everything all right, what sold today, and what
  * needs the owner. Until a router serves there are no figures, so it says what happens next instead.
  */
-export default function OverviewPage() {
+function BusinessOverview() {
   const { me } = useSession();
   const { shown, filter } = useVenues();
   const venueId = filter === "all" ? "" : filter;

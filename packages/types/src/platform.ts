@@ -299,6 +299,41 @@ export interface BusinessSummary {
   createdAt: Timestamp;
 }
 
+/**
+ * How a business is doing, worst first: its service access when HashiNet holds or limits it, then a
+ * router that is down, then a venue still setting up; otherwise it serves.
+ */
+export type BusinessStanding =
+  | { kind: "access"; access: Exclude<ServiceAccess, "enabled"> }
+  | { kind: "routers_down"; routers: number }
+  | { kind: "setting_up" }
+  | { kind: "serving" };
+
+/** `GET /api/businesses/overview`: the platform's Overview, for its admin and managers. */
+export interface PlatformOverview {
+  devicesOnline: number;
+  businesses: number;
+  /** Businesses with a venue still setting up. */
+  businessesSettingUp: number;
+  venues: number;
+  venuesServing: number;
+  routersOnline: number;
+  /** Routers that should serve and don't: offline, without internet, or needing attention. */
+  routersDown: number;
+  /** The three businesses to look at first: the worst standing, then the busiest. */
+  first: {
+    id: string;
+    name: string;
+    region: Region;
+    area: string;
+    ownerName: string | null;
+    standing: BusinessStanding;
+    venues: number;
+    routers: number;
+    devicesOnline: number;
+  }[];
+}
+
 /** `GET /api/businesses`. */
 export interface BusinessList {
   businesses: BusinessSummary[];

@@ -208,7 +208,10 @@ Everything that needs someone is an issue in its workspace's Issues: a router th
 a venue's package, a venue's setup. Someone claims it (or acting first does), releases it, or hands
 it to a colleague; only someone above the holder takes it over, with a reason; every step is on its
 history. HashiNet's operators see only the issues handed to them. HashiNet's team sees a business's
-owners, managers, venues and its guests as counts, never a device, code or session.
+owners, managers, venues and its guests as counts, never a device, code or session. Its admin and
+managers start on the platform's Overview: what needs someone, devices online, businesses, venues and
+routers at a glance, the three businesses to look at first (held or limited access, then a router down,
+then setting up, then the busiest) and the latest activity; operators start at their issues.
 
 ### 1.7 Selling access: three paths, one mechanism
 
