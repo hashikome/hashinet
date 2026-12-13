@@ -1,0 +1,82 @@
+import { HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
+import type { PrismaClient } from "../database/client.js";
+import { PrismaService } from "../database/prisma.service.js";
+import { captureFailure } from "../observability/telemetry.js";
+import { businessDayOf } from "../time/business-day.js";
+import { EMAIL_SENDER, type EmailMessage, type EmailSender } from "./email-sender.js";
+import { DAILY_PRODUCT_EMAILS, EMAIL_SHARE } from "./email-share.js";
+
+// Sign-in mail (password resets) goes straight to the sender and isn't counted in the share.
+
+/** The day's share is used up: what someone sent by hand is refused with this. */
+export class MailLimitReached extends HttpException {
+  constructor() {
+    super(
+      `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+}
+
+/**
+ * Sends HashiNet's own email within its daily share. Past it, a notice (a bill, a reminder) is held and
+ * sent, oldest first, once a new day has room; what someone is waiting on (an invitation) is refused, so
+ * they know at once.
+ */
+@Injectable()
+export class ProductMail {
+  constructor(
+    @Inject(PrismaService) private readonly db: PrismaClient,
+    @Inject(EMAIL_SENDER) private readonly sender: EmailSender,
+    @Inject(EMAIL_SHARE) private readonly share: number | null,
+  ) {}
+
+  /** Takes one email from today's share, atomically; false when it is used up. */
+  private async take(now: Date): Promise<boolean> {
+    if (this.share === null) return true;
+    const day = new Date(`${businessDayOf(now)}T00:00:00Z`);
+    const rows = await this.db.$queryRaw<{ sent: number }[]>`
+      INSERT INTO email_days (day, sent) VALUES (${day}::date, 1)
+      ON CONFLICT (day) DO UPDATE SET sent = email_days.sent + 1
+      WHERE email_days.sent < ${this.share}
+      RETURNING sent`;
+    return rows.length > 0;
+  }
+
+  /** A notice: sent now if today has room, held otherwise. A failure to send is reported, not fatal. */
+  async notify(message: EmailMessage, now = new Date()): Promise<void> {
+    if (await this.take(now)) {
+      await this.sender.send(message).catch(captureFailure);
+      return;
+    }
+    await this.db.heldEmail.create({
+      data: {
+        id: Bun.randomUUIDv7(),
+        recipient: message.to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      },
+    });
+  }
+
+  /** What someone is waiting on: sent now, or refused with MailLimitReached. */
+  async sendNow(message: EmailMessage, now = new Date()): Promise<void> {
+    if (!(await this.take(now))) throw new MailLimitReached();
+    await this.sender.send(message);
+  }
+
+  /** Sends held notices, oldest first, while today has room; the hourly job calls it. */
+  async releaseHeld(now = new Date()): Promise<number> {
+    let sent = 0;
+    for (;;) {
+      const next = await this.db.heldEmail.findFirst({ orderBy: { createdAt: "asc" } });
+      if (!next || !(await this.take(now))) return sent;
+      await this.db.heldEmail.delete({ where: { id: next.id } });
+      await this.sender
+        .send({ to: next.recipient, subject: next.subject, text: next.text, html: next.html })
+        .catch(captureFailure);
+      sent += 1;
+    }
+  }
+}

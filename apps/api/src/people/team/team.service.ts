@@ -20,10 +20,9 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
-import { EMAIL_SENDER, type EmailSender } from "../../core/email/email-sender.js";
 import { letterheadOf } from "../../core/email/layout.js";
+import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { memberInvitationEmail } from "../invitations/invitation-emails.js";
 import { INVITATION_HOURS, newInvitationToken } from "../invitations/invitation-token.js";
@@ -66,7 +65,7 @@ export class TeamService {
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Inject(EMAIL_SENDER) private readonly email: EmailSender,
+    private readonly mail: ProductMail,
     private readonly issues: IssuesService,
   ) {}
 
@@ -339,7 +338,7 @@ export class TeamService {
     return found;
   }
 
-  /** Sends the email without waiting on it; a failure is recorded, and Resend sends a new link. */
+  /** Sends the email now, within HashiNet's daily share; past it, the inviter is told at once and resends tomorrow. */
   private async send(staff: Principal, email: string, role: string, token: string) {
     const link = `${this.config.frontendOrigin}/invite#token=${token}`;
     const business =
@@ -349,11 +348,9 @@ export class TeamService {
             where: { id: staff.businessId },
             select: { name: true },
           });
-    void this.email
-      .send(
-        memberInvitationEmail(email, role, business?.name ?? null, link, letterheadOf(this.config)),
-      )
-      .catch(captureFailure);
+    await this.mail.sendNow(
+      memberInvitationEmail(email, role, business?.name ?? null, link, letterheadOf(this.config)),
+    );
   }
 }
 

@@ -5,6 +5,7 @@ import {
   OutboxEmailSender,
   ResendEmailSender,
 } from "../email/email-sender.js";
+import { DAILY_PRODUCT_EMAILS, EMAIL_SHARE } from "../email/email-share.js";
 import type { AppConfig } from "./config.js";
 
 export const APP_CONFIG = Symbol("APP_CONFIG");
@@ -23,8 +24,15 @@ export function configModule(config: AppConfig, email: EmailSender | null): Dyna
     providers: [
       { provide: APP_CONFIG, useValue: config },
       { provide: EMAIL_SENDER, useValue: email ?? emailSenderFor(config) },
+      {
+        provide: EMAIL_SHARE,
+        useValue:
+          email === null && config.email.resendApiKey !== null && config.email.from !== null
+            ? DAILY_PRODUCT_EMAILS
+            : null,
+      },
     ],
-    exports: [APP_CONFIG, EMAIL_SENDER],
+    exports: [APP_CONFIG, EMAIL_SENDER, EMAIL_SHARE],
   };
 }
 

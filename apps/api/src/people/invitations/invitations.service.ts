@@ -13,11 +13,10 @@ import { firstSignInToken } from "../../core/auth/passwords.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
-import { EMAIL_SENDER, type EmailSender } from "../../core/email/email-sender.js";
 import { letterheadOf } from "../../core/email/layout.js";
+import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine } from "../../core/http/validation.js";
-import { captureFailure } from "../../core/observability/telemetry.js";
 import { normalizeTzPhone } from "../../core/phone.js";
 import { copyToBusiness, copyToVenue } from "../../guest/portal/copy-down.js";
 import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing-settings.js";
@@ -71,7 +70,7 @@ export class InvitationsService {
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Inject(EMAIL_SENDER) private readonly email: EmailSender,
+    private readonly mail: ProductMail,
     private readonly onboarding: OnboardingService,
     private readonly billing: BillingSettings,
     @Inject(BETTER_AUTH) private readonly auth: Auth,
@@ -117,7 +116,7 @@ export class InvitationsService {
       );
       return created;
     });
-    this.send(email, token);
+    await this.send(email, token);
     const [record] = (await this.listedBusinesses()).filter((r) => r.id === row.id);
     if (!record) throw invitationGone();
     return record;
@@ -150,7 +149,7 @@ export class InvitationsService {
         tx,
       );
     });
-    this.send(current.email, token);
+    await this.send(current.email, token);
     const [record] = (await this.listedBusinesses()).filter((r) => r.id === id);
     if (!record) throw invitationGone();
     return record;
@@ -398,12 +397,10 @@ export class InvitationsService {
     };
   }
 
-  /** Sends the email without waiting on it; a failure is recorded, and Resend sends a new link. */
-  private send(email: string, token: string): void {
+  /** Sends the email now, within HashiNet's daily share; past it, the inviter is told at once and resends tomorrow. */
+  private async send(email: string, token: string): Promise<void> {
     const link = `${this.config.frontendOrigin}/invite#token=${token}`;
-    void this.email
-      .send(businessInvitationEmail(email, link, letterheadOf(this.config)))
-      .catch(captureFailure);
+    await this.mail.sendNow(businessInvitationEmail(email, link, letterheadOf(this.config)));
   }
 }
 

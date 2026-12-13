@@ -5,6 +5,7 @@ import { AuthModule } from "./core/auth/auth.module.js";
 import type { AppConfig } from "./core/config/config.js";
 import { configModule } from "./core/config/config.module.js";
 import { DatabaseModule } from "./core/database/database.module.js";
+import { EmailModule } from "./core/email/email.module.js";
 import type { EmailSender } from "./core/email/email-sender.js";
 import { HealthController } from "./core/health/health.controller.js";
 import { BrandModule } from "./guest/brand/brand.module.js";
@@ -38,6 +39,7 @@ export function appModule(config: AppConfig, email: EmailSender | null): Dynamic
     imports: [
       configModule(config, email),
       DatabaseModule,
+      EmailModule,
       MobileMoneyModule,
       SmsModule,
       AuditModule,
