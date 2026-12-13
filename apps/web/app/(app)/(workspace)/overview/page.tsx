@@ -57,6 +57,7 @@ export default function OverviewPage() {
  */
 function BusinessOverview() {
   const { me } = useSession();
+  const can = useCan();
   const { shown, filter } = useVenues();
   const venueId = filter === "all" ? "" : filter;
   const today = useLoad(
@@ -86,7 +87,10 @@ function BusinessOverview() {
   }
   if (!today.data || !routers.data) return <Head title="Overview" sub={sub} />;
 
-  if (serving.length === 0) return <SettingUp sub={sub} />;
+  if (serving.length === 0) {
+    // The owner's welcome and steps are theirs; whoever sells there waits for the router.
+    return can("onboarding.read") ? <SettingUp sub={sub} /> : <WaitingForRouter sub={sub} />;
+  }
   if (me.active.role === "venue_operator") {
     return <OperatorToday today={today.data} routers={inView} sub={sub} venue={one} />;
   }
@@ -291,6 +295,25 @@ function OperatorToday({
 const routerDetail = (r: RouterRecord) =>
   [r.model, r.rosVersion ? `RouterOS ${r.rosVersion}` : null].filter(Boolean).join(" · ") || r.name;
 
+/** Before any router serves, for whoever sells there: nothing to do until it is set up. */
+function WaitingForRouter({ sub }: { sub: string }) {
+  const { shown } = useVenues();
+  const place = shown.length === 1 && shown[0] ? shown[0].name : "your venue";
+  return (
+    <>
+      <Head title="Overview" sub={sub} />
+      <ProtectNotice />
+      <Panel title="Not selling yet">
+        <p className="muted">
+          A voucher sold now couldn&apos;t be used at {place}, so selling starts once its router is
+          set up. HashiNet&apos;s team and your manager arrange it; there is nothing for you to do
+          meanwhile.
+        </p>
+      </Panel>
+    </>
+  );
+}
+
 /**
  * Before any router serves (prototype `ownerSettingUp`): the steps to guests getting online, the
  * current one open beside them, and what the owner can get ready meanwhile. No figures yet.
@@ -313,7 +336,7 @@ function SettingUp({ sub }: { sub: string }) {
     <>
       <Head
         title={`Karibu, ${first}`}
-        sub={venue ? `${venue.name} is created. Four steps and your guests are online.` : sub}
+        sub={venue ? `${venue.name} is created. Three steps and your guests are online.` : sub}
       />
       <ProtectNotice />
       {onboarding.error ? <LoadFailed error={onboarding.error} retry={onboarding.reload} /> : null}

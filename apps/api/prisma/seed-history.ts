@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "../src/generated/prisma/client.js";
+import { Prisma, type PrismaClient } from "../src/generated/prisma/client.js";
 
 /**
  * Invented history for a business, so Analytics and the venue pages are seen at full density:
@@ -12,6 +12,7 @@ export async function seedHistory(
   now = new Date(),
 ): Promise<void> {
   if ((await db.payment.count({ where: { providerReference: { startsWith: "SEED-" } } })) > 0) {
+    await voucherEachSale(db, now);
     return;
   }
   const packages = await db.package.findMany({
@@ -105,4 +106,27 @@ export async function seedHistory(
   }
   await db.payment.createMany({ data: payments });
   await db.wifiSession.createMany({ data: sessions });
+  await voucherEachSale(db, now);
+}
+
+/**
+ * A voucher for each invented sale, as a real sale has one: its code from the sale's number (`9` and
+ * eleven digits, never a code the app makes), used once its time ran out. Safe to run again.
+ */
+async function voucherEachSale(db: PrismaClient, now: Date): Promise<void> {
+  const code = Prisma.sql`'9' || lpad(substring(p.provider_reference from 6), 11, '0')`;
+  await db.$executeRaw`
+    INSERT INTO vouchers (package_id, venue_id, code, status, duration_minutes, price_tsh,
+                          activated_at, expires_at, created_at, updated_at)
+    SELECT p.package_id, p.venue_id, ${code},
+           (CASE WHEN p.paid_at + make_interval(mins => k.duration_minutes) < ${now}
+                 THEN 'used' ELSE 'active' END)::voucher_status,
+           k.duration_minutes, p.amount_tsh, p.paid_at,
+           p.paid_at + make_interval(mins => k.duration_minutes), p.paid_at, p.paid_at
+    FROM payments p JOIN packages k ON k.id = p.package_id
+    WHERE p.provider_reference LIKE 'SEED-%' AND p.voucher_id IS NULL
+    ON CONFLICT (code) DO NOTHING`;
+  await db.$executeRaw`
+    UPDATE payments p SET voucher_id = v.id FROM vouchers v
+    WHERE p.provider_reference LIKE 'SEED-%' AND p.voucher_id IS NULL AND v.code = ${code}`;
 }

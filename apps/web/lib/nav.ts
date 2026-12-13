@@ -1,5 +1,6 @@
 import type { Me, MembershipRole, VenueRecord } from "@hashinet/types";
 import type { IconName } from "@/components/ui/icons";
+import { Whose } from "./words";
 
 interface NavLink {
   href: string;
@@ -127,7 +128,7 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
     ...(can("router.read")
       ? venues.map((v) => ({
           href: `/venues/${v.id}/router`,
-          label: one ? "Routers" : `${v.name}'s router`,
+          label: one ? "Routers" : Whose(v.name, "router"),
         }))
       : []),
     ...(can("device.read") ? [{ href: "/devices", label: "Devices" }] : []),

@@ -272,3 +272,15 @@ describe("defaults", () => {
     expect(warnings.join(" ")).toContain("192.168.0.1");
   });
 });
+
+describe("the script's steps", () => {
+  test("are numbered in order, with no gap where an optional step is left out", () => {
+    const numbers = (script: string) =>
+      [...script.matchAll(/^# (\d+)\. /gm)].map((m) => Number(m[1]));
+    const plain = numbers(build().script);
+    expect(plain).toEqual(plain.map((_, i) => i + 1));
+    const withPassword = numbers(build({ adminPassword: "a long admin password" }).script);
+    expect(withPassword).toEqual(withPassword.map((_, i) => i + 1));
+    expect(withPassword.length).toBe(plain.length + 1);
+  });
+});

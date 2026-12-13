@@ -13,6 +13,7 @@ import { calendarDay, dayName } from "./dates";
 import { formatDuration } from "./duration";
 import { tsh } from "./money";
 import { ROLE_NAME } from "./nav";
+import { Whose, whose } from "./words";
 
 /** How each kind reads in a list's Kind column and filter. */
 export const KIND_NAME: Record<IssueKind, string> = {
@@ -70,9 +71,9 @@ export function issueTitle(i: IssueRecord): string {
     case "router_setup":
       return `${i.router?.name ?? "A router"} ${open ? "needs" : "needed"} setting up again`;
     case "venue_package":
-      return open ? `Confirm ${venue}'s package` : `${venue}'s package was agreed`;
+      return open ? `Confirm ${whose(venue, "package")}` : `${Whose(venue, "package")} was agreed`;
     case "venue_setup":
-      return open ? `Set up ${venue}'s router` : `${venue} was set up`;
+      return open ? `Set up ${whose(venue, "router")}` : `${venue} was set up`;
     case "bill_due":
       return !open
         ? "HashiNet's bill was paid"

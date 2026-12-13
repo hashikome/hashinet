@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 /* The prototype's own icon set (prototypes/hearth-design/prototype/ui.js), 24px grid, 1.8 stroke. */
 const ICONS = {
   overview: `<path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z"/>`,
@@ -82,10 +86,19 @@ export function BusinessMark({
   logoUrl?: string | null;
   size?: number;
 }) {
-  if (logoUrl) {
+  // A logo that fails to load (its file gone) shows the initial, never a broken image.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (logoUrl && failed !== logoUrl) {
     return (
       // biome-ignore lint/performance/noImgElement: the business's uploaded logo, served by the API
-      <img className="mark biz-logo" src={logoUrl} alt="" width={size} height={size} />
+      <img
+        className="mark biz-logo"
+        src={logoUrl}
+        alt=""
+        width={size}
+        height={size}
+        onError={() => setFailed(logoUrl)}
+      />
     );
   }
   return (

@@ -244,7 +244,9 @@ export function Agreed({ onboarding: o }: { onboarding: VenueOnboarding }) {
           o.agreed.note ?? "",
         ]
           .filter(Boolean)
-          .join(" · ")}
+          .join(" · ")
+          // Staff without the money see the line from its setup day: it still starts a sentence.
+          .replace(/^./, (c) => c.toUpperCase())}
       </p>
     </Panel>
   );

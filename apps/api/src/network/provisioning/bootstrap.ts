@@ -155,7 +155,7 @@ function radioLines(ssid: string): string[] {
     when(`type~"^wlan"`, run(legacyCmd, "/interface wireless")),
     when(`type="wifi"`, run(wifiCmd, "/interface wifi")),
     when(`type="wifiwave2"`, run(wave2Cmd, "/interface wifiwave2")),
-    `:if ([:len [/interface find where type~"^(wlan|wifi)"]] = 0) do={:put "No radio on this board. The hotspot must run on an ethernet or bridge interface - set Hotspot Interface on the router form."}`,
+    `:if ([:len [/interface find where type~"^(wlan|wifi)"]] = 0) do={:put "No radio on this board. The hotspot must run on an ethernet or bridge interface - set its Hotspot port on the router's page in HashiNet."}`,
     `:if ([:len [/interface find where type~"^(wlan|wifi)" disabled=yes]] > 0) do={:put "Radio is still disabled - enable it by hand, then run Set up."}`,
   ];
 }
@@ -304,8 +304,13 @@ export function buildBootstrapScript(input: BootstrapInput): BootstrapScript {
     `/ping 8.8.8.8 count=3`,
   );
 
+  // Steps are numbered as they come: optional ones (the admin password, the tunnel) leave no gap.
+  let step = 0;
+  const numbered = lines.map((l) =>
+    /^# \d+\. /.test(l) ? l.replace(/^# \d+\./, `# ${++step}.`) : l,
+  );
   return {
-    script: `${lines.join("\n")}\n`,
+    script: `${numbered.join("\n")}\n`,
     warnings,
     resolved: {
       routerName,

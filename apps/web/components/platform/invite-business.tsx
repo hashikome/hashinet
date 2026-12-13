@@ -40,8 +40,8 @@ export function InviteBusinessDialog({
     <Dialog label="Invite a business" onClose={onClose}>
       <h2>Invite a business</h2>
       <p className="muted">
-        Its owner opens the invitation, gives their details and the first venue, then chooses a
-        password. Nothing is created until they do.
+        Its owner opens the invitation, gives their details and the first venue, then creates a
+        passkey or a password. Nothing is created until they do.
       </p>
       <form className="form" onSubmit={send} noValidate>
         <Field

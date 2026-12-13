@@ -195,7 +195,7 @@ async function hotspotInterfaceCheck(
       ...base,
       status: "fail",
       detail: "No hotspot interface could be settled on.",
-      fix: planError ?? "Set the Hotspot Interface field on the router.",
+      fix: planError ?? "Set the Hotspot port on the router's page.",
     };
   }
 

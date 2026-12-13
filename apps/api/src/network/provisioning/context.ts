@@ -232,9 +232,9 @@ export function resolveHotspotInterface(router: HotspotPlanInput, profile: Route
     const found = interfaces.find((i) => i.name === explicit);
     if (!found) {
       throw new Error(
-        `Hotspot interface "${explicit}" does not exist on this router. ` +
-          `Available interfaces: ${candidates()}. Fix the Hotspot Interface field on the ` +
-          `router, or clear it to auto-detect the radio.`,
+        `Hotspot port "${explicit}" does not exist on this router. ` +
+          `Available ports: ${candidates()}. Fix the Hotspot port on the router's page, ` +
+          `or clear it to find the radio by itself.`,
       );
     }
     // A disabled *radio* is fine — the `hotspot-radio-enabled` step turns it on, and refusing

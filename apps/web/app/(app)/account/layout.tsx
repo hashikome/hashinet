@@ -27,7 +27,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
         actions={
           gated ? null : (
             <ButtonLink href={homeOf(me)}>
-              Back to {me.active.scope === "platform" ? "Businesses" : "Overview"}
+              Back to {homeOf(me) === "/issues" ? "Issues" : "Overview"}
             </ButtonLink>
           )
         }

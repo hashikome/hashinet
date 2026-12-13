@@ -60,9 +60,16 @@ export default function RouterPage({ params }: { params: Promise<{ id: string }>
     ]);
     return { venue, router: routers[0] ?? null };
   }, [venueId]);
-  const crumb = can("business.read") ? (
+  // Where the menu has it: under Venues, then its venue.
+  const venueName = data.data?.venue.name ?? null;
+  const crumb = can("venue.list") ? (
     <>
-      <Link href="/businesses">Businesses</Link> /
+      <Link href="/venues">Venues</Link> /{" "}
+      {venueName ? (
+        <>
+          <Link href={`/venues/${venueId}`}>{venueName}</Link> /
+        </>
+      ) : null}
     </>
   ) : undefined;
 
