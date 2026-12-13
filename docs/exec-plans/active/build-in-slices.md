@@ -704,7 +704,11 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - finding 20 (a refund against whoever paid it out) was already the API's rule, pinned by the
     refunds test; the walkthrough's reading of TSh 0 didn't reproduce on the same data.
   - [x] (2026-12-13) Implemented on the local branch; `bun run verify` and 254/254 integration.
-  - [ ] Reviewed (finish-work), screens checked, released, and accepted live.
+  - [x] (2026-12-13) Reviewed (finish-work: code and security, findings fixed); the invitations' limits
+    added after ntumie's model; released: `main` at 7f5d145, release run 49144182831 green, production's
+    web serving it; handbook 0d9aba2 published.
+  - [ ] Screens checked at 1440, 768 and 390 (no browser this session), and accepted live: a refunded
+    voucher off Sales, Payments' Due now and Overdue now, the owner's Billing with its payments.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
