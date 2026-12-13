@@ -38,19 +38,17 @@ export async function documentNumber(
 /** A month's invoice is due on this day of the next month; a one-off charge 7 days after it. */
 const MONTH_DUE_DAY = 7;
 const CHARGE_DUE_DAYS = 7;
+/** The days an owner has to pay a month's invoice that went out after the 1st. */
+const LATE_MONTH_DUE_DAYS = 7;
 /**
- * A month's invoice is due on the 7th of the month after, or 7 days after it is issued if it goes out
- * later (a run missed while the API was down), so an owner always has a week to pay (Paul, 8 December 2026).
+ * A month's invoice is due on the 7th of the month after, or a week after it is issued if it goes out
+ * later (a run missed while the API was down), so an owner always has a week to pay.
  */
 export function monthDueOn(period: string, now: Date): string {
-  const seventh = `${nextMonth(period).slice(0, 8)}${String(MONTH_DUE_DAY).padStart(2, "0")}`;
+  const first = nextMonth(period);
   const issued = businessDayOf(now);
-  // Out on the 1st, as the run means it to be: the 7th. Any later: a week from the day it went out.
-  if (issued <= nextMonth(period)) return seventh;
-  const aWeek = addDays(issued, CHARGE_DUE_DAYS);
-  // Days as YYYY-MM-DD compare as text: the later of the two.
-  if (aWeek > seventh) return aWeek;
-  return seventh;
+  if (issued > first) return addDays(issued, LATE_MONTH_DUE_DAYS);
+  return `${first.slice(0, 8)}${String(MONTH_DUE_DAY).padStart(2, "0")}`;
 }
 
 /** HashiNet bills from November 2026, the first month its fees ran; no earlier month is invoiced. */

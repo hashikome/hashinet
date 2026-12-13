@@ -299,8 +299,6 @@ model RateLimit {
   @@map("rate_limits")
 }
 
-/// How many password-reset emails were sent to one person in the current window, whatever
-/// address asked: the per-person limit Better Auth's per-IP limits cannot give.
 /// HashiNet's own emails sent on one business day (Africa/Dar_es_Salaam): its share of the shared Resend
 /// account's daily limit, so sign-in mail always has room (workspace backlog/messaging-delivery.md).
 model EmailDay {
@@ -314,6 +312,8 @@ model EmailDay {
 model HeldEmail {
   id        String   @id @db.Uuid
   recipient String
+  /// Sent only while the recipient is still an active owner of this business; null for anyone.
+  ownerOf   String?  @map("owner_of") @db.Uuid
   subject   String
   text      String
   html      String
@@ -323,6 +323,8 @@ model HeldEmail {
   @@map("held_emails")
 }
 
+/// How many password-reset emails were sent to one person in the current window, whatever
+/// address asked: the per-person limit Better Auth's per-IP limits cannot give.
 model PasswordResetBudget {
   userId          String   @id @map("user_id") @db.Uuid
   windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(3)

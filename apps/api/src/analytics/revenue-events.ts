@@ -12,7 +12,7 @@ import { Prisma } from "../generated/prisma/client.js";
  *
  * `actor_id` is the membership that sold it or refunded it; null for a guest's own purchase.
  * `refunded` marks a sale since refunded. Sums over it are net sales; a count of vouchers sold counts
- * the sales not refunded (a refunded voucher is no sale, Paul, 8 December 2026), so a refund made in a
+ * the sales not refunded (a refunded voucher is no sale), so a refund made in a
  * later period takes the sale off its own period and a count is never below nothing.
  */
 export const REVENUE_EVENTS = Prisma.sql`

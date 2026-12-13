@@ -31,7 +31,7 @@ export class OwnerMail {
     });
     const letterhead = letterheadOf(this.config);
     for (const o of owners) {
-      void this.mail.notify(build(o.user.email, letterhead)).catch(captureFailure);
+      void this.mail.notify(build(o.user.email, letterhead), businessId).catch(captureFailure);
     }
   }
 }

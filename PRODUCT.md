@@ -176,8 +176,8 @@ monthly, on net sales.
 
 Analytics has Usage and Sales over one period, last, current or chosen dates, by the Dar es Salaam
 day: devices, returning devices, sessions, their length and data, and peak hours over all 24 hours
-from the sessions the routers report; takings, vouchers sold, the average sale, takings by venue and what guests buy,
-from the same sales Payments counts. Owners and managers see their venues; HashiNet's team sees
+from the sessions the routers report; takings, vouchers sold (a refunded voucher is no sale), what was refunded, the average sale, takings by
+venue and what guests buy, from the same sales Payments counts. Owners and managers see their venues; HashiNet's team sees
 usage everywhere and sales across businesses with its fees by each business's own terms.
 
 A venue sells only while one of its routers serves guests: set up, reachable and with its own
@@ -199,7 +199,9 @@ are invited by email, only to roles below the inviter's own: HashiNet's staff fr
 business's members from its People page. A business manages its people's memberships (invites,
 roles, removal), never their accounts; every account across the platform is auth's console
 (ADR-0018, 10). Sensitive actions,
-invitations and role changes are audited.
+invitations and role changes are audited. HashiNet sends at most 10 of its own emails a day (its share
+of the email account the sign-in service also uses): past it an invitation is refused, to send again
+tomorrow, and billing notices wait for the next day; password resets are never held.
 
 Everything that needs someone is an issue in its workspace's Issues: a router that stopped serving,
 a venue's package, a venue's setup. Someone claims it (or acting first does), releases it, or hands
@@ -251,7 +253,8 @@ real payment and a real message (M8).
 HashiNet invoices each business on the 1st for the month before, in Dar es Salaam: each venue's
 net sales at 5%, and 2.5% on the part above TSh 2,000,000 a month, with at least TSh 5,000 a month
 a serving venue from its first full month after setup, prorated by the days a router served it
-(ADR-0013, 3). Invoices are due on the 7th and emailed to the owner; a venue's package is invoiced
+(ADR-0013, 3). A month's invoice is due on the 7th, or a week after it went out when it went out later, and is
+emailed to the owner; a venue's package is invoiced
 when it is confirmed, due 7 days later. Each business keeps the terms it was added with; the
 platform admin sets those new businesses start with, and where businesses pay, on Fees. HashiNet's
 admin or a manager records what arrives, by mobile money, bank transfer or cash: on an invoice it

@@ -65,7 +65,7 @@ export class AnalyticsReports {
       venues.map((v) => v.id),
     );
     // One pass: the totals, each package's and each venue's.
-    // A refunded voucher is no sale (Paul, 8 December 2026): only sales not refunded count.
+    // A refunded voucher is no sale: only sales not refunded count.
     let take = 0;
     let keptCents = 0;
     let vouchers = 0;
@@ -117,6 +117,8 @@ export class AnalyticsReports {
       vouchersPerDay: Math.round(vouchers / days),
       refunded,
       refundedTsh: money(refundedCents),
+      // The venues' total, as its own share: all of something, or nothing.
+      venuesTotalShare: shareOf(take, take),
       // What a kept voucher brought in, to the nearest shilling.
       averageSaleTsh: vouchers > 0 ? money(Math.round(keptCents / vouchers / 100) * 100) : null,
       bestSeller: best && best.vouchers > 0 ? { name: best.name, vouchers: best.vouchers } : null,

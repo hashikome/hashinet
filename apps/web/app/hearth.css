@@ -142,7 +142,7 @@ ul {
   text-decoration: none;
   border-radius: var(--r-s);
 }
-/* A logo that links home shows only the pointer on hover (the owner's rule for every product). */
+/* A logo that links home shows only the pointer on hover. */
 .brand-name {
   font-weight: 700;
   font-size: 16.5px;

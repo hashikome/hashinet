@@ -363,18 +363,16 @@ describe("a business's team", () => {
   test("past HashiNet's emails for the day, an invitation is refused at once and nothing is written", async () => {
     const { c } = await staff("admin");
     // The test app sends no real mail, so it counts no share; this one counts it, with today used up.
-    Object.assign(api.app.get(ProductMail), { share: DAILY_PRODUCT_EMAILS });
     await t.db.emailDay.create({
       data: {
         day: new Date(`${businessDayOf(new Date())}T00:00:00Z`),
         sent: DAILY_PRODUCT_EMAILS,
       },
     });
-    const refused = await c.request("POST", "/api/team/invitations", {
-      email: "asha@example.com",
-      role: "manager",
-    });
-    Object.assign(api.app.get(ProductMail), { share: null });
+    Object.assign(api.app.get(ProductMail), { share: DAILY_PRODUCT_EMAILS });
+    const refused = await c
+      .request("POST", "/api/team/invitations", { email: "asha@example.com", role: "manager" })
+      .finally(() => Object.assign(api.app.get(ProductMail), { share: null }));
     expect(refused.status).toBe(429);
     expect(refused.body).toMatchObject({
       code: "EMAIL_LIMIT",

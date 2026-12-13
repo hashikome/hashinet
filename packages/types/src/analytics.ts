@@ -143,6 +143,8 @@ export interface SalesReport {
   /** Vouchers refunded in the period, and what went back. */
   refunded: number;
   refundedTsh: DecimalString;
+  /** The share the venues' total row shows: 100, or null with no takings. */
+  venuesTotalShare: number | null;
   /** Over the period's days so far: what "a day on average" says. */
   takingsPerDayTsh: DecimalString;
   vouchersPerDay: number;

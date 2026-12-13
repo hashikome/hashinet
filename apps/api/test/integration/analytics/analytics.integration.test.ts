@@ -154,7 +154,7 @@ describe("sales", () => {
   test("October by the Dar es Salaam day: net of refunds, by venue and package", async () => {
     const c = await owner();
     const { home, day } = await october(null);
-    // A refund made in October nets out of its takings, and its voucher is no sale (Paul, 8 December 2026).
+    // A refund made in October nets out of its takings, and its voucher is no sale.
     const sold = await t.db.payment.findFirstOrThrow({
       where: { venueId: home.id, provider: "cash" },
     });

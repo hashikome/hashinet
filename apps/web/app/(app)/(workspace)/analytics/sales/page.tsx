@@ -116,7 +116,7 @@ function BusinessSales() {
                     "Total",
                     r.vouchers,
                     tsh(r.takingsTsh),
-                    Number(r.takingsTsh) > 0 ? "100%" : "–",
+                    r.venuesTotalShare === null ? "–" : `${r.venuesTotalShare}%`,
                   ]}
                 />
               </Panel>

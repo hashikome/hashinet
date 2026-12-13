@@ -29,9 +29,15 @@ export type BillSettled =
   | { by: "payment"; amountTsh: number; invoices: string[] }
   | { by: "correction"; what: string };
 
-/** "1,500 for INV-…": what a payment paid, one invoice or several, oldest first. */
+/** "A, B and C". */
+function listed(items: string[]): string {
+  if (items.length < 2) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/** What a payment paid and the invoices it settled, oldest first. */
 const paidWhat = (s: { amountTsh: number; invoices: string[] }) =>
-  `HashiNet recorded your payment of ${tsh(s.amountTsh)} for ${s.invoices.length > 1 ? `${s.invoices.slice(0, -1).join(", ")} and ${s.invoices.at(-1)}` : (s.invoices[0] ?? "your bill")}`;
+  `HashiNet recorded your payment of ${tsh(s.amountTsh)} for ${listed(s.invoices)}`;
 
 const REASON: Record<ServiceAccessReason, string> = {
   payment_overdue: "a payment is overdue",

@@ -35,6 +35,15 @@ export class ProductMail {
     @Inject(EMAIL_SHARE) private readonly share: number | null,
   ) {}
 
+  /** Whether `email` is still an active owner of `businessId`. */
+  private async stillOwner(email: string, businessId: string): Promise<boolean> {
+    const found = await this.db.membership.findFirst({
+      where: { businessId, role: "owner", status: "active", user: { email } },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
   /** Takes one email from today's share, atomically; false when it is used up. */
   private async take(now: Date): Promise<boolean> {
     if (this.share === null) return true;
@@ -47,8 +56,12 @@ export class ProductMail {
     return rows.length > 0;
   }
 
-  /** A notice: sent now if today has room, held otherwise. A failure to send is reported, not fatal. */
-  async notify(message: EmailMessage, now = new Date()): Promise<void> {
+  /**
+   * A notice: sent now if today has room, held otherwise. `ownerOf` names the business whose owner it
+   * is for: held, it goes out only if the recipient is still an active owner there when released. A
+   * failure to send is reported, not fatal.
+   */
+  async notify(message: EmailMessage, ownerOf: string | null, now = new Date()): Promise<void> {
     if (await this.take(now)) {
       await this.sender.send(message).catch(captureFailure);
       return;
@@ -57,6 +70,7 @@ export class ProductMail {
       data: {
         id: Bun.randomUUIDv7(),
         recipient: message.to,
+        ownerOf,
         subject: message.subject,
         text: message.text,
         html: message.html,
@@ -67,11 +81,12 @@ export class ProductMail {
   /**
    * For what someone is waiting on: takes one email from today's share before anything is written, or
    * refuses with MailLimitReached, so a refusal leaves nothing behind (no invitation nobody received).
-   * Returns the send that uses it.
+   * Returns the send that uses it; a failure to send is reported, not fatal, as what was written stays
+   * listed to send again.
    */
   async reserve(now = new Date()): Promise<(message: EmailMessage) => Promise<void>> {
     if (!(await this.take(now))) throw new MailLimitReached();
-    return (message) => this.sender.send(message);
+    return (message) => this.sender.send(message).catch(captureFailure);
   }
 
   /** Sends held notices, oldest first, while today has room; the hourly job calls it. */
@@ -79,8 +94,15 @@ export class ProductMail {
     let sent = 0;
     for (;;) {
       const next = await this.db.heldEmail.findFirst({ orderBy: { createdAt: "asc" } });
-      if (!next || !(await this.take(now))) return sent;
-      await this.db.heldEmail.delete({ where: { id: next.id } });
+      if (!next) return sent;
+      // Removed before it is sent, so another instance releasing at once never sends it twice.
+      const { count } = await this.db.heldEmail.deleteMany({ where: { id: next.id } });
+      if (count === 0) continue;
+      if (next.ownerOf !== null && !(await this.stillOwner(next.recipient, next.ownerOf))) continue;
+      if (!(await this.take(now))) {
+        await this.db.heldEmail.create({ data: next });
+        return sent;
+      }
       await this.sender
         .send({ to: next.recipient, subject: next.subject, text: next.text, html: next.html })
         .catch(captureFailure);

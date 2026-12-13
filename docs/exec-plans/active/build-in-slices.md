@@ -688,6 +688,22 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     walked locally as a platform manager (a credit and a void on seeded data), screens checked at
     1440, 768 and 390; `bun run verify` and 251/251 integration.
   - [ ] Released, and accepted live: the owner's TSh 25 test invoice voided with its reason.
+- [ ] Money fixes and the email share (the walkthrough of 8 December 2026, findings 20, 26, 29, 30,
+  32–37; the email share decided 13 December 2026), on the local branch `money-fixes`:
+  - HashiNet's own email within its daily share (`ProductMail`, 10 a day through Resend; `email_days`,
+    `held_emails`): notices held and sent next day by an hourly job, invitations take their email
+    before anything is written or are refused (429 `EMAIL_LIMIT`); password resets uncounted;
+  - a late month invoice is due a week after it went out (ADR-0013, 6);
+  - analytics count only sales not refunded, in the period sold (Sales, Today, each venue's), with the
+    period's refunds as their own line; the average over kept sales, to the shilling; a share of
+    nothing "–";
+  - the paid email names the amount and the invoices; the owner's Billing says Nothing due and lists
+    the payments to HashiNet (`BillingAccount.payments`); Payments: Open while a venue serves, Due now
+    and Overdue now from any month, the minimum in the note; the logo without a hover highlight;
+  - finding 20 (a refund against whoever paid it out) was already the API's rule, pinned by the
+    refunds test; the walkthrough's reading of TSh 0 didn't reproduce on the same data.
+  - [x] (2026-12-13) Implemented on the local branch; `bun run verify` and 254/254 integration.
+  - [ ] Reviewed (finish-work), screens checked, released, and accepted live.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on

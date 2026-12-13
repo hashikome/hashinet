@@ -7,7 +7,9 @@
   notices are held and sent, oldest first, once a new business day has room (an hourly job), and an
   invitation is refused at once, before anything is written (`EMAIL_LIMIT`, "HashiNet has sent its 10
   emails for today. Try again tomorrow.").
-  Password resets aren't counted. Migration `20261213120000_email_share` (`email_days`, `held_emails`).
+  Password resets aren't counted. A held notice to an owner goes out only if they are still an owner
+  when it is released. Migrations `20261213120000_email_share` (`email_days`, `held_emails`) and
+  `20261213173857_held_email_owner`.
 - A month's invoice that goes out late is due a week after it went out, never at once (ADR-0013, 6).
 - Sales: a refunded voucher is no sale: Vouchers sold (and Today's and each venue's sold) counts only
   sales not refunded, in the period they were sold, so a count is never below nothing; Takings says
