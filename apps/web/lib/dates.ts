@@ -43,6 +43,14 @@ export const weekday = (d: Date | string) =>
 /** A business day (YYYY-MM-DD) as an instant at its noon, for the formatters above. */
 export const calendarDay = (date: string) => `${date}T12:00:00+03:00`;
 
+/**
+ * A date field's day, written out under it: "Wednesday 9 December 2026". The browser's own field reads
+ * mm/dd/yyyy in an English (US) locale, and people in Tanzania write the day first (walkthrough
+ * finding 9). Empty for an empty field.
+ */
+export const writtenDay = (date: string) =>
+  date ? `${dayName(calendarDay(date))} ${date.slice(0, 4)}` : "";
+
 /** Today's business day, YYYY-MM-DD (en-CA formats dates that way). */
 export const todayIso = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());

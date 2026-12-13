@@ -4,7 +4,7 @@ import { BILL_PAYMENT_METHODS, type BillPaymentMethod, type InvoiceRecord } from
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { invoiceWhat, METHOD_NAME } from "@/lib/billing";
-import { todayIso as today } from "@/lib/dates";
+import { todayIso as today, writtenDay } from "@/lib/dates";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
 import { Dialog } from "../ui/dialog";
@@ -118,6 +118,7 @@ export function RecordPayment({
           label="Date received"
           id="pd"
           error={errors.receivedOn ? `The date ${errors.receivedOn}.` : undefined}
+          hint={writtenDay(receivedOn)}
         >
           <input
             id="pd"

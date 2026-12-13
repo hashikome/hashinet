@@ -16,7 +16,7 @@ import { RecordPayment } from "@/components/platform/record-payment";
 import { Icon } from "@/components/ui/icons";
 import { Button, Field } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { todayIso } from "@/lib/dates";
+import { todayIso, writtenDay } from "@/lib/dates";
 import { LINE_NAME, PLAN, setupDay } from "@/lib/issues";
 import { tsh } from "@/lib/money";
 import { ROLE_NAME } from "@/lib/nav";
@@ -321,6 +321,7 @@ export function ScheduleForm({
           label="Setup date"
           id="sd"
           error={errors.date ? `The date ${errors.date}.` : undefined}
+          hint={writtenDay(date)}
         >
           <input
             id="sd"
