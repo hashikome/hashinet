@@ -432,7 +432,7 @@ const GUIDES: Guide[] = [
       <>
         Open <b>Businesses</b> and tap <b>Invite a business</b>.
       </>,
-      "Enter the owner's email. The link in the email works once, for 72 hours.",
+      "Enter the owner's email. The link in the email expires in 72 hours.",
       "They give their details, the business and its first venue, then choose a password.",
     ],
     wrong: [

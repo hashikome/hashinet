@@ -146,7 +146,7 @@ describe("forgotten passwords", () => {
       /http:\/\/localhost:3006\/reset-password#token=[\w-]+&email=link%40example\.com/,
     );
     expect(mail.text + mail.html).not.toContain("evil.example");
-    expect(mail.text).toContain("It works once, for one hour.");
+    expect(mail.text).toContain("This link expires in one hour.");
   });
 
   test("a reset sets the password once, signs out everywhere, and says so by email", async () => {

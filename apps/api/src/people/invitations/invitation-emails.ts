@@ -2,7 +2,7 @@ import type { EmailMessage } from "../../core/email/email-sender.js";
 import { BLANK, composeEmail, type Letterhead } from "../../core/email/layout.js";
 import { INVITATION_HOURS } from "./invitation-token.js";
 
-const WORKS = `It works once, for ${INVITATION_HOURS} hours.`;
+const EXPIRES = `This invitation expires in ${INVITATION_HOURS} hours.`;
 
 /** The invitation to start a business on HashiNet. The link's fragment carries the token. */
 export function businessInvitationEmail(
@@ -22,7 +22,7 @@ export function businessInvitationEmail(
       ],
       paragraphs: [["Open the invitation to name your business and its first venue."]],
       action: { words: "Open the invitation", link },
-      after: WORKS,
+      after: EXPIRES,
       reason: "because HashiNet's team invited you to start a business.",
       note: "Not expecting it? Ignore this email: nothing is set up until you open the invitation.",
     },
@@ -60,7 +60,7 @@ export function memberInvitationEmail(
       lead: [`You've been invited to join ${team} as ${ROLE_WORDS[role] ?? role}.`],
       paragraphs: [["Open the invitation to give your name and choose how you'll sign in."]],
       action: { words: "Open the invitation", link },
-      after: WORKS,
+      after: EXPIRES,
       reason: `because you were invited to ${team} on HashiNet.`,
       note: "Not expecting it? Ignore this email: nothing changes until you open the invitation.",
     },

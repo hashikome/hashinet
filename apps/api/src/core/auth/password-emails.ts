@@ -11,7 +11,7 @@ export const RESET_LINK_MINUTES = 60;
 const resetLink = (token: string, email: string) =>
   `/reset-password#token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
 
-/** A security email: no unsubscribe. The link works once. */
+/** A security email: no unsubscribe. */
 export function passwordResetEmail(
   to: string,
   token: string,
@@ -22,12 +22,12 @@ export function passwordResetEmail(
     {
       ...BLANK,
       subject: "Reset your HashiNet password",
-      preview: "The link works once, for one hour.",
+      preview: "This link expires in one hour.",
       title: "Reset your password",
       lead: ["Someone asked to reset the password for this address on HashiNet."],
       paragraphs: [["Choose a new one from the link below."]],
       action: { words: "Choose a new password", link: resetLink(token, to) },
-      after: "It works once, for one hour.",
+      after: "This link expires in one hour.",
       reason: "because someone asked to reset the password for this address on HashiNet.",
       note: "If it wasn't you, ignore this email: your password stays as it is.",
     },

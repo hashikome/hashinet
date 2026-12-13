@@ -199,7 +199,7 @@ export function SignIn() {
       <AuthFrame>
         <h1>Reset your password</h1>
         <p className="lead">
-          We&apos;ll email a link to <b>{email}</b>. It works once, for one hour.
+          We&apos;ll email a link to <b>{email}</b>. It expires in one hour.
         </p>
         <form
           className="form"
