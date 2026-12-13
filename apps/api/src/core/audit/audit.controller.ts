@@ -134,7 +134,8 @@ export class AuditController {
 
   /**
    * Names for targets that have one, read now, so a renamed venue reads as it is called today.
-   * Devices, vouchers, sessions and payments stay unnamed: their names are MAC addresses and codes.
+   * Devices, vouchers, sessions and guests' payments stay unnamed: their names are MAC addresses and
+   * codes. Invoices and credit notes go by their numbers, a payment to HashiNet by what it settled.
    */
   private async labels(
     rows: { targetType: string; targetId: string | null }[],
@@ -144,28 +145,46 @@ export class AuditController {
       rows.flatMap((r) =>
         r.targetType === type && r.targetId !== null && UUID.test(r.targetId) ? [r.targetId] : [],
       );
-    const [venues, routers, packages, businesses, members] = await Promise.all([
-      this.db.venue.findMany({
-        where: { id: { in: ids("venue") } },
-        select: { id: true, name: true, businessId: true },
-      }),
-      this.db.router.findMany({
-        where: { id: { in: ids("router") } },
-        select: { id: true, name: true, venue: { select: { businessId: true } } },
-      }),
-      this.db.package.findMany({
-        where: { id: { in: ids("package") } },
-        select: { id: true, name: true, businessId: true },
-      }),
-      this.db.business.findMany({
-        where: { id: { in: ids("business") } },
-        select: { id: true, name: true },
-      }),
-      this.db.membership.findMany({
-        where: { id: { in: ids("membership") } },
-        select: { id: true, businessId: true, user: { select: { name: true } } },
-      }),
-    ]);
+    const [venues, routers, packages, businesses, members, invoices, notes, billPayments] =
+      await Promise.all([
+        this.db.venue.findMany({
+          where: { id: { in: ids("venue") } },
+          select: { id: true, name: true, businessId: true },
+        }),
+        this.db.router.findMany({
+          where: { id: { in: ids("router") } },
+          select: { id: true, name: true, venue: { select: { businessId: true } } },
+        }),
+        this.db.package.findMany({
+          where: { id: { in: ids("package") } },
+          select: { id: true, name: true, businessId: true },
+        }),
+        this.db.business.findMany({
+          where: { id: { in: ids("business") } },
+          select: { id: true, name: true },
+        }),
+        this.db.membership.findMany({
+          where: { id: { in: ids("membership") } },
+          select: { id: true, businessId: true, user: { select: { name: true } } },
+        }),
+        this.db.invoice.findMany({
+          where: { id: { in: ids("invoice") } },
+          select: { id: true, number: true, businessId: true },
+        }),
+        this.db.creditNote.findMany({
+          where: { id: { in: ids("credit_note") } },
+          select: { id: true, number: true, businessId: true },
+        }),
+        // A payment to HashiNet is named by the invoices it settled.
+        this.db.billPayment.findMany({
+          where: { id: { in: ids("bill_payment") } },
+          select: {
+            id: true,
+            businessId: true,
+            allocations: { select: { invoice: { select: { number: true } } } },
+          },
+        }),
+      ]);
     return new Map([
       ...venues.map((v) => [`venue:${v.id}`, { name: v.name, businessId: v.businessId }] as const),
       ...routers.map(
@@ -177,6 +196,25 @@ export class AuditController {
       ...businesses.map((b) => [`business:${b.id}`, { name: b.name, businessId: b.id }] as const),
       ...members.map(
         (m) => [`membership:${m.id}`, { name: m.user.name, businessId: m.businessId }] as const,
+      ),
+      ...invoices.map(
+        (i) => [`invoice:${i.id}`, { name: i.number, businessId: i.businessId }] as const,
+      ),
+      ...notes.map(
+        (n) => [`credit_note:${n.id}`, { name: n.number, businessId: n.businessId }] as const,
+      ),
+      ...billPayments.map(
+        (p) =>
+          [
+            `bill_payment:${p.id}`,
+            {
+              name: p.allocations
+                .map((a) => a.invoice.number)
+                .sort()
+                .join(", "),
+              businessId: p.businessId,
+            },
+          ] as const,
       ),
     ]);
   }

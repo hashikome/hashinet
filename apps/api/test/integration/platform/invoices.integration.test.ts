@@ -526,6 +526,13 @@ describe("a business's account and the platform's Payments", () => {
       method: "bank_transfer",
       reference: "",
     });
+    // The audit log names the payment by the invoices it settled, oldest first.
+    const logged = (await asha.request("GET", "/api/audit?kind=sales")).body as {
+      entries: { action: string; target: { label: string | null } }[];
+    };
+    expect(logged.entries.find((e) => e.action === "billing.payment")?.target.label).toMatch(
+      /^INV-\d{4}-\d{2}-\d{4}, INV-\d{4}-\d{2}-\d{4}$/,
+    );
     const again = (await asha.request("GET", "/api/billing/overview?from=2026-11&to=2026-11"))
       .body as BillingOverview;
     expect(again.rows.find((r) => r.businessId === businessId)).toMatchObject({

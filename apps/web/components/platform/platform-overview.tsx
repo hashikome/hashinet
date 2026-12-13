@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { didOf, targetOf, whoOf } from "@/lib/audit";
-import { clock, dayName } from "@/lib/dates";
+import { clock, dayName, when } from "@/lib/dates";
 import { issueTitle } from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useCan, useSession } from "@/lib/session";
@@ -169,7 +169,7 @@ export function PlatformOverviewPage() {
                       <b>{whoOf(e)}</b> {didOf(e)}
                       <span className="au-target"> · {targetOf(e)}</span>
                     </span>
-                    <time className="au-t">{clock(e.createdAt)}</time>
+                    <time className="au-t">{when(e.createdAt)}</time>
                   </Link>
                 </li>
               ))}

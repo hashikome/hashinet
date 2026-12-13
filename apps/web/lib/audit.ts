@@ -84,6 +84,15 @@ const KIND: Record<string, string> = {
   portal: "The portal",
   user: "Their account",
   voucher_batch: "A batch of vouchers",
+  bill_payment: "A payment to HashiNet",
+  invoice: "An invoice",
+  credit_note: "A credit note",
+  payment_way: "A way to be paid",
+  package: "A package",
+  membership: "A person",
+  router: "A router",
+  venue: "A venue",
+  business: "A business",
 };
 
 export const targetOf = (e: AuditEntry) => e.target.label ?? KIND[e.target.type] ?? e.target.type;

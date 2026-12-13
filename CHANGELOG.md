@@ -6,6 +6,9 @@
   menu's first entry: open issues at the top, devices online, businesses, venues and routers, the three
   businesses to look at first (`GET /api/businesses/overview`, `platform.overview`), the latest
   activity, and Invite a business (the dialog shared with Businesses). Operators still start at Issues.
+- The Audit log names invoices and credit notes by their numbers and a payment to HashiNet by the
+  invoices it settled, where it read `bill_payment`; other targets without a name read as their kind.
+  Recent activity shows the day with the time.
 - HashiNet's own email keeps within its daily share of the shared Resend account (10 a UTC day, as
   every product counts, so the sign-in service's codes always have room; workspace
   backlog/messaging-delivery.md). Invitations may use 6 of the 10 and one business 3, so billing notices
