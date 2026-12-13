@@ -87,5 +87,9 @@ describe("analytics periods", () => {
     expect(hours.buckets[18]).toMatchObject({ past: true, complete: false });
     const ninety = periodOf(q({ period: "90d", show: "month" }), NOW);
     expect(ninety.buckets.map((b) => b.complete)).toEqual([false, true, true, false]);
+    // Only the month still going is "so far"; the first, cut by the period, is just part of one.
+    expect(ninety.buckets.map((b) => b.running)).toEqual([false, false, false, true]);
+    expect(hours.buckets[18]?.running).toBe(true);
+    expect(hours.buckets[17]?.running).toBe(false);
   });
 });

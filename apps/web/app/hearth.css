@@ -1832,12 +1832,14 @@ pre.csv {
   font-size: 15px;
   line-height: 1.55;
 }
+/* The signature sits on the page's own colour, so the arc passes behind it, never across its words. */
 .g-strip {
   position: relative;
   margin-top: auto;
   padding: 14px 20px 18px;
   font-size: 13px;
   color: var(--g-muted);
+  background: var(--g-bg);
 }
 /* The camera: the printed voucher held up to it, its QR code in the square, the rest running off under
    the dimming. The scrim is the camera's dimming, not depth. */

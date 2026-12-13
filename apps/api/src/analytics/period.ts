@@ -184,6 +184,7 @@ export function periodOf(query: PeriodQuery, now: { day: string; hour: number })
       ...b,
       past: past(b),
       complete: past(b) && whole(b, show) && finished(b),
+      running: past(b) && !finished(b),
     })),
   };
 }

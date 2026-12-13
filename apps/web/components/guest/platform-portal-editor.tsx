@@ -202,7 +202,7 @@ export function PlatformPortalEditor({
             }}
           >
             <fieldset className="plain form" disabled={!manage}>
-              <Wording content={content} set={set} errors={errors} />
+              <Wording content={content} set={set} errors={errors} sellsOnline venueName={null} />
             </fieldset>
             {manage ? (
               <div className="form-save actions">

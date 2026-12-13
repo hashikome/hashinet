@@ -121,9 +121,15 @@ export interface AnalyticsPeriod {
   show: AnalyticsShow;
   /**
    * `complete` is false for a bucket its figure covers only part of: a week or month the period
-   * cuts short, or today, or this hour. The chart draws the line to it as "so far".
+   * cuts short, or today, or this hour; `running` for the one still going, which is "so far".
    */
-  buckets: { start: string; last: BusinessDay; past: boolean; complete: boolean }[];
+  buckets: {
+    start: string;
+    last: BusinessDay;
+    past: boolean;
+    complete: boolean;
+    running: boolean;
+  }[];
 }
 
 /** A chart's values, one per bucket of the period; null after today. */

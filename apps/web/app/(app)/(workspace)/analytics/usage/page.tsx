@@ -16,7 +16,7 @@ import {
 import { LineChart } from "@/components/ui/chart";
 import { Figs, Head, Panel, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { dataSize } from "@/lib/data-size";
+import { count, dataSize } from "@/lib/data-size";
 import { hoursAndMinutes } from "@/lib/duration";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useSession } from "@/lib/session";
@@ -53,8 +53,8 @@ function Usage() {
         <>
           <Figs
             items={[
-              ["Devices", r.devices, `${r.returning} came back on another day`],
-              ["Sessions", r.sessions, `${r.sessionsPerDay} a day on average`],
+              ["Devices", count(r.devices), `${count(r.returning)} came back on another day`],
+              ["Sessions", count(r.sessions), `${count(r.sessionsPerDay)} a day on average`],
               [
                 "Average session",
                 r.averageSessionMinutes === null
@@ -67,14 +67,14 @@ function Usage() {
           />
           <Panel
             title={`Sessions per ${SHOW_PER[r.period.show]}`}
-            right={<span className="note">{r.sessions} sessions</span>}
+            right={<span className="note">{count(r.sessions)} sessions</span>}
           >
             <LineChart
               values={r.series}
               axis={axisOf(r.period)}
               unit={SHOW_PER[r.period.show]}
               name="Sessions"
-              label={`Sessions per ${SHOW_PER[r.period.show]}, ${r.sessions} in this period`}
+              label={`Sessions per ${SHOW_PER[r.period.show]}, ${count(r.sessions)} in this period`}
             />
           </Panel>
           <Panel title="Peak hours" right={<span className="note">{peakNote(r.peak)}</span>}>
@@ -100,10 +100,10 @@ function Usage() {
                       <span className="name" key="n">
                         {v.name}
                       </span>,
-                      v.devices,
+                      count(v.devices),
                       <span key="s">
                         <Bar value={v.sessions} top={top} />
-                        {v.sessions}
+                        {count(v.sessions)}
                       </span>,
                       dataSize(v.dataBytes),
                       v.onlineNow,

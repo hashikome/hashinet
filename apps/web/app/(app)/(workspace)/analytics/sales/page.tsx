@@ -14,6 +14,7 @@ import {
 import { LineChart } from "@/components/ui/chart";
 import { Figs, Head, Panel, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
+import { count } from "@/lib/data-size";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useSession } from "@/lib/session";
@@ -62,8 +63,8 @@ function BusinessSales() {
               ],
               [
                 "Vouchers sold",
-                r.vouchers,
-                today ? "at the counter and online" : `${r.vouchersPerDay} a day on average`,
+                count(r.vouchers),
+                today ? "at the counter and online" : `${count(r.vouchersPerDay)} a day on average`,
               ],
               [
                 "Average sale",
@@ -74,7 +75,7 @@ function BusinessSales() {
                 "Best seller",
                 r.bestSeller?.name ?? "None",
                 r.bestSeller
-                  ? `${r.bestSeller.vouchers} ${r.bestSeller.vouchers === 1 ? "voucher" : "vouchers"}`
+                  ? `${count(r.bestSeller.vouchers)} ${r.bestSeller.vouchers === 1 ? "voucher" : "vouchers"}`
                   : "nothing sold",
               ],
             ]}
@@ -104,7 +105,7 @@ function BusinessSales() {
                       <span className="name nowrap" key="n">
                         {v.name}
                       </span>,
-                      v.vouchers,
+                      count(v.vouchers),
                       <span key="t">
                         <Bar value={Number(v.takingsTsh)} top={top} />
                         {tsh(v.takingsTsh)}
@@ -114,7 +115,7 @@ function BusinessSales() {
                   }))}
                   total={[
                     "Total",
-                    r.vouchers,
+                    count(r.vouchers),
                     tsh(r.takingsTsh),
                     r.venuesTotalShare === null ? "–" : `${r.venuesTotalShare}%`,
                   ]}
@@ -125,7 +126,7 @@ function BusinessSales() {
               title="What guests buy"
               right={
                 <span className="note">
-                  {r.vouchers} {r.vouchers === 1 ? "voucher" : "vouchers"}
+                  {count(r.vouchers)} {r.vouchers === 1 ? "voucher" : "vouchers"}
                 </span>
               }
             >
@@ -135,7 +136,7 @@ function BusinessSales() {
                     <div className="mix-top">
                       <span>{p.name}</span>
                       <span className="num">
-                        {p.vouchers} <span className="muted">· {tsh(p.takingsTsh)}</span>
+                        {count(p.vouchers)} <span className="muted">· {tsh(p.takingsTsh)}</span>
                       </span>
                     </div>
                     <div className="track">

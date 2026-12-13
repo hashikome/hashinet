@@ -174,6 +174,7 @@ function DevicesToday({ hours }: { hours: TodaySummary["devicesByHour"] }) {
           key: String(h),
           label: `${String(h).padStart(2, "0")}:00`,
           complete: i < now,
+          running: i === now,
         }))}
         name="Today"
         format={(n) => `${n} online`}

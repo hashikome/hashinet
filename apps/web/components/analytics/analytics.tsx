@@ -55,21 +55,28 @@ export const SHOW_PER: Record<AnalyticsShow, string> = {
   month: "month",
 };
 
+/** Three letters a month, every month: en-GB writes September "Sept" beside Jul and Aug. */
+const sept = (text: string) => text.replace("Sept", "Sep");
+
 const shortDay = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
+  sept(
+    new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+  );
 
 /** A bucket's label on the chart's axis. */
 function bucketLabel(start: string, show: AnalyticsShow): string {
   if (show === "hour") return `${start.slice(11)}:00`;
   if (show === "month")
-    return new Date(`${start}T12:00:00Z`).toLocaleDateString("en-GB", {
-      month: "short",
-      timeZone: "UTC",
-    });
+    return sept(
+      new Date(`${start}T12:00:00Z`).toLocaleDateString("en-GB", {
+        month: "short",
+        timeZone: "UTC",
+      }),
+    );
   return shortDay(start);
 }
 
@@ -79,6 +86,7 @@ export const axisOf = (p: AnalyticsPeriod) =>
     key: b.start,
     label: bucketLabel(b.start, p.show),
     complete: b.complete,
+    running: b.running,
   }));
 
 /** "Last 7 days", "Current month", "1 Oct to 31 Oct". */
@@ -86,7 +94,9 @@ export function periodTitle(p: AnalyticsPeriod): string {
   if (p.period === null) {
     return p.start === p.end ? shortDay(p.start) : `${shortDay(p.start)} to ${shortDay(p.end)}`;
   }
-  return `${RANGE_WORD[p.range]} ${PERIOD_WORD[p.period]}`;
+  // A calendar year is named, so "Last year" never reads as the past twelve months.
+  const year = p.period === "year" ? ` · ${p.start.slice(0, 4)}` : "";
+  return `${RANGE_WORD[p.range]} ${PERIOD_WORD[p.period]}${year}`;
 }
 
 /**

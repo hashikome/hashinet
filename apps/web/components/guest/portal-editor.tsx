@@ -52,7 +52,19 @@ const PAGES: [group: string, pages: [PreviewPage | "counter", string][]][] = [
     ],
   ],
 ];
-const ALL = PAGES.flatMap(([, pages]) => pages);
+/** Pages paid for on the portal: a venue that sells only at the counter shows none of them. */
+const ONLINE_ONLY = new Set<string>(["buy", "approve", "pay-failed", "paid"]);
+
+/** The pages a venue's guests can meet: its buy page is the counter one when it sells in person. */
+function pagesFor(sellsOnline: boolean): typeof PAGES {
+  if (sellsOnline) return PAGES;
+  return PAGES.map(([group, pages]) => [
+    group,
+    pages
+      .filter(([p]) => !ONLINE_ONLY.has(p))
+      .map(([p, label]) => [p, p === "counter" ? "Buy page" : label] as (typeof pages)[number]),
+  ]);
+}
 
 /**
  * The phone beside the form (prototype `portalPreview`): the portal a guest gets, on the page
@@ -60,10 +72,13 @@ const ALL = PAGES.flatMap(([, pages]) => pages);
  */
 export function PortalPreview({ context }: { context: GuestContext }) {
   const [id, setId] = useState<PreviewPage | "counter">("voucher");
-  const at = ALL.findIndex(([p]) => p === id);
-  const step = (by: number) => setId(ALL[(at + by + ALL.length) % ALL.length]?.[0] ?? "voucher");
-  // Both buy pages a guest can meet: by mobile money, or at the counter (where to buy, who to call).
-  const shown = { ...context, sellsOnline: id !== "counter" };
+  const pages = pagesFor(context.sellsOnline);
+  const all = pages.flatMap(([, list]) => list);
+  const at = all.findIndex(([p]) => p === id);
+  const step = (by: number) => setId(all[(at + by + all.length) % all.length]?.[0] ?? "voucher");
+  // A venue that sells online shows both buy pages (by mobile money, or at the counter); one that
+  // sells only at the counter shows what its guests will see.
+  const shown = context.sellsOnline ? { ...context, sellsOnline: id !== "counter" } : context;
   return (
     <div className="gp-col">
       <div className="gp-pick">
@@ -83,9 +98,9 @@ export function PortalPreview({ context }: { context: GuestContext }) {
           value={id}
           onChange={(e) => setId(e.target.value as PreviewPage | "counter")}
         >
-          {PAGES.map(([group, pages]) => (
+          {pages.map(([group, list]) => (
             <optgroup key={group} label={group}>
-              {pages.map(([p, label]) => (
+              {list.map(([p, label]) => (
                 <option key={p} value={p}>
                   {label}
                 </option>
@@ -102,7 +117,7 @@ export function PortalPreview({ context }: { context: GuestContext }) {
           <Icon name="chevron" size={16} />
         </button>
         <span className="gp-count">
-          {at + 1} of {ALL.length}
+          {at + 1} of {all.length}
         </span>
       </div>
       <div className="phone">
@@ -157,10 +172,16 @@ export function Wording({
   content,
   set,
   errors,
+  sellsOnline,
+  venueName,
 }: {
   content: PortalContent;
   set: (change: Partial<PortalContent>) => void;
   errors: Record<string, string>;
+  /** Whether guests pay on the portal: without it there is no buy page wording to write. */
+  sellsOnline: boolean;
+  /** Its venue, for what an empty Where to buy reads; null for what new venues start with. */
+  venueName: string | null;
 }) {
   const line = (
     key: "welcome" | "voucherText" | "buyText" | "whereToBuy",
@@ -187,12 +208,12 @@ export function Wording({
     <>
       {line("welcome", "Welcome", "pw")}
       {line("voucherText", "Voucher page", "pv")}
-      {line("buyText", "Buy page", "pb")}
+      {sellsOnline ? line("buyText", "Buy page", "pb") : null}
       {line(
         "whereToBuy",
         "Where to buy",
         "pwb",
-        "Where a guest with no voucher buys one, in person.",
+        `Where a guest with no voucher buys one, in person. Left empty, it reads "Buy a voucher in person at ${venueName ?? "the venue"}."`,
       )}
       <Field
         label="Contact number (optional)"
@@ -291,16 +312,18 @@ export function LookEditor({
       <div className="stack-panels">
         <Panel title="Look">
           <div className="form">
-            <Segs
-              label="Opens on"
-              value={look.opensOn}
-              options={[
-                ["voucher", "Voucher page"],
-                ["buy", "Buy page"],
-              ]}
-              onChange={(opensOn) => set({ opensOn })}
-              hint={OPENS_HINT[look.opensOn]}
-            />
+            {context.sellsOnline ? (
+              <Segs
+                label="Opens on"
+                value={look.opensOn}
+                options={[
+                  ["voucher", "Voucher page"],
+                  ["buy", "Buy page"],
+                ]}
+                onChange={(opensOn) => set({ opensOn })}
+                hint={OPENS_HINT[look.opensOn]}
+              />
+            ) : null}
             <div className="field">
               <span className="lbl">Theme</span>
               <fieldset className="swatches plain" aria-label="Theme">
@@ -392,7 +415,13 @@ export function LookEditor({
               if (ok && next) onSaved(next);
             }}
           >
-            <Wording content={look} set={set} errors={errors} />
+            <Wording
+              content={look}
+              set={set}
+              errors={errors}
+              sellsOnline={context.sellsOnline}
+              venueName={venue?.name ?? null}
+            />
             <div className="form-save actions">
               <Button kind="primary" type="submit" busy={busy}>
                 Save

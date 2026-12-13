@@ -2,6 +2,7 @@
 
 import type { Series } from "@hashinet/types";
 import { useEffect, useRef, useState } from "react";
+import { count } from "@/lib/data-size";
 
 /**
  * Gridlines from a step of 1, 2 or 5 times a power of ten, so a chart keeps about six at any size
@@ -82,14 +83,14 @@ export function LineChart({
   axis,
   label,
   name,
-  format = String,
+  format = count,
   compare = null,
   unit,
   height = 260,
 }: {
   values: Series;
-  /** Each bucket's key, its label on the axis, and whether its figure covers all of it. */
-  axis: { key: string; label: string; complete: boolean }[];
+  /** Each bucket's key, its label on the axis, whether its figure covers all of it, and whether it is still going. */
+  axis: { key: string; label: string; complete: boolean; running: boolean }[];
   /** What it shows, for screen readers: "Takings per day, TSh 412,000". */
   label: string;
   /** The series' name in the readout: "Takings", "Sessions". */
@@ -210,7 +211,11 @@ export function LineChart({
       {lines.some((run) => run.part) ? (
         <p className="legend">
           <span className="lg part" aria-hidden="true" />
-          So far: part of a {unit}
+          {axis.some((a) => a.running)
+            ? axis.some((a) => !a.complete && !a.running)
+              ? `Part of a ${unit}, or so far`
+              : `So far: part of a ${unit}`
+            : `Part of a ${unit}: the period cuts it short`}
         </p>
       ) : null}
     </div>
