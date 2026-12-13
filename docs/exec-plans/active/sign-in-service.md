@@ -20,7 +20,11 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   `https://hashinet.app/api/auth/callback`, PKCE, role assertion, refresh-token grant), its key
   (`auth_signin_hashinet_<date>_v1`), its network `auth-signin-hashinet`, passkey domain `hashinet.app`,
   `grantDefaultRole: never`, invitable role `member`; its email look (name, logo, colours, sender).
-  Asked of the auth session through the workspace session; released on Paul's go.
+  Prepared on auth's branch `hashinet-signin` (14 December 2026; invite-only, organization "HashiNet's
+  people"); at go-live auth's `bootstrap.py product hashinet` makes the project, app and key. HashiNet's
+  copies: `hashinet_signin_key_<date>_v1` and `hashinet_signin_client_<date>_v1`. Email links:
+  `/reset-password?token=`, `/invite?invite=`, `/sign-in`; support `https://auth.hashikome.com/support`.
+  Sending from `hashinet.app` needs Paul's Resend domain and key. Released on Paul's go.
 - [ ] infra: `hashinet.app` in the deploy agent's allowances (`deploy/agent/products.json`), its route,
   and `hashinet.hashikome.com` redirecting; Cloudflare DNS and certificate for `hashinet.app` (Paul).
 - [ ] HashiNet API: the sign-in service client; sign-in, sign-out, invitations, Settings › Sign-in and
