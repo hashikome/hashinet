@@ -543,6 +543,18 @@ export const ONBOARDING_LINE_KINDS = [
   "other",
 ] as const;
 export type OnboardingLineKind = (typeof ONBOARDING_LINE_KINDS)[number];
+/**
+ * The MikroTik routers HashiNet sets up: a package's router line names one of them, as Add a router
+ * does, so the setup issue and the router's page name the same board (walkthrough finding 10).
+ */
+export const ROUTER_MODELS = [
+  "hAP ax²",
+  "hAP ax³",
+  "hAP ac²",
+  "hAP lite",
+  "Another MikroTik router on RouterOS 7",
+] as const;
+
 /** Lines that must say what they are: the MikroTik router names its model, and Other says what it is. */
 export const ONBOARDING_LINE_DESCRIBED: readonly OnboardingLineKind[] = [
   "mikrotik_router",

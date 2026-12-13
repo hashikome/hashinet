@@ -102,13 +102,14 @@ describe("Onboarding a venue", () => {
       description: "Two technicians, one day",
       amountTsh: 80_000,
     };
-    const MIKROTIK = { kind: "mikrotik_router", description: "hAP ax2", amountTsh: 190_000 };
+    const MIKROTIK = { kind: "mikrotik_router", description: "hAP ax²", amountTsh: 190_000 };
     for (const refused of [
       { plan: "install", lines: [FEE] }, // Install brings a router
       { plan: "connect", lines: [FEE, MIKROTIK] }, // Connect uses the venue's own
       { plan: "install", lines: [MIKROTIK] }, // one onboarding fee
       { plan: "install", lines: [FEE, FEE, MIKROTIK] },
       { plan: "install", lines: [FEE, { ...MIKROTIK, description: null }] }, // the router's model
+      { plan: "install", lines: [FEE, { ...MIKROTIK, description: "hpx" }] }, // a model HashiNet sets up
       { plan: "install", lines: [FEE, MIKROTIK, { kind: "other", amountTsh: 5_000 }] },
     ]) {
       expect((await asha.request("POST", `${base}/confirm`, refused)).status).toBe(400);
@@ -213,7 +214,7 @@ describe("Onboarding a venue", () => {
         plan: "install",
         lines: [
           { kind: "onboarding_fee", amountTsh: null },
-          { kind: "mikrotik_router", description: "hAP ax2", amountTsh: null },
+          { kind: "mikrotik_router", description: "hAP ax²", amountTsh: null },
         ],
         totalTsh: null,
       },

@@ -1,6 +1,7 @@
 "use client";
 
 import type { RouterResponse } from "@hashinet/types";
+import { ROUTER_MODELS } from "@hashinet/types";
 import { useState } from "react";
 import { Button, Field, Panel, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
@@ -73,13 +74,7 @@ export function AddRouter({
           hint="HashiNet checks it against the router itself when it connects"
         >
           <select id="rm" className="input" value={form.model} onChange={set("model")}>
-            {[
-              "hAP ax²",
-              "hAP ax³",
-              "hAP ac²",
-              "hAP lite",
-              "Another MikroTik router on RouterOS 7",
-            ].map((m) => (
+            {ROUTER_MODELS.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>

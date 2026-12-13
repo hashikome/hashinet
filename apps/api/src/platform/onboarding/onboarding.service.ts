@@ -3,6 +3,7 @@ import {
   ONBOARDING_LINE_KINDS,
   ONBOARDING_PLANS,
   type OnboardingPlan,
+  ROUTER_MODELS,
   type VenueOnboarding,
 } from "@hashinet/types";
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
@@ -72,6 +73,15 @@ export const confirmInput = z
           code: "custom",
           path: ["lines", n, "description"],
           message: l.kind === "other" ? "say what it is" : "name the model",
+        });
+      } else if (
+        l.kind === "mikrotik_router" &&
+        !(ROUTER_MODELS as readonly string[]).includes(l.description ?? "")
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["lines", n, "description"],
+          message: "must be one of the routers HashiNet sets up",
         });
       }
     });

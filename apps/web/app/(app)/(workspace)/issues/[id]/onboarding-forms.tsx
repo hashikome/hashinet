@@ -8,10 +8,12 @@ import {
   ONBOARDING_STARTING_LINES,
   type OnboardingLineKind,
   type OnboardingPlan,
+  ROUTER_MODELS,
   type VenueOnboarding,
 } from "@hashinet/types";
 import { useState } from "react";
 import { RecordPayment } from "@/components/platform/record-payment";
+import { Icon } from "@/components/ui/icons";
 import { Button, Field } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { todayIso } from "@/lib/dates";
@@ -28,8 +30,8 @@ interface Draft {
 
 /** What each line's Details asks for; whether it is required is the shared rule. */
 const DETAILS_HINT: Record<OnboardingLineKind, string> = {
-  onboarding_fee: "What it covers, such as travel and a day's work",
-  mikrotik_router: "The model that fits the venue",
+  onboarding_fee: "Travel and a day's work",
+  mikrotik_router: "Model",
   isp_router: "Its model",
   internet_line: "Its speed",
   other: "Say what it is",
@@ -104,87 +106,120 @@ export function ConfirmForm({ o, reload }: { o: VenueOnboarding; reload: () => P
           </label>
         ))}
       </div>
+      {/* One line editor (walkthrough findings 7 and 10): headings once, each line a row in the same
+          columns with × at its end, the total under Amount; the router's details are its model. */}
       <div className="lines">
+        <div className="line line-head" aria-hidden="true">
+          <span>Item</span>
+          <span>Details</span>
+          <span className="num">Amount (TSh)</span>
+          <span />
+        </div>
         {lines.map((l, n) => {
           const err = (k: string) => errors[`lines.${n}.${k}`];
+          const problem = err("description")
+            ? `The details ${err("description")}.`
+            : err("amountTsh")
+              ? `The amount ${err("amountTsh")}.`
+              : null;
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: lines are edited in place
-            <div className="line" key={n}>
-              {l.kind === "onboarding_fee" ? (
-                // Every package has its one onboarding fee: it stays, and stays a fee.
-                <div className="field">
-                  <span className="lbl">What</span>
-                  <div className="line-fixed">{LINE_NAME.onboarding_fee}</div>
+            <div className="line-wrap" key={n}>
+              <div className="line">
+                <div>
+                  {l.kind === "onboarding_fee" ? (
+                    // Every package has its one onboarding fee: it stays, and stays a fee.
+                    <span className="line-fixed">{LINE_NAME.onboarding_fee}</span>
+                  ) : (
+                    <select
+                      className="input"
+                      aria-label="Item"
+                      value={l.kind}
+                      onChange={(e) =>
+                        set(n, { kind: e.target.value as OnboardingLineKind, description: "" })
+                      }
+                    >
+                      {ONBOARDING_LINE_KINDS.filter((k) => k !== "onboarding_fee").map((k) => (
+                        <option key={k} value={k}>
+                          {LINE_NAME[k]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
-              ) : (
-                <Field label="What" id={`lk${n}`}>
-                  <select
-                    id={`lk${n}`}
-                    className="input"
-                    value={l.kind}
-                    onChange={(e) => set(n, { kind: e.target.value as OnboardingLineKind })}
-                  >
-                    {ONBOARDING_LINE_KINDS.filter((k) => k !== "onboarding_fee").map((k) => (
-                      <option key={k} value={k}>
-                        {LINE_NAME[k]}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              )}
-              <Field
-                label={
-                  ONBOARDING_LINE_DESCRIBED.includes(l.kind) ? "Details" : "Details (optional)"
-                }
-                id={`ld${n}`}
-                error={err("description") ? `The details ${err("description")}.` : undefined}
-                hint={DETAILS_HINT[l.kind]}
-              >
-                <input
-                  id={`ld${n}`}
-                  className="input"
-                  maxLength={160}
-                  value={l.description}
-                  onChange={(e) => set(n, { description: e.target.value })}
-                />
-              </Field>
-              <Field
-                label="Amount (TSh)"
-                id={`la${n}`}
-                error={err("amountTsh") ? `The amount ${err("amountTsh")}.` : undefined}
-              >
-                <input
-                  id={`la${n}`}
-                  className="input num"
-                  inputMode="numeric"
-                  value={l.amount}
-                  onChange={(e) => set(n, { amount: e.target.value.replace(/\D/g, "") })}
-                />
-              </Field>
-              {l.kind !== "onboarding_fee" ? (
-                <Button
-                  className="ghost line-remove"
-                  aria-label={`Remove ${LINE_NAME[l.kind]}`}
-                  onClick={() => setLines((all) => all.filter((_, i) => i !== n))}
-                >
-                  Remove
-                </Button>
-              ) : null}
+                <div>
+                  {l.kind === "mikrotik_router" ? (
+                    <select
+                      className="input"
+                      aria-label="Router model"
+                      aria-invalid={err("description") ? true : undefined}
+                      value={l.description}
+                      onChange={(e) => set(n, { description: e.target.value })}
+                    >
+                      <option value="">Model</option>
+                      {ROUTER_MODELS.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="input"
+                      aria-label={
+                        ONBOARDING_LINE_DESCRIBED.includes(l.kind)
+                          ? "Details"
+                          : "Details (optional)"
+                      }
+                      aria-invalid={err("description") ? true : undefined}
+                      placeholder={DETAILS_HINT[l.kind]}
+                      maxLength={160}
+                      value={l.description}
+                      onChange={(e) => set(n, { description: e.target.value })}
+                    />
+                  )}
+                </div>
+                <div>
+                  <input
+                    className="input num"
+                    aria-label="Amount in TSh"
+                    aria-invalid={err("amountTsh") ? true : undefined}
+                    inputMode="numeric"
+                    value={l.amount}
+                    onChange={(e) => set(n, { amount: e.target.value.replace(/\D/g, "") })}
+                  />
+                </div>
+                <div>
+                  {l.kind !== "onboarding_fee" ? (
+                    <button
+                      className="line-remove"
+                      type="button"
+                      aria-label={`Remove ${LINE_NAME[l.kind]}`}
+                      onClick={() => setLines((all) => all.filter((_, i) => i !== n))}
+                    >
+                      <Icon name="close" size={14} />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              {problem ? <div className="hint danger">{problem}</div> : null}
             </div>
           );
         })}
         {errors.lines ? <div className="hint danger">The package {errors.lines}.</div> : null}
-        <div className="line-total">
-          <Button
-            onClick={() =>
-              setLines((all) => [...all, { kind: "other", description: "", amount: "" }])
-            }
-          >
-            Add a line
-          </Button>
-          <span>
-            Total <b className="num">{tsh(total)}</b>
-          </span>
+        <div className="line line-total">
+          <div>
+            <Button
+              onClick={() =>
+                setLines((all) => [...all, { kind: "other", description: "", amount: "" }])
+              }
+            >
+              Add a line
+            </Button>
+          </div>
+          <div className="num muted">Total</div>
+          <div className="num">
+            <b>{tsh(total)}</b>
+          </div>
+          <div />
         </div>
       </div>
       <Field
@@ -195,7 +230,7 @@ export function ConfirmForm({ o, reload }: { o: VenueOnboarding; reload: () => P
         <textarea
           id="pn"
           className="input"
-          rows={3}
+          rows={2}
           maxLength={1000}
           value={note}
           onChange={(e) => setNote(e.target.value)}
