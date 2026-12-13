@@ -6,8 +6,10 @@ import { hashPassword } from "better-auth/crypto";
 import { loadConfig } from "../src/core/config/config.js";
 import { createPrismaClient } from "../src/core/database/client.js";
 import { copyToBusiness, copyToVenue } from "../src/guest/portal/copy-down.js";
+import { PHASE_TITLES } from "../src/network/provisioning/setup.js";
+import { SETUP_VERSION, type StoredSetup } from "../src/network/routers/router-journey.js";
 import { bootstrapPlatform, DEFAULT_PACKAGES } from "../src/platform/bootstrap/bootstrap.js";
-import { beginOnboarding } from "../src/platform/onboarding/begin.js";
+import { beginOnboarding, packageKey } from "../src/platform/onboarding/begin.js";
 import { seedHistory } from "./seed-history.js";
 
 if (process.env.NODE_ENV === "production") {
@@ -149,6 +151,72 @@ if ((await db.paymentWay.count({ where: { businessId: neema.id } })) === 0) {
   await db.venue.update({ where: { id: cafe.id }, data: { paymentWayId: till.id } });
 }
 
+/**
+ * A venue already serving, as one with a sales history is: its package agreed and its setup done
+ * before the history starts, and a router set up and online. The router has no API account, so the
+ * live monitor leaves it as it is rather than finding no router at its address. Safe to run again.
+ */
+async function servingVenue(venueId: string, name: string, since: Date) {
+  const day = (d: Date) => new Date(`${d.toISOString().slice(0, 10)}T00:00:00Z`);
+  await db.venueOnboarding.update({
+    where: { venueId },
+    data: {
+      preference: "connect",
+      preferredAt: since,
+      plan: "connect",
+      confirmedAt: since,
+      setupDate: day(since),
+      completedAt: since,
+      lines: {
+        deleteMany: {},
+        create: [
+          {
+            position: 0,
+            kind: "onboarding_fee",
+            description: "Set up on its own router",
+            amountTsh: 0,
+          },
+        ],
+      },
+    },
+  });
+  await db.issue.updateMany({
+    where: { key: packageKey(venueId), status: "open" },
+    data: { status: "resolved", resolvedAt: since },
+  });
+  if ((await db.router.count({ where: { venueId } })) > 0) return;
+  const setup: StoredSetup = {
+    ok: true,
+    version: SETUP_VERSION,
+    phases: Object.entries(PHASE_TITLES).map(([id, title]) => ({
+      id,
+      title,
+      status: "pass",
+      detail: "",
+    })),
+    blockers: [],
+  };
+  await db.router.create({
+    data: {
+      venueId,
+      name: `${name} router`,
+      model: "hAP ax²",
+      ipAddress: "192.168.88.2",
+      ssid: name,
+      status: "online",
+      internetOk: true,
+      provisionedAt: since,
+      lastSetup: setup as object,
+      lastSetupAt: since,
+      lastSeenAt: new Date(),
+    },
+  });
+}
+
+// Neema's venues serve, set up before their history starts (95 days ago).
+const servingSince = new Date(Date.now() - 95 * 86_400_000);
+for (const v of neema.venues) await servingVenue(v.id, v.name, servingSince);
+
 // Its history, invented, for Analytics and the venue pages.
 await seedHistory(
   db,
@@ -172,7 +240,7 @@ await business(
 );
 
 // Every seeded person signs in with the same password, which only development knows (ADR-0018).
-const DEV_PASSWORD = "hashinet dev password";
+const DEV_PASSWORD = "hashinet2026";
 const hashed = await hashPassword(DEV_PASSWORD);
 for (const user of await db.user.findMany({
   where: { accounts: { none: { providerId: "credential" } } },

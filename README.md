@@ -58,7 +58,7 @@ bun run dev
 ```
 
 Sign in as a seeded person (the prototype's personas, such as `paul@example.com` or
-`neema@example.com`) with the password `hashinet dev password`, or create the platform admin with
+`neema@example.com`) with the password `hashinet2026`, or create the platform admin with
 `bun run --filter @hashinet/api platform:bootstrap --email you@example.com --name "You"` and set
 their password with Forgot your password. Without `RESEND_API_KEY`, emails, reset links included, are
 written to `data/email/`. Admins set up an authenticator app or a passkey at first sign-in.
