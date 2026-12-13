@@ -23,15 +23,18 @@ import { LoadFailed, useLoad } from "@/lib/load";
 import { useCan, useSession } from "@/lib/session";
 import { InviteBusinessDialog } from "./invite-business";
 
-const STANDING: Record<BusinessStanding["kind"], (s: BusinessStanding) => [string, PillKind]> = {
-  access: (s) => (s.kind === "access" ? ACCESS[s.access] : ["", "neutral"]),
-  routers_down: (s) =>
-    s.kind === "routers_down"
-      ? [`${s.routers} ${s.routers === 1 ? "router" : "routers"} down`, "bad"]
-      : ["", "neutral"],
-  setting_up: () => ["Setting up", "wait"],
-  serving: () => ["Serving", "ok"],
-};
+function standingOf(s: BusinessStanding): [string, PillKind] {
+  switch (s.kind) {
+    case "access":
+      return ACCESS[s.access];
+    case "routers_down":
+      return [`${s.routers} ${s.routers === 1 ? "router" : "routers"} down`, "bad"];
+    case "setting_up":
+      return ["Setting up", "wait"];
+    case "serving":
+      return ["Serving", "ok"];
+  }
+}
 
 /**
  * The platform's Overview (prototype `platformOverview`), for its admin and managers: what needs
@@ -78,7 +81,6 @@ export function PlatformOverviewPage() {
       {head}
       {first ? (
         <Attention
-          bad={issues.some((i) => i.kind === "router_offline")}
           title={issues.length === 1 ? issueTitle(first) : `${issues.length} issues`}
           action={
             <ButtonLink href={issues.length === 1 ? `/issues/${first.id}` : "/issues"}>
@@ -126,7 +128,7 @@ export function PlatformOverviewPage() {
               ["Devices", true],
             ]}
             rows={o.first.map((b) => {
-              const [label, kind] = STANDING[b.standing.kind](b.standing);
+              const [label, kind] = standingOf(b.standing);
               return {
                 key: b.id,
                 href: `/businesses/${b.id}`,

@@ -45,6 +45,14 @@ const account = async (c: Client) =>
   (await c.request("GET", "/api/billing/account")).body as BillingAccount;
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** How the Audit log names the newest event of `action`, as HashiNet's team reads it. */
+async function loggedLabel(c: Client, action: string): Promise<string | null | undefined> {
+  const list = (await c.request("GET", "/api/audit?kind=sales")).body as {
+    entries: { action: string; target: { label: string | null } }[];
+  };
+  return list.entries.find((e) => e.action === action)?.target.label;
+}
+
 describe("voiding an invoice", () => {
   test("a month's fees issued in error is void: kept, never owed, its owner told why, access back", async () => {
     const { businessId, invoice } = await overdueMonth();
@@ -85,6 +93,8 @@ describe("voiding an invoice", () => {
       where: { action: "billing.invoice.void" },
     });
     expect(audit).toMatchObject({ businessId, targetId: invoice.id });
+    // The Audit log names it by its number.
+    expect(await loggedLabel(asha, "billing.invoice.void")).toBe(invoice.number);
     expect(await t.db.issue.count({ where: { kind: "bill_due", status: "open" } })).toBe(0);
     // Void once: it can't be voided again, credited or paid.
     expect((await voidIt("Again.")).status).toBe(409);
@@ -189,6 +199,7 @@ describe("credit notes", () => {
     expect(
       await t.db.auditLog.count({ where: { action: "billing.credit_note.create", businessId } }),
     ).toBe(1);
+    expect(await loggedLabel(asha, "billing.credit_note.create")).toBe(note?.number);
 
     // The rest credited: settled, and paid since money came in.
     expect((await credit(5_000)).status).toBe(204);

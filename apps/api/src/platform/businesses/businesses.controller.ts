@@ -26,6 +26,17 @@ const venueSelect = {
   include: VENUE_FACTS,
 } as const satisfies Prisma.Business$venuesArgs;
 
+/** A business as the platform lists it: its first owner, and its venues with their facts. */
+const listed = {
+  memberships: {
+    where: { role: "owner", status: "active" },
+    orderBy: { createdAt: "asc" },
+    take: 1,
+    include: { user: { select: { name: true, email: true } } },
+  },
+  venues: venueSelect,
+} as const satisfies Prisma.BusinessInclude;
+
 type Counts = Map<string, { onlineNow: number; midSession: number }>;
 
 /**
@@ -45,15 +56,7 @@ export class BusinessesController {
     const [rows, counts] = await Promise.all([
       this.db.business.findMany({
         orderBy: { name: "asc" },
-        include: {
-          memberships: {
-            where: { role: "owner", status: "active" },
-            orderBy: { createdAt: "asc" },
-            take: 1,
-            include: { user: { select: { name: true, email: true } } },
-          },
-          venues: venueSelect,
-        },
+        include: listed,
       }),
       this.guestCounts({}),
     ]);
@@ -82,15 +85,7 @@ export class BusinessesController {
     const [rows, counts] = await Promise.all([
       this.db.business.findMany({
         where: { status: "active" },
-        include: {
-          memberships: {
-            where: { role: "owner", status: "active" },
-            orderBy: { createdAt: "asc" },
-            take: 1,
-            include: { user: { select: { name: true } } },
-          },
-          venues: venueSelect,
-        },
+        include: listed,
       }),
       this.guestCounts({}),
     ]);

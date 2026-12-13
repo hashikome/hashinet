@@ -10,6 +10,8 @@ import type {
   VenueRecord,
 } from "@hashinet/types";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { ProtectNotice } from "@/components/people/protect";
 import { GettingStarted } from "@/components/platform/onboarding";
 import { PlatformOverviewPage } from "@/components/platform/platform-overview";
@@ -31,12 +33,21 @@ import { clock, dayName, weekday } from "@/lib/dates";
 import { timeLeft } from "@/lib/duration";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
+import { homeOf } from "@/lib/nav";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 
 /** The Overview: the platform's for HashiNet's admin and managers, otherwise the business's. */
 export default function OverviewPage() {
   const { me } = useSession();
+  const router = useRouter();
+  const elsewhere =
+    me.active.scope === "platform" && !me.active.capabilities.includes("platform.overview");
+  // The platform's operators start at the issues handed to them, however they got here.
+  useEffect(() => {
+    if (elsewhere) router.replace(homeOf(me));
+  }, [elsewhere, me, router]);
+  if (elsewhere) return null;
   return me.active.scope === "platform" ? <PlatformOverviewPage /> : <BusinessOverview />;
 }
 
