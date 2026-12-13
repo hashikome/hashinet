@@ -261,6 +261,12 @@ describe("sales", () => {
     expect(
       (await m.client.request("GET", `/api/analytics/sales?${OCTOBER}&venueId=${other.id}`)).status,
     ).toBe(404);
+    // Naming another business never reaches it: a business reader's scope stands.
+    const elsewhere = await testBusinessId(t.db, "Elsewhere");
+    const across = (
+      await m.client.request("GET", `/api/analytics/sales?${OCTOBER}&businessId=${elsewhere}`)
+    ).body as Body;
+    expect(across).toMatchObject({ takingsTsh: (reply.body as Body).takingsTsh });
     expect((await m.client.request("GET", `/api/analytics/platform-sales?${OCTOBER}`)).status).toBe(
       403,
     );

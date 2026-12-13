@@ -384,10 +384,14 @@ export class AnalyticsReports {
     businessId: string | null,
   ): Promise<{ id: string; name: string; business: string }[]> {
     const rows = await this.db.venue.findMany({
+      // The reader's scope is its own condition, never merged with what was asked: a business reader
+      // naming another business finds nothing. Only HashiNet's team narrows by business.
       where: {
-        ...venueScope(staff),
-        ...(venueId === null ? {} : { id: venueId }),
-        ...(businessId === null ? {} : { businessId }),
+        AND: [
+          venueScope(staff),
+          venueId === null ? {} : { id: venueId },
+          businessId === null || staff.scope !== "platform" ? {} : { businessId },
+        ],
       },
       select: { id: true, name: true, business: { select: { name: true } } },
       orderBy: { name: "asc" },
