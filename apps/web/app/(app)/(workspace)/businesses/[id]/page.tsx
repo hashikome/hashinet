@@ -4,7 +4,7 @@ import type { BusinessDetail, IssueList } from "@hashinet/types";
 import Link from "next/link";
 import { use, useEffect } from "react";
 import { AccessFact, ServiceAccessPanels } from "@/components/platform/service-access";
-import { BusinessMark } from "@/components/ui/icons";
+import { BusinessMark } from "@/components/ui/business-mark";
 import { CopyText, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { longDate } from "@/lib/dates";

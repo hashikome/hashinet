@@ -97,7 +97,7 @@ not on the ISP router's whitelist (§17.2). Nothing downstream works without int
 # wifiwave2 boards (most ARM on RouterOS 7) instead:
 /interface wifi set wifi1 disabled=no configuration.mode=ap configuration.ssid="<SSID>"
 # No radio (hEX, CRS): omit that line and name the ethernet or bridge interface in the
-# Hotspot Interface field in Step 3.
+# Hotspot port field in Step 3.
 ```
 
 The ethernet list is board-specific — 4 on an hAP lite, 5 on a hEX, 10 on an RB4011. Getting
@@ -112,7 +112,7 @@ that wrong is exactly what the generated script avoids.
 Press **Test connection** on the same form. It reads the board read-only, writes nothing, and
 saves nothing — and it tells you the board and RouterOS version, whether it can run a hotspot,
 **the exact plan** (which interface, which subnet, which gateway) or the reason provisioning
-would refuse, plus every interface as a one-click choice for Hotspot Interface. On the edit form
+would refuse, plus every interface as a one-click choice for Hotspot port. On the edit form
 you can leave the password blank and it uses the stored one.
 
 Everything under **Hotspot Network** is optional; each field's help text says what happens if
@@ -197,7 +197,7 @@ Most failures now name their own fix in the dialog. These are the ones it cannot
 | Everything applied **except** the radio, with no error you can find | The console truncates a pasted line at ~1024 bytes. Every generated statement is now capped at 512 (`bootstrap.test.ts` enforces it), but if you hand-edit the script, keep lines short — or use **Download .rsc** + `/import`, which is not affected |
 | Script printed "…rejected the radio command" | The board's wireless menu is not one the script tries. Use the manual radio line above, then carry on |
 | Script printed "Radio is still disabled" | The radio never came up. That line re-reads the board, so it means the outcome, not just that a command errored — enable it by hand and run Set up |
-| Script printed "No radio on this board" | Expected on a hEX/CRS — set Hotspot Interface in Step 3 |
+| Script printed "No radio on this board" | Expected on a hEX/CRS — set Hotspot port in Step 3 |
 | Dry run wants to create objects that already exist | Hand-made untagged config is present; the checks only match `wbs:` tags, so provisioning builds its own beside it. Reset (Step 1) so provisioning owns the whole configuration |
 | Amber: "RouterOS marks the DHCP server invalid… the radio is on the air" | Expected on a hotspot nobody has connected to. On legacy `/interface wireless` the interface reports `running=false` until a device associates, and the DHCP server copies that flag. Connect a phone, or run Set up so `disable-running-check=yes` is applied (§13.9) |
 | Clients get an IP but no websites | DNS — provisioning sets it; verify `/ip dns print` (§16.2) |

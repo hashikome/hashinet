@@ -3,7 +3,7 @@
 import { type BusinessProfile, REGIONS, type Region } from "@hashinet/types";
 import { useState } from "react";
 import { LogoPicker } from "@/components/guest/logo-picker";
-import { BusinessMark } from "@/components/ui/icons";
+import { BusinessMark } from "@/components/ui/business-mark";
 import { Button, Field, Head, useToast } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { LoadFailed, useLoad } from "@/lib/load";

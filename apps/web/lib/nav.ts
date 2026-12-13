@@ -30,6 +30,9 @@ export const ROLE_NAME: Record<MembershipRole, string> = {
   venue_operator: "Venue operator",
 };
 
+/** What the way back to `homeOf` is called. */
+export const homeLabelOf = (me: Me) => (homeOf(me) === "/issues" ? "Issues" : "Overview");
+
 /** Where a workspace opens: the Overview, or for the platform's operators their worklist. */
 export const homeOf = (me: Me) =>
   me.active.scope === "platform" && !me.active.capabilities.includes("platform.overview")

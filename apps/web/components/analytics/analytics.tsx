@@ -85,6 +85,7 @@ export const axisOf = (p: AnalyticsPeriod) =>
   p.buckets.map((b) => ({
     key: b.start,
     label: bucketLabel(b.start, p.show),
+    past: b.past,
     complete: b.complete,
     running: b.running,
   }));

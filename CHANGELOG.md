@@ -12,8 +12,7 @@
   - The seed gives every invented sale its voucher and ends invented sessions whose time has passed.
   - Someone who sells at a venue whose router isn't set up reads that selling starts once it is, not
     the owner's welcome; a logo that fails to load shows the initial.
-  - Ending soon lists devices online now (`GET /api/sessions?online=true`), each with its name or
-    "A device" and its end: a session without a voucher ends its package's length after it started
+  - Ending soon names each device by its name or "A device", never a bare MAC address
     (`SessionRecord.endsAt`, replacing `voucherExpiresAt`).
   - A sold voucher prints alone, whole, at the top of one page.
   - A package added, changed or removed records its terms in the audit log; a change records only
@@ -22,7 +21,7 @@
     its own buy page and no online-buying pages, wording or "Opens on"; Where to buy says what an empty
     field reads. The signature sits on the page's colour, so the arc passes behind it.
   - Analytics: "So far" only for the week or month still going ("Part of a month: the period cuts it
-    short" otherwise); a calendar year is named ("Last year · 2025"); counts are grouped (1,326),
+    short" otherwise, "part of an hour" for hours); a calendar year is named ("Last year · 2025"); counts are grouped (1,326),
     data reaches TB, and September is "Sep".
 - The platform's Overview (walkthrough finding 38): HashiNet's admin and managers start there, the
   menu's first entry: open issues at the top, devices online, businesses, venues and routers, the three

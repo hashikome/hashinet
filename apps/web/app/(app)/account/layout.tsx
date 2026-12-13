@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Shell } from "@/components/app/shell";
 import { ButtonLink, Head } from "@/components/ui/ui";
-import { homeOf } from "@/lib/nav";
+import { homeLabelOf, homeOf } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 
 const TABS = [
@@ -25,11 +25,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
         title="Account and security"
         sub="These follow you in every workspace."
         actions={
-          gated ? null : (
-            <ButtonLink href={homeOf(me)}>
-              Back to {homeOf(me) === "/issues" ? "Issues" : "Overview"}
-            </ButtonLink>
-          )
+          gated ? null : <ButtonLink href={homeOf(me)}>Back to {homeLabelOf(me)}</ButtonLink>
         }
       />
       {children}

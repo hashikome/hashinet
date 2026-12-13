@@ -9,7 +9,8 @@ import { homeOf, type NavEntry, navOf, ROLE_NAME } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 import { SellProvider, useSell } from "../sales/sell";
-import { BusinessMark, Icon, type IconName, Mark } from "../ui/icons";
+import { BusinessMark } from "../ui/business-mark";
+import { Icon, type IconName, Mark } from "../ui/icons";
 import { useToast } from "../ui/ui";
 
 /** HashiNet's own spaces, the person's in every workspace: Help, and Account and security. */

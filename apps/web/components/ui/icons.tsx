@@ -1,7 +1,3 @@
-"use client";
-
-import { useState } from "react";
-
 /* The prototype's own icon set (prototypes/hearth-design/prototype/ui.js), 24px grid, 1.8 stroke. */
 const ICONS = {
   overview: `<path d="M3 3h7v7H3zM14 3h7v4h-7zM14 11h7v10h-7zM3 14h7v7H3z"/>`,
@@ -71,48 +67,6 @@ export function Mark({ size = 28 }: { size?: number }) {
         strokeLinecap="round"
       />
       <circle cx="26.4" cy="8.4" r="3" fill="#F59E2A" />
-    </svg>
-  );
-}
-
-/** A business's mark until it uploads a logo: its first letter. */
-export function BusinessMark({
-  name,
-  logoUrl = null,
-  size = 28,
-}: {
-  name: string;
-  /** The business's logo, served by the API; null shows its initial. */
-  logoUrl?: string | null;
-  size?: number;
-}) {
-  // A logo that fails to load (its file gone) shows the initial, never a broken image.
-  const [failed, setFailed] = useState<string | null>(null);
-  if (logoUrl && failed !== logoUrl) {
-    return (
-      // biome-ignore lint/performance/noImgElement: the business's uploaded logo, served by the API
-      <img
-        className="mark biz-logo"
-        src={logoUrl}
-        alt=""
-        width={size}
-        height={size}
-        onError={() => setFailed(logoUrl)}
-      />
-    );
-  }
-  return (
-    <svg
-      className="mark biz-mark"
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="7" />
-      <text x="16" y="22" textAnchor="middle" fontSize="17" fontWeight="600">
-        {name.trim().charAt(0).toUpperCase()}
-      </text>
     </svg>
   );
 }

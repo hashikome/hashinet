@@ -173,6 +173,7 @@ function DevicesToday({ hours }: { hours: TodaySummary["devicesByHour"] }) {
         axis={hours.hours.map((h, i) => ({
           key: String(h),
           label: `${String(h).padStart(2, "0")}:00`,
+          past: i <= now,
           complete: i < now,
           running: i === now,
         }))}
@@ -212,7 +213,7 @@ function OperatorToday({
   const venueQuery = venue ? `&venueId=${venue.id}` : "";
   const ending = useLoad(
     "ending-soon",
-    () => api.get<SessionList>(`/api/sessions?online=true&order=ending&limit=4${venueQuery}`),
+    () => api.get<SessionList>(`/api/sessions?status=connected&order=ending&limit=4${venueQuery}`),
     [me.active.id, venueQuery],
   );
   const mine = useLoad(

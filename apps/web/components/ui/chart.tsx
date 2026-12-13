@@ -78,6 +78,9 @@ function runs(
  * horizontal gridlines only, and a readout above that names the series with its latest value at
  * rest and the value under the pointer (or a tap) as it moves, with a dashed crosshair.
  */
+/** "a month", "an hour". */
+const an = (unit: string) => `${/^h/.test(unit) ? "an" : "a"} ${unit}`;
+
 export function LineChart({
   values,
   axis,
@@ -89,8 +92,11 @@ export function LineChart({
   height = 260,
 }: {
   values: Series;
-  /** Each bucket's key, its label on the axis, whether its figure covers all of it, and whether it is still going. */
-  axis: { key: string; label: string; complete: boolean; running: boolean }[];
+  /**
+   * Each bucket's key, its label on the axis, whether it has started, whether its figure covers all
+   * of it, and whether it is still going.
+   */
+  axis: { key: string; label: string; past: boolean; complete: boolean; running: boolean }[];
   /** What it shows, for screen readers: "Takings per day, TSh 412,000". */
   label: string;
   /** The series' name in the readout: "Takings", "Sessions". */
@@ -211,11 +217,12 @@ export function LineChart({
       {lines.some((run) => run.part) ? (
         <p className="legend">
           <span className="lg part" aria-hidden="true" />
+          {/* Cut short: started, not whole, and not the one still going; later buckets have no figure. */}
           {axis.some((a) => a.running)
-            ? axis.some((a) => !a.complete && !a.running)
-              ? `Part of a ${unit}, or so far`
-              : `So far: part of a ${unit}`
-            : `Part of a ${unit}: the period cuts it short`}
+            ? axis.some((a) => a.past && !a.complete && !a.running)
+              ? `Part of ${an(unit)}, or so far`
+              : `So far: part of ${an(unit)}`
+            : `Part of ${an(unit)}: the period cuts it short`}
         </p>
       ) : null}
     </div>
