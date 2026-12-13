@@ -724,6 +724,13 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     and Usage checked in a browser.
   - [ ] Reviewed, released, and accepted live.
 
+- [ ] Design findings (the walk of 8 December 2026: 7, 9, 10, 21, 22, 31, 39; prototype AMENDMENTS 13
+  December), on the local branch `design-findings` (on `walkthrough-fixes`). Page and form widths
+  (finding 8) wait for Paul to pick them with the prototype's tunes.
+  - [x] (2026-12-14) Implemented; `bun run verify`, 258/258 integration; the business picker and
+    Payments checked in a browser.
+  - [ ] Reviewed, Paul's walk of the prototype changes, released, and accepted live.
+
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
 `hashinet.hashikome.com`).

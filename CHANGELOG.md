@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The walkthrough's design findings, built from the prototype:
+  - The platform's business picker in the menu ("All businesses", then each): Issues, Venues, Routers,
+    Payments, Analytics and the Audit log follow it as the team moves between pages, and lists drop the
+    Business column once one business is picked (`businessId` on the analytics reports and
+    `GET /api/billing/overview`; a business reader's own scope always stands).
+  - A business has one Routers list (its venues', following the menu's venue picker) in place of a link
+    per venue; Packages and the platform's Venues follow the menu's picker, with none of their own.
+  - A business's invoices and credit notes have a search and a status filter.
+  - Confirm … package is one line editor (headings once, × at a line's end, the total under Amount),
+    and its router names one of the models HashiNet sets up (`ROUTER_MODELS`, shared with Add a router;
+    the API refuses another).
+  - A form's date field writes out the day it holds ("Wednesday 9 December 2026").
 - Walkthrough fixes (8 December 2026's walk):
   - Wording: Invite a business ends with "creates a passkey or a password"; a new venue is "Three
     steps and your guests are online"; a venue whose name says whose it is reads "Confirm the package
