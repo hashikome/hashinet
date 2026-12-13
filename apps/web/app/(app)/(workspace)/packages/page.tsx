@@ -2,9 +2,9 @@
 
 import type { PackageList, PackageRecord, VenuePackages, VenueRecord } from "@hashinet/types";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, Suspense, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { PausedDialog } from "@/components/platform/bill-paused";
-import { Button, Field, Head, Panel, Table, useToast } from "@/components/ui/ui";
+import { Button, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { formatDuration } from "@/lib/duration";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -43,7 +43,7 @@ function Packages() {
   const toast = useToast();
   const router = useRouter();
   const params = useSearchParams();
-  const { all: venues } = useVenues();
+  const { all: venues, filter, setFilter } = useVenues();
   const owner = can("package.manage");
   const whole = can("package.venue.assign");
   const ownPackages = can("package.venue.own");
@@ -58,28 +58,18 @@ function Packages() {
     ? ({ className: "paused", "aria-disabled": true, "aria-describedby": "pkg-paused" } as const)
     : {};
   const solo = venues.length === 1 ? venues[0] : null;
-  // Whoever reaches the whole business starts on every venue; a venue's manager on their venue.
-  const asked = venues.find((v) => v.id === params.get("venue")) ?? null;
-  const venue = asked ?? (whole ? null : (venues[0] ?? null));
-  const show = (id: string) => router.replace(id === "all" ? "/packages" : `/packages?venue=${id}`);
-  const picker =
-    venues.length > 1 ? (
-      <Field label="Venue" id="pv">
-        <select
-          id="pv"
-          className="input picker"
-          value={venue?.id ?? "all"}
-          onChange={(e) => show(e.target.value)}
-        >
-          {whole ? <option value="all">All venues</option> : null}
-          {venues.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-    ) : null;
+  // One venue picker, the menu's (walkthrough finding 22): whoever reaches the whole business starts
+  // on every venue, a venue's manager on their venue; a link here may name a venue to open.
+  const asked = params.get("venue");
+  useEffect(() => {
+    if (asked && venues.some((v) => v.id === asked)) {
+      setFilter(asked);
+      router.replace("/packages");
+    }
+  }, [asked, venues, setFilter, router]);
+  const picked = venues.find((v) => v.id === filter) ?? null;
+  const venue = picked ?? (whole ? null : (venues[0] ?? null));
+  const show = (id: string) => setFilter(id);
   const pausedNote = paused ? (
     <span className="sr" id="pkg-paused">
       Paused while the business can't sell.
@@ -119,7 +109,6 @@ function Packages() {
         quiet={quiet}
         act={act}
         guard={guard}
-        picker={picker}
         pausedNote={pausedNote}
         dialogs={dialogs}
       />
@@ -132,7 +121,6 @@ function Packages() {
       quiet={quiet}
       act={act}
       show={show}
-      picker={picker}
       pausedNote={pausedNote}
       dialogs={dialogs}
       exportCsv={() =>
@@ -151,7 +139,6 @@ function AllVenues({
   quiet,
   act,
   show,
-  picker,
   pausedNote,
   dialogs,
   exportCsv,
@@ -161,7 +148,6 @@ function AllVenues({
   quiet: Quiet;
   act: (next: Open) => () => void;
   show: (id: string) => void;
-  picker: ReactNode;
   pausedNote: ReactNode;
   dialogs: (reload: () => Promise<void>) => ReactNode;
   exportCsv: () => void;
@@ -215,7 +201,6 @@ function AllVenues({
         }
       />
       {pausedNote}
-      {picker}
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
       {list.data ? (
         <Panel
@@ -287,7 +272,6 @@ function VenueView({
   quiet,
   act,
   guard,
-  picker,
   pausedNote,
   dialogs,
 }: {
@@ -297,7 +281,6 @@ function VenueView({
   quiet: Quiet;
   act: (next: Open) => () => void;
   guard: (run: () => void) => () => void;
-  picker: ReactNode;
   pausedNote: ReactNode;
   dialogs: (reload: () => Promise<void>) => ReactNode;
 }) {
@@ -430,7 +413,6 @@ function VenueView({
         }
       />
       {pausedNote}
-      {picker}
       {sold.error ? <LoadFailed error={sold.error} retry={sold.reload} /> : null}
       {sold.data ? (
         <Panel

@@ -1,6 +1,5 @@
 import type { Me, MembershipRole, VenueRecord } from "@hashinet/types";
 import type { IconName } from "@/components/ui/icons";
-import { Whose } from "./words";
 
 interface NavLink {
   href: string;
@@ -124,16 +123,10 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
   if (can("billing.read")) top.push({ href: "/billing", label: "Billing", icon: "billing" });
   const entries: NavEntry[] = [...top];
   if (analytics.length) entries.push({ label: "Analytics", icon: "analytics", links: analytics });
-  // Venues (each venue's page), each venue's router, then the devices the venues have seen.
-  const one = venues.length === 1;
+  // Venues, one Routers list (the business's, following the menu's venue), then the devices seen.
   const manage = [
     ...(can("venue.list") ? [{ href: "/venues", label: "Venues" }] : []),
-    ...(can("router.read")
-      ? venues.map((v) => ({
-          href: `/venues/${v.id}/router`,
-          label: one ? "Routers" : Whose(v.name, "router"),
-        }))
-      : []),
+    ...(can("router.read") && venues.length ? [{ href: "/routers", label: "Routers" }] : []),
     ...(can("device.read") ? [{ href: "/devices", label: "Devices" }] : []),
   ];
   if (manage.length) entries.push({ label: "Manage", icon: "manage", links: manage });

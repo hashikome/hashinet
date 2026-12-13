@@ -2,31 +2,39 @@
 
 import type { BusinessList, RouterCondition, RouterList } from "@hashinet/types";
 import { useState } from "react";
-import { CONDITION, Head, Panel, Pill, Table } from "@/components/ui/ui";
+import { CONDITION, type Column, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useSession } from "@/lib/session";
+import { useVenues } from "@/lib/venues";
 
 /**
- * Routers across every business (prototype `routers`, the platform's): only routers that exist; a
- * venue still waiting for one is in Issues and Venues.
+ * Routers (prototype `routers`): the platform's across every business, or a business's own, following
+ * the menu's venue; only routers that exist, as a venue still waiting for one is in Issues and Venues.
  */
 export default function RoutersPage() {
   const { me } = useSession();
+  const { shown } = useVenues();
+  const platform = me.active.scope === "platform";
   const [search, setSearch] = useState("");
   const [state, setState] = useState<RouterCondition | "">("");
   const data = useLoad("routers-and-businesses", async () => {
     const [r, b] = await Promise.all([
       api.get<RouterList>("/api/routers"),
-      api.get<BusinessList>("/api/businesses"),
+      platform ? api.get<BusinessList>("/api/businesses") : null,
     ]);
-    return { routers: r.routers, businesses: b.businesses };
+    return { routers: r.routers, businesses: b?.businesses ?? [] };
   }, [me.active.id]);
   const businessOf = new Map(
     (data.data?.businesses ?? []).flatMap((b) => b.venues.map((v) => [v.id, b.name] as const)),
   );
-  const all = data.data?.routers ?? [];
+  // A business sees the venues its menu picks; the platform, every router.
+  const all = (data.data?.routers ?? []).filter(
+    (r) => platform || shown.some((v) => v.id === r.venueId),
+  );
+  // The venue column where the scope spans venues, never because the rows happen to share one.
+  const manyVenues = platform || shown.length > 1;
   const list = all.filter(
     (r) =>
       (!state || r.condition === state) &&
@@ -39,7 +47,7 @@ export default function RoutersPage() {
     <>
       <Head
         title="Routers"
-        sub={`${serving} serving${down ? `, ${down} not serving` : ""} · every business`}
+        sub={`${serving} serving${down ? `, ${down} not serving` : ""} · ${platform ? "every business" : shown.length === 1 && shown[0] ? shown[0].name : "your venues"}`}
       />
       {data.error ? <LoadFailed error={data.error} retry={data.reload} /> : null}
       {all.length ? (
@@ -85,8 +93,8 @@ export default function RoutersPage() {
                 ["RouterOS"],
                 ["Status"],
                 ["Devices", true],
-                ["Business"],
-                ["Venue"],
+                ...(platform ? [["Business"] as Column] : []),
+                ...(manyVenues ? [["Venue"] as Column] : []),
               ]}
               rows={list.map((r) => {
                 const [label, kind] = CONDITION[r.condition];
@@ -107,8 +115,8 @@ export default function RoutersPage() {
                       {label}
                     </Pill>,
                     r.connectedDevices,
-                    businessOf.get(r.venueId) ?? "",
-                    r.venueName,
+                    ...(platform ? [businessOf.get(r.venueId) ?? ""] : []),
+                    ...(manyVenues ? [r.venueName] : []),
                   ],
                 };
               })}

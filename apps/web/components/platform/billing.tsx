@@ -6,6 +6,7 @@ import { api, messageOf } from "@/lib/api";
 import { fullDay, invoiceWhat, STATE } from "@/lib/billing";
 import { longDate } from "@/lib/dates";
 import { tsh } from "@/lib/money";
+import { matchesSearch } from "@/lib/search";
 import { useCan } from "@/lib/session";
 import { RowMenu } from "../ui/row-menu";
 import { Button, CopyText, Panel, Pill, Table, useToast } from "../ui/ui";
@@ -129,9 +130,14 @@ export function InvoicesPanel({
     setCorrecting(null);
     onChanged();
   };
+  // A search and a status filter (walkthrough finding 31): a business's documents grow by a dozen a year.
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
   const notes = invoices.flatMap((i) => i.creditNotes);
   const invoiceRows = invoices.map((i) => ({
     at: i.issuedAt,
+    status: STATE[i.state][0],
+    text: [i.number, invoiceWhat(i)],
     key: i.id,
     cells: [
       <div key="n">
@@ -157,6 +163,8 @@ export function InvoicesPanel({
   }));
   const noteRows = notes.map((n) => ({
     at: n.issuedAt,
+    status: "Credit note",
+    text: [n.number, n.invoiceNumber],
     key: n.id,
     cells: [
       <div key="n">
@@ -178,15 +186,52 @@ export function InvoicesPanel({
       <DownloadPdf path={`/api/billing/credit-notes/${n.id}/pdf`} name={n.number} key="pdf" />,
     ],
   }));
-  const rows = [...invoiceRows, ...noteRows].sort((a, b) => b.at.localeCompare(a.at));
+  const every = [...invoiceRows, ...noteRows].sort((a, b) => b.at.localeCompare(a.at));
+  const rows = every.filter(
+    (r) => (!status || r.status === status) && matchesSearch(search, ...r.text),
+  );
+  const statuses = [...new Set(every.map((r) => r.status))];
   const title = notes.length ? "Invoices and credit notes" : "Invoices";
+  const count =
+    rows.length === every.length ? `${every.length}` : `${rows.length} of ${every.length}`;
   return (
-    <Panel title={`${title} · ${rows.length}`}>
+    <Panel title={`${title} · ${count}`}>
+      {every.length ? (
+        <form className="audit-filters" onSubmit={(e) => e.preventDefault()}>
+          <div className="field grow">
+            <label htmlFor="inv-q">Search</label>
+            <input
+              id="inv-q"
+              className="input"
+              type="search"
+              placeholder="INV-2026-11-0004, or what it is for"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="inv-s">Status</label>
+            <select
+              id="inv-s"
+              className="input"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="">All statuses</option>
+              {statuses.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+        </form>
+      ) : null}
       {rows.length ? (
         <Table
           cols={[["Invoice"], ["Issued date"], ["Due date"], ["Total", true], ["Status"], [""]]}
           rows={rows}
         />
+      ) : every.length ? (
+        <p className="muted empty">Nothing matches these filters.</p>
       ) : (
         <p className="muted">
           No invoices yet. The first is issued when a month with sales closes.
