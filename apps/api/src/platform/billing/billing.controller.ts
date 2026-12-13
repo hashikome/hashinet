@@ -21,11 +21,11 @@ import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
+import type { BillSettled } from "./access-emails.js";
 import { BillReminders } from "./bill-reminders.js";
 import { BillingAccounts } from "./billing-accounts.js";
 import { BillingEvents } from "./billing-events.js";
 import { BillingSettings, billingSettingsInput } from "./billing-settings.js";
-import type { BillSettled } from "./access-emails.js";
 import { creditNoteInput, InvoiceCorrections, voidInput } from "./corrections.js";
 import { invoicePdf } from "./invoice-pdf.js";
 import { BillPayments, recordPaymentInput } from "./payments.js";
@@ -96,8 +96,8 @@ export class BillingController {
   @Can("billing.record")
   async record(@CurrentPrincipal() staff: Principal, @Body() body: unknown): Promise<void> {
     const input = parseInput(recordPaymentInput, body);
-    await this.payments.record(staff, input);
-    await this.settledChanged(input.businessId, { by: "payment" });
+    const paid = await this.payments.record(staff, input);
+    await this.settledChanged(input.businessId, { by: "payment", ...paid });
   }
 
   /** Voids a month's fees issued in error, with nothing paid or credited on it (ADR-0013, 6). */

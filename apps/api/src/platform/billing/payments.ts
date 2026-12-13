@@ -10,9 +10,9 @@ import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import type { Prisma } from "../../generated/prisma/client.js";
 import { oneLine } from "../../core/http/validation.js";
 import { businessDayOf } from "../../core/time/business-day.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { IssuesService } from "../issues/issues.service.js";
 import { packageKey } from "../onboarding/begin.js";
 import { lockBusiness } from "./business-lock.js";
@@ -76,11 +76,15 @@ export class BillPayments {
     private readonly issues: IssuesService,
   ) {}
 
-  async record(staff: Principal, input: z.infer<typeof recordPaymentInput>): Promise<void> {
+  /** Records it, oldest bill first; returns what it settled, for the owner's email. */
+  async record(
+    staff: Principal,
+    input: z.infer<typeof recordPaymentInput>,
+  ): Promise<{ amountTsh: number; invoices: string[] }> {
     if (input.receivedOn > businessDayOf(new Date())) {
       throw invalid("receivedOn", "can't be in the future");
     }
-    await this.db.$transaction(async (tx) => {
+    return this.db.$transaction(async (tx) => {
       // One payment at a time for a business, so two at once can't settle the same amount twice.
       const locked = await lockBusiness(tx, input.businessId);
       if (!locked) throw new NotFoundException(apiError("NOT_FOUND", "There is no such business."));
@@ -153,6 +157,7 @@ export class BillPayments {
         },
         tx,
       );
+      return { amountTsh: input.amountTsh, invoices: parts.map((p) => p.invoice.number) };
     });
   }
 }

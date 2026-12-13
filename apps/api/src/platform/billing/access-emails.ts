@@ -25,7 +25,13 @@ const MEANS: Record<ServiceAccess, string> = {
  * What just settled a business's bill, for the owner's email: money, or a void or credit note, said
  * as a sentence ("Invoice INV-2026-12-0001 is void").
  */
-export type BillSettled = { by: "payment" } | { by: "correction"; what: string };
+export type BillSettled =
+  | { by: "payment"; amountTsh: number; invoices: string[] }
+  | { by: "correction"; what: string };
+
+/** "1,500 for INV-…": what a payment paid, one invoice or several, oldest first. */
+const paidWhat = (s: { amountTsh: number; invoices: string[] }) =>
+  `HashiNet recorded your payment of ${tsh(s.amountTsh)} for ${s.invoices.length > 1 ? `${s.invoices.slice(0, -1).join(", ")} and ${s.invoices.at(-1)}` : (s.invoices[0] ?? "your bill")}`;
 
 const REASON: Record<ServiceAccessReason, string> = {
   payment_overdue: "a payment is overdue",
@@ -92,7 +98,9 @@ export function accessByBillsEmail(
     // Settled: by money it is paid; by a void or credit note it says which. Selling comes back
     // if it had paused; otherwise nothing is overdue.
     const what = step.settled?.by === "correction" ? step.settled.what : null;
-    const why = what ?? "HashiNet recorded your payment";
+    const paid =
+      step.settled?.by === "payment" ? paidWhat(step.settled) : "HashiNet recorded your payment";
+    const why = what ?? paid;
     if (sellingStopped(step.from)) {
       return serviceEmail(
         to,
@@ -119,9 +127,7 @@ export function accessByBillsEmail(
             subject: "Your bill to HashiNet is paid",
             preview: `Nothing is overdue for ${business}.`,
             title: "Your bill is paid",
-            lead: [
-              `Thank you: HashiNet recorded your payment, and nothing is overdue for ${business}.`,
-            ],
+            lead: [`Thank you: ${paid}, and nothing is overdue for ${business}.`],
             paragraphs: [ON_BILLING],
           }
         : {

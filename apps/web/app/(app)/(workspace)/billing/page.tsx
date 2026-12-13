@@ -1,11 +1,17 @@
 "use client";
 
-import type { BillingAccount, BillingOverview, BillingRow, BillState } from "@hashinet/types";
+import type {
+  BillingAccount,
+  BillingOverview,
+  BillingRow,
+  BillPaymentMethod,
+  BillState,
+} from "@hashinet/types";
 import { useState } from "react";
 import { InvoicesPanel, percent } from "@/components/platform/billing";
 import { Attention, Figs, Head, Panel, Pill, type PillKind, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { fullDay, STATE as INVOICE_STATE, owedText, owedTitle } from "@/lib/billing";
+import { fullDay, STATE as INVOICE_STATE, METHOD_NAME, owedText, owedTitle } from "@/lib/billing";
 import { monthName } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
@@ -37,6 +43,8 @@ function OwnerBilling() {
   }
   const a = load.data;
   if (!a) return head;
+  const made = paymentsMade(a);
+  const last = made[0] ?? null;
   return (
     <>
       {head}
@@ -44,7 +52,16 @@ function OwnerBilling() {
         <Attention bad={a.overdueTsh > 0} title={owedTitle(a)}>
           {owedText(a)}
         </Attention>
-      ) : null}
+      ) : (
+        // With nothing owed the page says so, and what was last paid.
+        <Panel title="Nothing due">
+          <p className="muted">
+            {last
+              ? `Your last payment: ${tsh(last.amountTsh)} on ${fullDay(last.receivedOn)}, for ${last.invoices.join(", ")}.`
+              : "No invoices to pay yet."}
+          </p>
+        </Panel>
+      )}
       <Panel title={`${percent(a.terms.rateBp)} of each venue's sales`}>
         <p className="muted">
           At least {tsh(a.terms.minimumTsh)} a month per venue, and {percent(a.terms.lowerRateBp)}{" "}
@@ -56,8 +73,57 @@ function OwnerBilling() {
         ownerName={a.owner?.name ?? null}
         onChanged={load.reload}
       />
+      {made.length ? (
+        <Panel title="Payments to HashiNet">
+          <Table
+            cols={[["Date"], ["For"], ["How"], ["Amount", true]]}
+            rows={made.map((m) => ({
+              key: `${m.receivedOn}|${m.reference ?? ""}|${m.method}`,
+              cells: [
+                fullDay(m.receivedOn),
+                m.invoices.join(", "),
+                `${METHOD_NAME[m.method]}${m.reference ? ` · ${m.reference}` : ""}`,
+                tsh(m.amountTsh),
+              ],
+            }))}
+          />
+        </Panel>
+      ) : null}
     </>
   );
+}
+
+/**
+ * Each payment as it was made: its parts over several invoices put back together (same day, method and
+ * reference), newest first.
+ */
+function paymentsMade(a: BillingAccount) {
+  const made = new Map<
+    string,
+    {
+      receivedOn: string;
+      method: BillPaymentMethod;
+      reference: string | null;
+      amountTsh: number;
+      invoices: string[];
+    }
+  >();
+  for (const invoice of a.invoices) {
+    for (const p of invoice.payments) {
+      const key = `${p.receivedOn}|${p.method}|${p.reference ?? ""}`;
+      const m = made.get(key) ?? {
+        receivedOn: p.receivedOn,
+        method: p.method,
+        reference: p.reference,
+        amountTsh: 0,
+        invoices: [],
+      };
+      m.amountTsh += p.amountTsh;
+      m.invoices.push(invoice.number);
+      made.set(key, m);
+    }
+  }
+  return [...made.values()].sort((x, y) => y.receivedOn.localeCompare(x.receivedOn));
 }
 
 /** A bill's state over a period: an invoice's, and two more for a period with nothing invoiced. */
@@ -163,17 +229,11 @@ function Payments() {
                 ? "nothing billed"
                 : `${Math.round(t.collectedBp / 100)}% collected`,
             ],
+            ["Due now", tsh(t.owedNowTsh), t.owedNowTsh ? "from any month" : "nothing owed"],
             [
-              "Due",
-              tsh(t.dueTsh),
-              t.owing
-                ? `from ${t.owing} ${t.owing === 1 ? "business" : "businesses"}`
-                : "nothing owed",
-            ],
-            [
-              "Overdue",
-              tsh(t.overdueTsh),
-              t.overdue.length ? t.overdue.join(", ") : "none past its date",
+              "Overdue now",
+              tsh(t.overdueNowTsh),
+              t.overdueNow.length ? t.overdueNow.join(", ") : "none past its date",
             ],
           ]}
         />
@@ -306,6 +366,10 @@ function Payments() {
                         {r.monthsPaid} of {r.monthsBilled} months paid
                       </div>
                     ) : null}
+                    {/* Overdue from another month: the row says so, as the card does. */}
+                    {r.overdueNowTsh > r.overdueTsh ? (
+                      <div className="sub nowrap">{tsh(r.overdueNowTsh)} overdue now</div>
+                    ) : null}
                   </div>,
                 ],
               }))}
@@ -316,8 +380,9 @@ function Payments() {
         </Panel>
       ) : null}
       <p className="muted small">
-        Fees are counted on each sold voucher&apos;s price, less refunds, with a minimum a month per
-        serving venue. One-off charges are onboarding. A payment settles the oldest bill first.
+        Fees are counted on each sold voucher&apos;s price, less refunds, with a minimum of{" "}
+        {o ? tsh(o.minimumTsh) : "the minimum"} a month per serving venue. One-off charges are
+        onboarding. A payment settles the oldest bill first.
       </p>
     </>
   );

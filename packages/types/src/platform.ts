@@ -195,6 +195,8 @@ export interface BillingRow {
    * oldest first.
    */
   owedTsh: number;
+  /** What is overdue now, from any month, whatever the period shown. */
+  overdueNowTsh: number;
   state: BillState;
   monthsBilled: number;
   monthsPaid: number;
@@ -227,7 +229,13 @@ export interface BillingOverview {
     venues: number;
     owing: number;
     overdue: string[];
+    /** Owed and overdue now, from any month: the period never hides them. */
+    owedNowTsh: number;
+    overdueNowTsh: number;
+    overdueNow: string[];
   };
+  /** The monthly minimum a serving venue pays, from HashiNet's fee terms. */
+  minimumTsh: number;
 }
 
 /** `GET /api/billing/invoices/:id`: one invoice, with its business's header. */

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- HashiNet's own email keeps within its daily share of the shared Resend account (10 a day, so the
+  sign-in service's codes always have room; workspace backlog/messaging-delivery.md): past it, billing
+  notices are held and sent, oldest first, once a new business day has room (an hourly job), and an
+  invitation is refused at once ("HashiNet has sent its 10 emails for today. Try again tomorrow.").
+  Password resets aren't counted. Migration `20261213120000_email_share` (`email_days`, `held_emails`).
+- A month's invoice that goes out late is due a week after it went out, never at once (ADR-0013, 6).
+- Sales: a refunded voucher is no sale: each refund takes one off Vouchers sold (and Today's sold), and
+  Takings says "n refunded, TSh x back". The average sale is a kept voucher's, to the nearest shilling;
+  a share of nothing reads "–", the total too.
+- The paid email names what was paid and the invoices it settled ("HashiNet recorded your payment of
+  TSh 60,000 for INV-2026-11-0005 and INV-2026-12-0006").
+- The owner's Billing says "Nothing due" with the last payment once everything is paid, and lists the
+  payments to HashiNet (each payment's parts over several invoices together).
+- Payments (the platform's): the month in progress reads Open while any venue serves, sales or not;
+  the cards are Due now and Overdue now, from any month, whatever the period; a row notes "overdue
+  now" from another month; the fee note names the monthly minimum.
+- The logo links home with the pointer only, no hover highlight.
 - The email that tells an owner their access is back says what settled the bill: a payment still
   reads "Your bill is paid"; a void or a credit note says so ("Invoice INV-… is void, so nothing is
   overdue for …"), never that they paid. The service-access history records it as "Bill corrected"

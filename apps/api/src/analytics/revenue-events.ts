@@ -55,9 +55,9 @@ export function venueFilter(column: Prisma.Sql, venueIds: string[] | null): Pris
 export const money = (cents: number) => (cents / 100).toFixed(2);
 /** Two-decimal money text as whole cents. */
 export const centsOf = (amount: string) => Math.round(Number(amount) * 100);
-/** Whole percent of `whole`, 0 when there is none. */
-export const shareOf = (part: number, whole: number) =>
-  whole > 0 ? Math.round((part / whole) * 100) : 0;
+/** Whole percent of `whole`; null when there is none, as a share of nothing is no share. */
+export const shareOf = (part: number, whole: number): number | null =>
+  whole > 0 ? Math.round((part / whole) * 100) : null;
 
 /** Adds two-decimal money strings in whole cents, so no float error reaches a total. */
 export function sumMoney(amounts: string[]): string {

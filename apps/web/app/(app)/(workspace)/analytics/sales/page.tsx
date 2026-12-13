@@ -58,7 +58,7 @@ function BusinessSales() {
               [
                 "Takings",
                 tsh(r.takingsTsh),
-                today ? "so far today" : `${tsh(r.takingsPerDayTsh)} a day on average`,
+                `${today ? "so far today" : `${tsh(r.takingsPerDayTsh)} a day on average`}${r.refunded ? ` · ${r.refunded} refunded, ${tsh(r.refundedTsh)} back` : ""}`,
               ],
               [
                 "Vouchers sold",
@@ -67,7 +67,7 @@ function BusinessSales() {
               ],
               [
                 "Average sale",
-                r.averageSaleTsh === null ? "None" : tsh(r.averageSaleTsh),
+                r.averageSaleTsh === null ? "–" : tsh(r.averageSaleTsh),
                 "per voucher",
               ],
               [
@@ -109,10 +109,15 @@ function BusinessSales() {
                         <Bar value={Number(v.takingsTsh)} top={top} />
                         {tsh(v.takingsTsh)}
                       </span>,
-                      `${v.share}%`,
+                      v.share === null ? "–" : `${v.share}%`,
                     ],
                   }))}
-                  total={["Total", r.vouchers, tsh(r.takingsTsh), "100%"]}
+                  total={[
+                    "Total",
+                    r.vouchers,
+                    tsh(r.takingsTsh),
+                    Number(r.takingsTsh) > 0 ? "100%" : "–",
+                  ]}
                 />
               </Panel>
             ) : null}
@@ -134,15 +139,15 @@ function BusinessSales() {
                       </span>
                     </div>
                     <div className="track">
-                      <span style={{ width: `${p.share}%` }} />
+                      <span style={{ width: `${p.share ?? 0}%` }} />
                     </div>
                   </li>
                 ))}
               </ul>
               {first && r.packages.length > 1 ? (
                 <p className="note">
-                  {first.name} vouchers are {first.share}% of sales but {first.takingsShare}% of
-                  takings.
+                  {first.name} vouchers are {first.share ?? 0}% of sales but{" "}
+                  {first.takingsShare ?? 0}% of takings.
                 </p>
               ) : null}
             </Panel>
@@ -225,7 +230,7 @@ function PlatformSales() {
                         <Bar value={Number(b.salesTsh)} top={top} />
                         {tsh(b.salesTsh)}
                       </span>,
-                      `${b.share}%`,
+                      b.share === null ? "–" : `${b.share}%`,
                       tsh(b.feeTsh),
                     ],
                   }))}

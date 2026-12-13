@@ -119,7 +119,8 @@ export class AnalyticsService {
           { package_id: string | null; name: string | null; sold: number; takings: string }[]
         >`
       WITH ${REVENUE_EVENTS}
-      SELECT e.package_id, p.name, (count(*) FILTER (WHERE e.kind = 'sale'))::int AS sold,
+      SELECT e.package_id, p.name,
+             (count(*) FILTER (WHERE e.kind = 'sale') - count(*) FILTER (WHERE e.kind = 'refund'))::int AS sold,
              ${moneySum(Prisma.sql`e.amount`)} AS takings
       FROM revenue_events e LEFT JOIN packages p ON p.id = e.package_id
       WHERE ${businessDaySql(Prisma.sql`e.occurred_at`)} = ${day}::date

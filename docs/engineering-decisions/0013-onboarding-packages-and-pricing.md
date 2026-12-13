@@ -102,6 +102,8 @@ and the guests. Owners are not network technicians, so the team installs it.
    fee is a share of, so hashifi offers no instalments, and invoices, reminders and any payment link
    ask for the full amount. Each business is reminded on its own when its bill is due, by email and,
    once set up, by SMS; staff remind one business as a follow-up, never all at once.
+   A month's invoice, issued on the 1st, is due on the 7th; one that goes out later (a run missed while
+   the API was down) is due 7 days after it went out, so an owner always has a week (Paul, 8 December 2026).
    Confirming a package with a charge emails its invoice to the owner at once, and the setup issue can
    record the payment or remind without leaving it. With online payments, a payment against the
    invoice's control number closes that step by itself. Whatever does arrive is recorded as it arrived:

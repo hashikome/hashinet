@@ -63,10 +63,10 @@ describe("refunds", () => {
     expect(Number(row.amountTsh)).toBe(1500);
     expect(row).toMatchObject({ method: "cash", reason: "Wrong package", phone: null });
 
-    // Today: two sold, 3,000 taken, 1,500 given back, 1,500 net. The seller's cash is still theirs:
+    // Today: two sold, one refunded, so one sale; 1,500 net. The seller's cash is still theirs:
     // they sold 3,000 in cash and gave nothing back.
     expect((await owner.request("GET", "/api/analytics/today")).body).toMatchObject({
-      sold: 2,
+      sold: 1,
       takingsTsh: "1500.00",
       refundsTsh: "1500.00",
     });

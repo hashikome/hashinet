@@ -186,10 +186,21 @@ export class BillingAccounts {
         (i) => i.dueTsh,
       );
       const salesTsh = salesOf.get(b.id) ?? 0;
+      const serving = b.venues.filter((v) =>
+        v.routers.some((r) => passedSetup(r.lastSetup)),
+      ).length;
+      // The month in progress is open while a venue serves, sales or not: its fees (at least the
+      // minimum) are invoiced on the 1st. "No fee" is for a closed month that owes nothing.
+      const opens = openInPeriod && months.length === 0 && (salesTsh > 0 || serving > 0);
+      // What is overdue now, from any month: the period's view never hides it.
+      const overdueNow = sum(
+        (byBusiness.get(b.id) ?? []).filter((i) => i.state === "overdue"),
+        (i) => i.dueTsh,
+      );
       const state: BillState =
         // Fully credited, a period was billed and is settled: paid, not "no fee".
         live.length === 0
-          ? openInPeriod && salesTsh > 0
+          ? opens
             ? "open"
             : "no_fee"
           : overdue > 0
@@ -198,7 +209,9 @@ export class BillingAccounts {
               ? paid > 0
                 ? "part_paid"
                 : "due"
-              : "paid";
+              : opens
+                ? "open"
+                : "paid";
       const lines = months.flatMap((i) => i.lines);
       const feesTsh = sum(months, (i) => i.totalTsh - i.creditedTsh);
       // The rate the bands came to, from the fees as invoiced: a credit is not a lower rate.
@@ -208,7 +221,7 @@ export class BillingAccounts {
         businessId: b.id,
         name: b.name,
         ownerName: b.memberships[0]?.user.name ?? null,
-        venues: b.venues.filter((v) => v.routers.some((r) => passedSetup(r.lastSetup))).length,
+        venues: serving,
         salesTsh,
         feesTsh,
         oneOffTsh: sum(
@@ -220,6 +233,7 @@ export class BillingAccounts {
         dueTsh: due,
         overdueTsh: overdue,
         owedTsh: owedOf.get(b.id) ?? 0,
+        overdueNowTsh: overdueNow,
         state,
         monthsBilled: months.length,
         monthsPaid: months.filter((i) => i.state === "paid" || i.state === "credited").length,
@@ -252,7 +266,11 @@ export class BillingAccounts {
         venues: total((r) => r.venues),
         owing: result.filter((r) => r.dueTsh > 0).length,
         overdue: result.filter((r) => r.overdueTsh > 0).map((r) => r.name),
+        owedNowTsh: total((r) => r.owedTsh),
+        overdueNowTsh: total((r) => r.overdueNowTsh),
+        overdueNow: result.filter((r) => r.overdueNowTsh > 0).map((r) => r.name),
       },
+      minimumTsh: (await this.settings.get()).terms.minimumTsh,
     };
   }
 

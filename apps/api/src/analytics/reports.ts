@@ -65,9 +65,11 @@ export class AnalyticsReports {
       venues.map((v) => v.id),
     );
     // One pass: the totals, each package's and each venue's.
+    // A refunded voucher is no sale (Paul, 8 December 2026): each refund takes one off the count.
     let take = 0;
-    let gross = 0;
     let vouchers = 0;
+    let refunded = 0;
+    let refundedCents = 0;
     const byPackage = new Map<
       string,
       { id: string | null; name: string; vouchers: number; cents: number }
@@ -75,10 +77,13 @@ export class AnalyticsReports {
     const byVenue = new Map<string, { vouchers: number; cents: number }>();
     for (const r of rows) {
       const cents = centsOf(r.amount);
-      const sold = r.kind === "sale" ? r.n : 0;
+      const sold = r.kind === "sale" ? r.n : -r.n;
       take += cents;
       vouchers += sold;
-      if (r.kind === "sale") gross += cents;
+      if (r.kind === "refund") {
+        refunded += r.n;
+        refundedCents -= cents;
+      }
       const key = r.package_id ?? "";
       const p = byPackage.get(key) ?? {
         id: r.package_id,
@@ -108,7 +113,10 @@ export class AnalyticsReports {
       vouchers,
       takingsPerDayTsh: money(Math.round(take / days / 100) * 100),
       vouchersPerDay: Math.round(vouchers / days),
-      averageSaleTsh: vouchers ? money(Math.round(gross / vouchers)) : null,
+      refunded,
+      refundedTsh: money(refundedCents),
+      // What a kept voucher brought in, to the nearest shilling.
+      averageSaleTsh: vouchers > 0 ? money(Math.round(take / vouchers / 100) * 100) : null,
       bestSeller: best && best.vouchers > 0 ? { name: best.name, vouchers: best.vouchers } : null,
       series: seriesOf(
         period,

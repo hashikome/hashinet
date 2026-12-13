@@ -154,7 +154,7 @@ describe("sales", () => {
   test("October by the Dar es Salaam day: net of refunds, by venue and package", async () => {
     const c = await owner();
     const { home, day } = await october(null);
-    // A refund made in October nets out of its takings, never out of vouchers sold.
+    // A refund made in October nets out of its takings, and its voucher is no sale (Paul, 8 December 2026).
     const sold = await t.db.payment.findFirstOrThrow({
       where: { venueId: home.id, provider: "cash" },
     });
@@ -176,9 +176,12 @@ describe("sales", () => {
     expect(r).toMatchObject({
       empty: false,
       takingsTsh: "8000.00",
-      vouchers: 4,
-      averageSaleTsh: "2250.00",
-      bestSeller: { name: "Day", vouchers: 4 },
+      vouchers: 3,
+      refunded: 1,
+      refundedTsh: "1000.00",
+      // 8,000 over the 3 vouchers kept, to the nearest shilling.
+      averageSaleTsh: "2667.00",
+      bestSeller: { name: "Day", vouchers: 3 },
     });
     expect(r.period.buckets.map((b) => b.start)).toEqual([
       "2026-10-01",
@@ -190,13 +193,13 @@ describe("sales", () => {
     expect(r.series).toEqual([1000, 0, 5000, 0, 2000]);
     expect(r.venues).toEqual([
       { venueId: expect.any(String), name: "Other", vouchers: 1, takingsTsh: "5000.00", share: 63 },
-      { venueId: home.id, name: "Home", vouchers: 3, takingsTsh: "3000.00", share: 38 },
+      { venueId: home.id, name: "Home", vouchers: 2, takingsTsh: "3000.00", share: 38 },
     ]);
     expect(r.packages).toEqual([
       {
         packageId: day.id,
         name: "Day",
-        vouchers: 4,
+        vouchers: 3,
         takingsTsh: "8000.00",
         share: 100,
         takingsShare: 100,

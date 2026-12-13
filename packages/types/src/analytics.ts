@@ -138,12 +138,15 @@ export interface SalesReport {
   /** Nothing sold or refunded in the period. */
   empty: boolean;
   takingsTsh: DecimalString;
-  /** Vouchers sold: sales, not refunds. */
+  /** Vouchers sold and kept: each refund takes one off. */
   vouchers: number;
+  /** Vouchers refunded in the period, and what went back. */
+  refunded: number;
+  refundedTsh: DecimalString;
   /** Over the period's days so far: what "a day on average" says. */
   takingsPerDayTsh: DecimalString;
   vouchersPerDay: number;
-  /** What a voucher sold for on average, before refunds; null with none sold. */
+  /** What a kept voucher brought in, to the nearest shilling; null with none kept. */
   averageSaleTsh: DecimalString | null;
   /** The package sold most; null with none sold. */
   bestSeller: { name: string; vouchers: number } | null;
@@ -155,7 +158,7 @@ export interface SalesReport {
     name: string;
     vouchers: number;
     takingsTsh: DecimalString;
-    share: number;
+    share: number | null;
   }[];
   /**
    * What guests buy: each package's vouchers and net takings, the most sold first, with its whole
@@ -166,8 +169,8 @@ export interface SalesReport {
     name: string;
     vouchers: number;
     takingsTsh: DecimalString;
-    share: number;
-    takingsShare: number;
+    share: number | null;
+    takingsShare: number | null;
   }[];
 }
 
@@ -191,7 +194,7 @@ export interface PlatformSalesReport {
     name: string;
     venues: number;
     salesTsh: DecimalString;
-    share: number;
+    share: number | null;
     feeTsh: DecimalString;
   }[];
 }
