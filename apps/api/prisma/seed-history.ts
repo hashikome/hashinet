@@ -13,6 +13,7 @@ export async function seedHistory(
 ): Promise<void> {
   if ((await db.payment.count({ where: { providerReference: { startsWith: "SEED-" } } })) > 0) {
     await voucherEachSale(db, now);
+    await endPastSessions(db, now);
     return;
   }
   const packages = await db.package.findMany({
@@ -107,6 +108,20 @@ export async function seedHistory(
   await db.payment.createMany({ data: payments });
   await db.wifiSession.createMany({ data: sessions });
   await voucherEachSale(db, now);
+}
+
+/**
+ * Invented sessions still on when the history was written end with their package's time, once it has
+ * passed, as a router reporting them would end them. Safe to run again.
+ */
+async function endPastSessions(db: PrismaClient, now: Date): Promise<void> {
+  await db.$executeRaw`
+    UPDATE wifi_sessions s
+    SET status = 'disconnected', ended_at = s.started_at + make_interval(mins => k.duration_minutes)
+    FROM packages k
+    WHERE k.id = s.package_id AND s.status = 'connected' AND s.voucher_id IS NULL
+      AND s.mac_address LIKE '02:5E:%'
+      AND s.started_at + make_interval(mins => k.duration_minutes) < ${now}`;
 }
 
 /**

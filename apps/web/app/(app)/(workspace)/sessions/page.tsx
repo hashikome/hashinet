@@ -102,7 +102,7 @@ export default function SessionsPage() {
                 </div>,
                 clock(s.startedAt),
                 dataSize(s.downloadBytes + s.uploadBytes),
-                timeLeft(s.voucherExpiresAt),
+                timeLeft(s.endsAt),
                 ...(showsVenue ? [s.venueName ?? ""] : []),
                 s.routerName ?? "",
                 ...(ends

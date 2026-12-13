@@ -62,6 +62,9 @@ describe("packages", () => {
       (entry) => entry.action,
     );
     expect(actions).toEqual(["package.create", "package.update", "package.delete"]);
+    // A change records what changed, and only that: the price, from and to.
+    const update = await t.db.auditLog.findFirstOrThrow({ where: { action: "package.update" } });
+    expect(update.change).toEqual({ before: { priceTsh: "2000" }, after: { priceTsh: "2500" } });
   });
 
   test("the API enforces the form's rules and the ones that make throttling work", async () => {

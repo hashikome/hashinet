@@ -65,11 +65,15 @@ export function voucherRecord(row: Voucher): VoucherRecord {
 export function sessionRecord(
   row: WifiSession & {
     voucher: { code: string; expiresAt: Date | null } | null;
-    package: { name: string } | null;
+    package: { name: string; durationMinutes: number } | null;
     venue: { name: string } | null;
     router: { name: string } | null;
   },
 ): SessionRecord {
+  // Its voucher's expiry; a session without one ends its package's length after it started.
+  const ends =
+    row.voucher?.expiresAt ??
+    (row.package ? new Date(row.startedAt.getTime() + row.package.durationMinutes * 60_000) : null);
   return {
     id: row.id,
     status: row.status,
@@ -80,7 +84,7 @@ export function sessionRecord(
     deviceType: row.deviceType,
     voucherId: row.voucherId,
     voucherCode: row.voucher?.code ?? null,
-    voucherExpiresAt: isoOrNull(row.voucher?.expiresAt ?? null),
+    endsAt: isoOrNull(ends),
     packageId: row.packageId,
     packageName: row.package?.name ?? null,
     venueId: row.venueId,

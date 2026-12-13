@@ -36,6 +36,7 @@ import { tsh } from "@/lib/money";
 import { homeOf } from "@/lib/nav";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { deviceOf } from "@/lib/words";
 
 /** The Overview: the platform's for HashiNet's admin and managers, otherwise the business's. */
 export default function OverviewPage() {
@@ -210,7 +211,7 @@ function OperatorToday({
   const venueQuery = venue ? `&venueId=${venue.id}` : "";
   const ending = useLoad(
     "ending-soon",
-    () => api.get<SessionList>(`/api/sessions?status=connected&order=ending&limit=4${venueQuery}`),
+    () => api.get<SessionList>(`/api/sessions?online=true&order=ending&limit=4${venueQuery}`),
     [me.active.id, venueQuery],
   );
   const mine = useLoad(
@@ -248,12 +249,12 @@ function OperatorToday({
               {ending.data.sessions.map((s) => (
                 <li key={s.id}>
                   <div>
-                    <b>{s.deviceName ?? s.macAddress}</b>
+                    <b>{deviceOf(s)}</b>
                     <span className="sub">
                       {s.packageName ?? "A package since removed"} · since {clock(s.startedAt)}
                     </span>
                   </div>
-                  <span className="num">{timeLeft(s.voucherExpiresAt)}</span>
+                  <span className="num">{timeLeft(s.endsAt)}</span>
                 </li>
               ))}
             </ul>

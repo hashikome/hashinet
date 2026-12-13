@@ -21,11 +21,16 @@ export const sessionQuery = z.object({
   before: z.uuid().nullable().default(null),
   /** Newest first, a page at a time; or those whose voucher ends soonest first, one page. */
   order: z.enum(["newest", "ending"]).default("newest"),
+  /** Only devices online now: on a session at a router that answers, as Online now counts them. */
+  online: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 const sessionInclude = {
   voucher: { select: { code: true, expiresAt: true } },
-  package: { select: { name: true } },
+  package: { select: { name: true, durationMinutes: true } },
   venue: { select: { name: true } },
   router: { select: { name: true } },
 } as const;
@@ -47,6 +52,7 @@ export class SessionsService {
       ...(query.status === null ? {} : { status: query.status }),
       ...(query.venueId === null ? {} : { venueId: query.venueId }),
       ...(query.deviceId === null ? {} : { deviceId: query.deviceId }),
+      ...(query.online ? { status: "connected", router: { status: "online" } } : {}),
       ...(search === null
         ? {}
         : {

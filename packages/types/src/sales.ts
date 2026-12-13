@@ -91,8 +91,8 @@ export interface SessionRecord {
   deviceType: string | null;
   voucherId: string | null;
   voucherCode: string | null;
-  /** When its voucher's time runs out; null for one with no end. */
-  voucherExpiresAt: Timestamp | null;
+  /** When its time runs out: its voucher's expiry, or its package's length from the start. */
+  endsAt: Timestamp | null;
   packageId: string | null;
   packageName: string | null;
   venueId: string | null;

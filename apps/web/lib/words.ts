@@ -10,3 +10,6 @@ export const Whose = (name: string, thing: string): string => {
   const text = whose(name, thing);
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+/** A device as people read it: its name, never a bare MAC address. */
+export const deviceOf = (d: { deviceName: string | null }): string => d.deviceName ?? "A device";

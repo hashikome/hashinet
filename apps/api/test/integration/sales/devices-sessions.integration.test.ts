@@ -417,15 +417,48 @@ describe("sessions", () => {
     const later = await live("100000000040", 40);
     const soon = await live("100000000005", 5);
     const page = (await c.request("GET", "/api/sessions?status=connected&order=ending&limit=2"))
-      .body as { sessions: { id: string; voucherExpiresAt: string | null }[]; nextBefore: unknown };
+      .body as { sessions: { id: string; endsAt: string | null }[]; nextBefore: unknown };
     expect(page.sessions.map((s) => s.id)).toEqual([soon.id, later.id]);
-    expect(page.sessions[0]?.voucherExpiresAt).toEqual(expect.any(String));
+    expect(page.sessions[0]?.endsAt).toEqual(expect.any(String));
     expect(page.nextBefore).toBeNull();
     const all = (await c.request("GET", "/api/sessions?status=connected&order=ending")).body as {
       sessions: { id: string }[];
     };
     // The world's live session holds a voucher not yet started: no end, so last.
     expect(all.sessions.map((s) => s.id)).toEqual([soon.id, later.id, w.atTheirs.id]);
+    // Online now, as the Overview counts it: only at a router that answers.
+    const router = await t.db.router.create({
+      data: { venueId: w.mine.id, name: "Counter", ipAddress: "192.0.2.9", status: "online" },
+    });
+    await t.db.wifiSession.update({ where: { id: soon.id }, data: { routerId: router.id } });
+    const online = (await c.request("GET", "/api/sessions?online=true&order=ending")).body as {
+      sessions: { id: string }[];
+    };
+    expect(online.sessions.map((s) => s.id)).toEqual([soon.id]);
+    // Without a voucher, a session ends its package's length after it started.
+    const pkg = await t.db.package.create({
+      data: {
+        businessId: (await t.db.venue.findUniqueOrThrow({ where: { id: w.mine.id } })).businessId,
+        name: "Hour",
+        durationMinutes: 60,
+        downloadSpeedMbps: 5,
+        priceTsh: 500,
+      },
+    });
+    const started = new Date("2026-12-13T10:00:00Z");
+    const bare = await t.db.wifiSession.create({
+      data: {
+        venueId: w.mine.id,
+        macAddress: "AA:BB:CC:11:00:99",
+        status: "connected",
+        packageId: pkg.id,
+        startedAt: started,
+      },
+    });
+    const listed = (await c.request("GET", "/api/sessions?status=connected")).body as {
+      sessions: { id: string; endsAt: string | null }[];
+    };
+    expect(listed.sessions.find((x) => x.id === bare.id)?.endsAt).toBe("2026-12-13T11:00:00.000Z");
     // A code read off its card in groups finds its session.
     const byCode = (
       await c.request("GET", `/api/sessions?search=${encodeURIComponent("0000 0005")}`)

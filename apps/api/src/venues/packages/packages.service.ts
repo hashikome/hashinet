@@ -13,6 +13,7 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { packageRecord } from "../../core/records/records.js";
+import type { Package } from "../../generated/prisma/client.js";
 import { VenuesService } from "../venues/venues.service.js";
 import { onSalePackages, venueCatalogue } from "./on-sale.js";
 import type { PackageInput } from "./package-input.js";
@@ -156,7 +157,7 @@ export class PackagesService {
     const row = await this.db.package.create({
       data: { ...input, businessId: staff.businessId ?? "" },
     });
-    await this.record(staff, "package.create", row, null);
+    await this.record(staff, "package.create", row, null, { before: {}, after: termsOf(row) });
     return packageRecord(row);
   }
 
@@ -165,9 +166,9 @@ export class PackagesService {
    * the routers at their next sync. A business package only: a venue's own changes from its venue.
    */
   async update(staff: Principal, id: string, input: PackageInput) {
-    await this.business(staff, id);
+    const before = await this.business(staff, id);
     const row = await this.db.package.update({ where: { id }, data: input });
-    await this.record(staff, "package.update", row, null);
+    await this.record(staff, "package.update", row, null, changeOf(before, row));
     return packageRecord(row);
   }
 
@@ -179,7 +180,7 @@ export class PackagesService {
   async remove(staff: Principal, id: string): Promise<void> {
     const pkg = await this.business(staff, id);
     await this.db.package.update({ where: { id }, data: { isActive: false } });
-    await this.record(staff, "package.delete", pkg, null);
+    await this.record(staff, "package.delete", pkg, null, { before: termsOf(pkg), after: {} });
   }
 
   /** What a venue sells, and how it has each of its business's packages and its own. */
@@ -240,8 +241,11 @@ export class PackagesService {
       });
     }
     await this.record(staff, "package.venue.set", pkg, venueId, {
-      onSale: String(input.onSale),
-      priceTsh: input.priceTsh === null ? "default" : String(input.priceTsh),
+      before: {},
+      after: {
+        onSale: String(input.onSale),
+        priceTsh: input.priceTsh === null ? "default" : String(input.priceTsh),
+      },
     });
     return this.catalogueOf(venueId);
   }
@@ -252,7 +256,7 @@ export class PackagesService {
     const row = await this.db.package.create({
       data: { ...input, businessId: venue.businessId, venueId },
     });
-    await this.record(staff, "package.create", row, venueId);
+    await this.record(staff, "package.create", row, venueId, { before: {}, after: termsOf(row) });
     return this.catalogueOf(venueId);
   }
 
@@ -262,16 +266,16 @@ export class PackagesService {
     id: string,
     input: PackageInput,
   ): Promise<VenuePackages> {
-    await this.own(staff, venueId, id);
+    const before = await this.own(staff, venueId, id);
     const row = await this.db.package.update({ where: { id }, data: input });
-    await this.record(staff, "package.update", row, venueId);
+    await this.record(staff, "package.update", row, venueId, changeOf(before, row));
     return this.catalogueOf(venueId);
   }
 
   async removeOwn(staff: Principal, venueId: string, id: string): Promise<VenuePackages> {
     const pkg = await this.own(staff, venueId, id);
     await this.db.package.update({ where: { id }, data: { isActive: false } });
-    await this.record(staff, "package.delete", pkg, venueId);
+    await this.record(staff, "package.delete", pkg, venueId, { before: termsOf(pkg), after: {} });
     return this.catalogueOf(venueId);
   }
 
@@ -298,16 +302,45 @@ export class PackagesService {
     action: AuditAction,
     pkg: { id: string; businessId: string },
     venueId: string | null,
-    details: Record<string, string> = {},
+    change: { before: Record<string, string>; after: Record<string, string> },
   ): Promise<void> {
     await this.audit.record(staff, {
       action,
       businessId: pkg.businessId,
       venueId,
       target: { type: "package", id: pkg.id },
-      change: { before: {}, after: details },
+      change,
     });
   }
+}
+
+/** What a package sells, as the audit log records it: the terms a guest pays for. */
+function termsOf(p: Package): Record<string, string> {
+  const terms: Record<string, string | null> = {
+    name: p.name,
+    priceTsh: String(Number(p.priceTsh)),
+    durationMinutes: String(p.durationMinutes),
+    deviceLimit: String(p.deviceLimit),
+    downloadSpeedMbps: String(p.downloadSpeedMbps),
+    uploadSpeedMbps: p.uploadSpeedMbps === null ? null : String(p.uploadSpeedMbps),
+    dataLimitGb: p.dataLimitGb === null ? null : String(p.dataLimitGb),
+  };
+  return Object.fromEntries(
+    Object.entries(terms).flatMap(([k, v]) => (v === null ? [] : [[k, v]])),
+  );
+}
+
+/** Only what changed, before and after: a price change reads TSh 1,500 → 2,000. */
+function changeOf(before: Package, after: Package) {
+  const was = termsOf(before);
+  const now = termsOf(after);
+  const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(
+    (k) => was[k] !== now[k],
+  );
+  return {
+    before: Object.fromEntries(keys.map((k) => [k, was[k] ?? "none"])),
+    after: Object.fromEntries(keys.map((k) => [k, now[k] ?? "none"])),
+  };
 }
 
 /**
