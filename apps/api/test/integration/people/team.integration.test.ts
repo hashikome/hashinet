@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DAILY_PRODUCT_EMAILS } from "../../../src/core/email/email-share.js";
 import { ProductMail } from "../../../src/core/email/product-mail.js";
-import { businessDayOf } from "../../../src/core/time/business-day.js";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -363,9 +362,10 @@ describe("a business's team", () => {
   test("past HashiNet's emails for the day, an invitation is refused at once and nothing is written", async () => {
     const { c } = await staff("admin");
     // The test app sends no real mail, so it counts no share; this one counts it, with today used up.
-    await t.db.emailDay.create({
+    await t.db.emailCount.create({
       data: {
-        day: new Date(`${businessDayOf(new Date())}T00:00:00Z`),
+        day: new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
+        key: "all",
         sent: DAILY_PRODUCT_EMAILS,
       },
     });

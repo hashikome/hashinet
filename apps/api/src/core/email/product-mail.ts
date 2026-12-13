@@ -3,30 +3,39 @@ import type { PrismaClient } from "../database/client.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { apiError } from "../http/error-envelope.js";
 import { captureFailure } from "../observability/telemetry.js";
-import { businessDayOf } from "../time/business-day.js";
 import { EMAIL_SENDER, type EmailMessage, type EmailSender } from "./email-sender.js";
-import { DAILY_PRODUCT_EMAILS, EMAIL_SHARE } from "./email-share.js";
+import {
+  DAILY_BUSINESS_INVITATIONS,
+  DAILY_INVITATION_EMAILS,
+  DAILY_PRODUCT_EMAILS,
+  EMAIL_SHARE,
+} from "./email-share.js";
 
 // Sign-in mail (password resets) goes straight to the sender and isn't counted in the share.
 
-/** The day's share is used up: what someone sent by hand is refused with this. */
+/** Which daily limit refused an email: the share, the invitations' part of it, or a business's own. */
+type Limit = "share" | "invitations" | "business";
+
+const REFUSED: Record<Limit, string> = {
+  share: `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
+  invitations: "HashiNet has sent all the invitations it can today. Try again tomorrow.",
+  business: `Your business has sent its ${DAILY_BUSINESS_INVITATIONS} invitations for today. Try again tomorrow.`,
+};
+
+/** A daily limit is reached: what someone sent by hand is refused with this. */
 export class MailLimitReached extends HttpException {
-  constructor() {
-    super(
-      apiError(
-        "EMAIL_LIMIT",
-        `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
-      ),
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
+  constructor(readonly limit: Limit) {
+    super(apiError("EMAIL_LIMIT", REFUSED[limit]), HttpStatus.TOO_MANY_REQUESTS);
   }
 }
 
-/**
- * Sends HashiNet's own email within its daily share. Past it, a notice (a bill, a reminder) is held and
- * sent, oldest first, once a new day has room; what someone is waiting on (an invitation) is refused, so
- * they know at once.
- */
+/** Rolls back a take that found one of its limits reached. */
+class Refused extends Error {
+  constructor(readonly limit: Limit) {
+    super(limit);
+  }
+}
+
 @Injectable()
 export class ProductMail {
   constructor(
@@ -44,16 +53,35 @@ export class ProductMail {
     return found !== null;
   }
 
-  /** Takes one email from today's share, atomically; false when it is used up. */
-  private async take(now: Date): Promise<boolean> {
-    if (this.share === null) return true;
-    const day = new Date(`${businessDayOf(now)}T00:00:00Z`);
-    const rows = await this.db.$queryRaw<{ sent: number }[]>`
-      INSERT INTO email_days (day, sent) VALUES (${day}::date, 1)
-      ON CONFLICT (day) DO UPDATE SET sent = email_days.sent + 1
-      WHERE email_days.sent < ${this.share}
-      RETURNING sent`;
-    return rows.length > 0;
+  /**
+   * Takes one email from today's share, and from each further count it must stay within, atomically:
+   * all of them, or none. Returns the limit reached, or null once taken.
+   */
+  private async take(
+    now: Date,
+    also: [key: string, limit: Limit, max: number][] = [],
+  ): Promise<Limit | null> {
+    const share = this.share;
+    if (share === null) return null;
+    // The UTC day, as every product counts, so the shares add up within the account's day.
+    const day = new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+    const counts: [string, Limit, number][] = [["all", "share", share], ...also];
+    try {
+      await this.db.$transaction(async (tx) => {
+        for (const [key, limit, max] of counts) {
+          const rows = await tx.$queryRaw<{ sent: number }[]>`
+            INSERT INTO email_counts (day, key, sent) VALUES (${day}::date, ${key}, 1)
+            ON CONFLICT (day, key) DO UPDATE SET sent = email_counts.sent + 1
+            WHERE email_counts.sent < ${max}
+            RETURNING sent`;
+          if (rows.length === 0) throw new Refused(limit);
+        }
+      });
+      return null;
+    } catch (error) {
+      if (error instanceof Refused) return error.limit;
+      throw error;
+    }
   }
 
   /**
@@ -62,7 +90,7 @@ export class ProductMail {
    * failure to send is reported, not fatal.
    */
   async notify(message: EmailMessage, ownerOf: string | null, now = new Date()): Promise<void> {
-    if (await this.take(now)) {
+    if ((await this.take(now)) === null) {
       await this.sender.send(message).catch(captureFailure);
       return;
     }
@@ -79,13 +107,29 @@ export class ProductMail {
   }
 
   /**
-   * For what someone is waiting on: takes one email from today's share before anything is written, or
-   * refuses with MailLimitReached, so a refusal leaves nothing behind (no invitation nobody received).
+   * For an invitation, which someone is waiting on: takes one email from today's share, within the part
+   * invitations may use and the inviting business's own (`businessId` null for HashiNet's team), before
+   * anything is written; or refuses with MailLimitReached, so a refusal leaves nothing behind (no invitation nobody received).
    * Returns the send that uses it; a failure to send is reported, not fatal, as what was written stays
    * listed to send again.
    */
-  async reserve(now = new Date()): Promise<(message: EmailMessage) => Promise<void>> {
-    if (!(await this.take(now))) throw new MailLimitReached();
+  async reserve(
+    invitedFor: { businessId: string | null },
+    now = new Date(),
+  ): Promise<(message: EmailMessage) => Promise<void>> {
+    const refused = await this.take(now, [
+      ["invitations", "invitations", DAILY_INVITATION_EMAILS],
+      ...(invitedFor.businessId === null
+        ? []
+        : [
+            [`invitations:${invitedFor.businessId}`, "business", DAILY_BUSINESS_INVITATIONS] as [
+              string,
+              Limit,
+              number,
+            ],
+          ]),
+    ]);
+    if (refused !== null) throw new MailLimitReached(refused);
     return (message) => this.sender.send(message).catch(captureFailure);
   }
 
@@ -99,7 +143,7 @@ export class ProductMail {
       const { count } = await this.db.heldEmail.deleteMany({ where: { id: next.id } });
       if (count === 0) continue;
       if (next.ownerOf !== null && !(await this.stillOwner(next.recipient, next.ownerOf))) continue;
-      if (!(await this.take(now))) {
+      if ((await this.take(now)) !== null) {
         await this.db.heldEmail.create({ data: next });
         return sent;
       }

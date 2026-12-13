@@ -299,13 +299,16 @@ model RateLimit {
   @@map("rate_limits")
 }
 
-/// HashiNet's own emails sent on one business day (Africa/Dar_es_Salaam): its share of the shared Resend
-/// account's daily limit, so sign-in mail always has room (workspace backlog/messaging-delivery.md).
-model EmailDay {
-  day  DateTime @id @db.Date
+/// HashiNet's own emails sent on one UTC day, per count: `all` (its share of the shared Resend account's
+/// daily limit, so sign-in mail always has room), `invitations` (the part invitations may use) and
+/// `invitations:<business id>` (one business's). Workspace backlog/messaging-delivery.md.
+model EmailCount {
+  day  DateTime @db.Date
+  key  String
   sent Int      @default(0)
 
-  @@map("email_days")
+  @@id([day, key])
+  @@map("email_counts")
 }
 
 /// An email held because the day's share was used up; sent, oldest first, once there is room.

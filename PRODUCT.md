@@ -200,8 +200,9 @@ business's members from its People page. A business manages its people's members
 roles, removal), never their accounts; every account across the platform is auth's console
 (ADR-0018, 10). Sensitive actions,
 invitations and role changes are audited. HashiNet sends at most 10 of its own emails a day (its share
-of the email account the sign-in service also uses): past it an invitation is refused, to send again
-tomorrow, and billing notices wait for the next day; password resets are never held.
+of the email account the sign-in service also uses). Invitations may use 6 of them, and one business 3,
+so billing notices always have room; past a limit an invitation is refused, to send again tomorrow, and
+billing notices past the 10 wait for the next day; password resets are never held.
 
 Everything that needs someone is an issue in its workspace's Issues: a router that stopped serving,
 a venue's package, a venue's setup. Someone claims it (or acting first does), releases it, or hands

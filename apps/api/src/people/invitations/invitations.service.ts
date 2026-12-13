@@ -89,7 +89,7 @@ export class InvitationsService {
 
   /** Invites someone to start a business. A listed invitation to the same email is replaced. */
   async inviteBusiness(staff: Principal, email: string): Promise<InvitationRecord> {
-    const send = await this.mail.reserve();
+    const send = await this.mail.reserve({ businessId: null });
     const { token, digest } = newInvitationToken();
     const row = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
@@ -131,7 +131,7 @@ export class InvitationsService {
       where: { id, ...listed(), ...NEW_BUSINESS },
     });
     if (!current) throw invitationGone();
-    const send = await this.mail.reserve();
+    const send = await this.mail.reserve({ businessId: null });
     const { token, digest } = newInvitationToken();
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({

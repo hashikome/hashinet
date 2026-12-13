@@ -690,9 +690,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [ ] Released, and accepted live: the owner's TSh 25 test invoice voided with its reason.
 - [ ] Money fixes and the email share (the walkthrough of 8 December 2026, findings 20, 26, 29, 30,
   32–37; the email share decided 13 December 2026), on the local branch `money-fixes`:
-  - HashiNet's own email within its daily share (`ProductMail`, 10 a day through Resend; `email_days`,
-    `held_emails`): notices held and sent next day by an hourly job, invitations take their email
-    before anything is written or are refused (429 `EMAIL_LIMIT`); password resets uncounted;
+  - HashiNet's own email within its daily share (`ProductMail`, 10 a UTC day through Resend;
+    `email_counts`, `held_emails`): invitations within 6 of them and one business within 3, so billing
+    keeps 4; notices held and sent next day by an hourly job, invitations take their email before
+    anything is written or are refused (429 `EMAIL_LIMIT`); password resets uncounted;
   - a late month invoice is due a week after it went out (ADR-0013, 6);
   - analytics count only sales not refunded, in the period sold (Sales, Today, each venue's), with the
     period's refunds as their own line; the average over kept sales, to the shilling; a share of

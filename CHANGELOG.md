@@ -2,14 +2,15 @@
 
 ## Unreleased
 
-- HashiNet's own email keeps within its daily share of the shared Resend account (10 a day, so the
-  sign-in service's codes always have room; workspace backlog/messaging-delivery.md): past it, billing
-  notices are held and sent, oldest first, once a new business day has room (an hourly job), and an
-  invitation is refused at once, before anything is written (`EMAIL_LIMIT`, "HashiNet has sent its 10
-  emails for today. Try again tomorrow.").
+- HashiNet's own email keeps within its daily share of the shared Resend account (10 a UTC day, as
+  every product counts, so the sign-in service's codes always have room; workspace
+  backlog/messaging-delivery.md). Invitations may use 6 of the 10 and one business 3, so billing notices
+  always keep 4, as ntumie keeps a reserve for support. Past the share, billing notices are held and
+  sent, oldest first, once a new day has room (an hourly job); past any limit an invitation is refused
+  at once, before anything is written (`EMAIL_LIMIT`, saying which limit and to try again tomorrow).
   Password resets aren't counted. A held notice to an owner goes out only if they are still an owner
-  when it is released. Migrations `20261213120000_email_share` (`email_days`, `held_emails`) and
-  `20261213173857_held_email_owner`.
+  when it is released. Migrations `20261213120000_email_share`, `20261213173857_held_email_owner`
+  and `20261213175559_email_counts` (`email_counts`, `held_emails`).
 - A month's invoice that goes out late is due a week after it went out, never at once (ADR-0013, 6).
 - Sales: a refunded voucher is no sale: Vouchers sold (and Today's and each venue's sold) counts only
   sales not refunded, in the period they were sold, so a count is never below nothing; Takings says

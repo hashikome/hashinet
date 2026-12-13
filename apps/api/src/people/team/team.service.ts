@@ -140,7 +140,7 @@ export class TeamService {
         apiError("CONFLICT", "Someone above you has already invited this person."),
       );
     }
-    const send = await this.mail.reserve();
+    const send = await this.mail.reserve({ businessId: staff.businessId });
     const { token, digest } = newInvitationToken();
     const id = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
@@ -178,7 +178,7 @@ export class TeamService {
   /** Sends a pending invitation again, with a new link; the old link stops working. */
   async resend(staff: Principal, id: string): Promise<InvitationRecord> {
     const current = await this.ownInvitation(staff, id);
-    const send = await this.mail.reserve();
+    const send = await this.mail.reserve({ businessId: staff.businessId });
     const { token, digest } = newInvitationToken();
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
