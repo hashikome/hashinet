@@ -22,7 +22,8 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   `grantDefaultRole: never`, invitable role `member`; its email look (name, logo, colours, sender).
   Prepared on auth's branch `hashinet-signin` (14 December 2026; invite-only, organization "HashiNet's
   people"); at go-live auth's `bootstrap.py product hashinet` makes the project, app and key. HashiNet's
-  copies: `hashinet_signin_key_<date>_v1` and `hashinet_signin_client_<date>_v1`. Email links:
+  copies: `hashinet_signin_key_<date>_v1` and `hashinet_signin_client_<date>_v1` (the OIDC client secret; the
+  app is confidential, Basic auth plus PKCE). Email links:
   `/reset-password?token=`, `/invite?invite=`, `/sign-in`; support `https://auth.hashikome.com/support`.
   Sending from `hashinet.app` needs Paul's Resend domain and key; until then auth sends HashiNet's
   emails from HashiNet's current `EMAIL_FROM` (notify.hashikome.com), replies to its support inbox.
@@ -97,7 +98,44 @@ To be written when the plan completes.
 
 ## Concrete Steps
 
-Filled in as each step starts: the commands, the expected output, and what proves it.
+Built on the local branch `sign-in-service` against auth's code (`deploy/signin/service.py`, `settings.py`,
+`base.py` on auth's `hashinet-signin`), which wins over the contract's draft where they differ: endpoints are
+`POST /v1/<endpoint>`; `next` also has `email-code`; `person` answers a passkey count and booleans for a
+digits-only `sub`; `setup/totp/*` answer without a flow; outside the closed errors, a bad key is 401
+`not-allowed`, and Zitadel or the mailer down is 500 or 503 `unavailable`.
+
+The shape HashiNet builds (14 December 2026):
+
+1. **A sign-in attempt** is a row (`sign_in_attempts`) named by a random handle in an HttpOnly cookie, for
+   15 minutes: the service's flow handle, the PKCE verifier, the OIDC `state`, what the attempt is for
+   (sign in, reset, invitation), the invitation's answers to apply at the end, and which factors the steps
+   relayed. The flow handle, verifier and state never reach the web.
+2. **The web calls `/api/auth/*` by step** (start, identify, passkey, password, totp, email codes, password
+   change, reset, invitation, set-up); the API relays each to the service and answers the step and its
+   closed error, in HashiNet's words.
+3. **At `done`** the browser opens `callbackUrl` (`/api/auth/callback`): the API checks `state`, exchanges
+   the code at Zitadel's token endpoint (client ID, client secret, PKCE), verifies the ID token (signature
+   by Zitadel's keys, issuer, audience, expiry), and finds or creates the person by `sub`. An invitation's
+   answers are applied then, in one transaction (the membership, or the new business). A person with no
+   active membership and no pending invitation gets no session, and the service's session is ended.
+4. **HashiNet's session** is a row with a hashed random token in an HttpOnly cookie; it keeps how it signed
+   in (a passkey when `credentialId` came back; the authenticator when a `totp` step passed; else the
+   password), the service's signed `session` for sign-out, and the refresh token encrypted with
+   `ENCRYPTION_KEY` (AES-GCM), for Confirm it's you. The guard reads only HashiNet's database: whether the
+   person is protected (a passkey or the authenticator) is kept on the person, written at each sign-in from
+   `person` and after each change in Settings.
+5. **Settings › Sign-in and security** runs every change on a fresh flow: the sign-in's own for 10 minutes
+   (kept with the session), else Confirm it's you (`confirm/start` with an ID token from a refresh made just
+   before). HashiNet's own proof rules (`proof.ts`) go: the service holds them.
+6. **Invitations:** HashiNet records its invitation (scope, role, venues) and asks the service to invite the
+   address to the one role, `member`; the service emails the link. The invitation page reads the link's
+   `<sub>.<code>`, finds HashiNet's pending invitation by `sub` (returned by `invitations`, asked of auth on
+   14 December), shows the team and role, collects what the invitation needs, then `invitations/accept` and
+   the set-up. Someone who already has an account gets the service's `/sign-in?invite=` link; after signing
+   in, their pending invitations are theirs to accept. Invitations no longer count against HashiNet's email
+   share (ADR-0019).
+7. **Tests** run the client against a stand-in of the service's answers (`test/support/sign-in-stand-in.ts`)
+   and the token endpoint against a local key pair; the rehearsal against a local auth comes after.
 
 ## Validation And Acceptance
 
@@ -106,7 +144,8 @@ Filled in as each step starts: the commands, the expected output, and what prove
   invitation, changes the name with Confirm it's you, and refuses a call with another product's
   `client_id` (`not-yours`).
 - Live: at `https://hashinet.app`, Paul signs up from an invitation, adds a passkey, signs out and in with
-  it; `hashinet.hashikome.com` redirects; HashiNet's database holds no credential.
+  it; `hashinet.hashikome.com` redirects; HashiNet's database holds no password, authenticator secret or passkey (only the
+  refresh token, encrypted, for Confirm it's you).
 
 ## Idempotence And Recovery
 

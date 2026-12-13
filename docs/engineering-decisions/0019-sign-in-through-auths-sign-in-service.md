@@ -50,7 +50,8 @@ HashiNet has one real person signing in, its owner (14 December 2026): nothing n
 
 ## Consequences
 
-- HashiNet stores no passwords, authenticator secrets or passkeys; auth does.
+- HashiNet stores no passwords, authenticator secrets or passkeys; auth does. It keeps each session's refresh
+  token, encrypted, to confirm it's you before a change.
 - Sign-in emails (address confirmation, resets, invitations' accounts) come from auth's mailer in
   HashiNet's look; they don't count against HashiNet's own daily email share.
 - HashiNet depends on auth's service being up to sign anyone in; a signed-in session keeps working
