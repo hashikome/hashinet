@@ -291,6 +291,8 @@ describe("resetting a password", () => {
   test("everyone gets the same answer; the link sets the password and signs in", async () => {
     await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
     await givePassword(api, "musa@example.com");
+    const before = browser(api);
+    expect((await signIn(api, before, "musa@example.com")).status).toBe(200);
     const asked = await browser(api).request("POST", "/api/auth/reset/request", {
       email: "musa@example.com",
     });
@@ -315,6 +317,8 @@ describe("resetting a password", () => {
     expect(
       (await signInWithPassword(browser(api), "musa@example.com", "a brand new password")).status,
     ).toBe(200);
+    // A reset ends the sessions from before it: one of them may be why it was reset.
+    expect((await before.request("GET", "/api/me")).status).toBe(401);
   });
 });
 
@@ -377,6 +381,24 @@ describe("Settings › Sign-in and security", () => {
     });
     const actions = (await t.db.auditLog.findMany()).map((a) => a.action);
     expect(actions).toContain("passkey.add");
+  });
+
+  test("a new password ends the person's other sessions, and keeps this one", async () => {
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
+    const elsewhere = browser(api);
+    await enrollAuthenticatorFor(api, elsewhere, "admin@example.com");
+    const c = browser(api);
+    await enrollAuthenticatorFor(api, c, "admin@example.com");
+    const { serviceSession } = await t.db.session.findFirstOrThrow({
+      orderBy: { createdAt: "asc" },
+    });
+    expect(
+      (await c.request("PUT", "/api/me/sign-in/password", { password: "another long password" }))
+        .status,
+    ).toBe(204);
+    expect((await c.request("GET", "/api/me")).status).toBe(200);
+    expect((await elsewhere.request("GET", "/api/me")).status).toBe(401);
+    expect(api.auth.sessionLive(serviceSession)).toBe(false);
   });
 
   test("an authenticator sign-in changes the name at once; turning the app off needs a passkey", async () => {

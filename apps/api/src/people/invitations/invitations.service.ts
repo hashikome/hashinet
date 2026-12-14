@@ -1,5 +1,11 @@
 import { type InvitationPreview, type InvitationRecord, REGIONS } from "@hashinet/types";
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
@@ -7,6 +13,7 @@ import type { Visitor } from "../../core/auth/sign-in-service.js";
 import type { PrismaClient } from "../../core/database/client.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
+import { countFailure, isLimited } from "../../core/http/rate-limit.js";
 import { oneLine, parseInput } from "../../core/http/validation.js";
 import { normalizeTzPhone } from "../../core/phone.js";
 import { copyToBusiness, copyToVenue } from "../../guest/portal/copy-down.js";
@@ -43,6 +50,10 @@ export const acceptBusinessInput = z.object({
   business: z.object({ name: line(160), ...place }),
   venue: z.object({ name: line(180), ...place }),
 });
+
+/** Invitation links a visitor may open that name nothing, in a window, before they're refused. */
+const PREVIEW_MISSES = 10;
+const PREVIEW_WINDOW_SECONDS = 15 * 60;
 
 /** A new business's packages start at this speed; the owner changes it per package. */
 const STARTING_DOWNLOAD_MBPS = 10;
@@ -200,11 +211,28 @@ export class InvitationsService {
     });
   }
 
-  /** What the invitation page shows first: whom it is for, as what, and until when. Nothing else. */
-  async preview(token: string): Promise<InvitationPreview> {
+  /**
+   * What the invitation page shows first: the team and the role, and until when; never the address,
+   * as the link's ID is guessable (its code is auth's to check, at acceptance). Misses are counted
+   * per visitor, so guessing IDs soon stops answering.
+   */
+  async preview(token: string, visitorIp: string): Promise<InvitationPreview> {
+    const key = `invitation-preview:${visitorIp}`;
+    if (await isLimited(this.db, key, PREVIEW_MISSES, PREVIEW_WINDOW_SECONDS)) {
+      throw new HttpException(
+        apiError(
+          "TOO_MANY_ATTEMPTS",
+          "Too many tries. Wait a few minutes and open the link again.",
+        ),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const row = await this.ofLink(token);
-    if (!row) throw invitationGone();
-    return previewOf(row);
+    if (!row) {
+      await countFailure(this.db, key, PREVIEW_WINDOW_SECONDS);
+      throw invitationGone();
+    }
+    return { ...previewOf(row), email: null };
   }
 
   /** The signed-in person's invitations still pending, newest first, as the invitation page shows them. */

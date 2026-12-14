@@ -271,8 +271,7 @@ export function AcceptInvitation() {
           title={`Join ${team}'s team`}
           lead={
             <>
-              You were invited as {/^[aeio]/.test(role) ? "an" : "a"} {role}, with{" "}
-              <b>{invite.email}</b>.
+              You were invited as {/^[aeio]/.test(role) ? "an" : "a"} {role}.
             </>
           }
           email={invite.email}
@@ -318,12 +317,7 @@ export function AcceptInvitation() {
       <AuthFrame>
         <ChooseSignIn
           title="Choose how you'll sign in"
-          lead={
-            <>
-              Last step: {v.business} is created once you&apos;re signed in, as{" "}
-              <b>{invite.email}</b>.
-            </>
-          }
+          lead={<>Last step: {v.business} is created once you&apos;re signed in.</>}
           email={invite.email}
           submitWords="Create business and sign in"
           accept={() => acceptLink(businessAnswers())}
@@ -446,7 +440,8 @@ export function AcceptInvitation() {
       <h1>{TITLES[step]}</h1>
       {step === 0 ? (
         <p className="lead">
-          HashiNet invited <b>{invite.email}</b> to run a business on HashiNet.
+          HashiNet invited {invite.email ? <b>{invite.email}</b> : "you"} to run a business on
+          HashiNet.
         </p>
       ) : null}
       <form className="form" noValidate onSubmit={next}>

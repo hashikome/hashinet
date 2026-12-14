@@ -13,7 +13,12 @@ import {
   startSession,
   visitorOf,
 } from "../../core/auth/sessions.js";
-import { SIGN_IN_SERVICE, type SignInService, type Step } from "../../core/auth/sign-in-service.js";
+import {
+  SIGN_IN_SERVICE,
+  SignInRefused,
+  type SignInService,
+  type Step,
+} from "../../core/auth/sign-in-service.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { SecretBox } from "../../core/crypto/secret-box.js";
@@ -92,8 +97,8 @@ export class SignIn {
     }
   }
 
-  preview(token: string): Promise<InvitationPreview> {
-    return this.invitations.preview(token);
+  preview(token: string, visitorIp: string): Promise<InvitationPreview> {
+    return this.invitations.preview(token, visitorIp);
   }
 
   /** The invitation a link names, and the answers it asks for, checked before anything is spent. */
@@ -146,20 +151,45 @@ export class SignIn {
       return { kind: "refused", problem: "unavailable" };
     }
     const email = (ways.email || signedIn.email).toLowerCase();
+    // Someone HashiNet knows by this address under another ID of auth's is the same person only
+    // when that account is gone (they left, and were invited back). While it lives, the address is
+    // stale here: it moves to what auth says of that account, and this sign-in is someone new.
+    const byEmail = await this.db.user.findUnique({ where: { email } });
+    let relink = false;
+    if (byEmail !== null && byEmail.subject !== signedIn.sub) {
+      const other = await this.service.person(visitor, byEmail.subject).catch((error: unknown) => {
+        if (error instanceof SignInRefused && error.reason === "not-recognised") return null;
+        throw error;
+      });
+      if (other === null) relink = true;
+      else if (other.email.toLowerCase() !== email) {
+        await this.db.user.update({
+          where: { id: byEmail.id },
+          data: { email: other.email.toLowerCase() },
+        });
+      } else {
+        captureFailure(new Error("Two of auth's accounts give HashiNet the same address"));
+        return { kind: "refused", problem: "unavailable" };
+      }
+    }
     const answers = attempt.answers === null ? null : answersShape.parse(attempt.answers);
     const kept = attempt.passkey === null ? null : passkeyShape.parse(attempt.passkey);
     const signedInWith = methodOf(attempt.factors);
     const fresh = signedInWith !== "password" || attempt.purpose === "invitation";
     const serviceSession = attempt.serviceSession;
 
-    let outcome: { token: string; maxAgeSeconds: number; waiting: number; members: number } | null;
+    let outcome: {
+      token: string;
+      maxAgeSeconds: number;
+      waiting: number;
+      members: number;
+      ended: string[];
+    } | null;
     try {
       outcome = await this.db.$transaction(async (tx) => {
-        // By auth's ID; else by the address, whose account auth made again (left, then invited back):
-        // auth proved the address, so the person HashiNet knows by it is theirs.
         const known =
           (await tx.user.findUnique({ where: { subject: signedIn.sub } })) ??
-          (await tx.user.findUnique({ where: { email } }));
+          (relink ? await tx.user.findUnique({ where: { email } }) : null);
         const facts = {
           email,
           hasPassword: ways.password,
@@ -214,6 +244,15 @@ export class SignIn {
           where: { OR: [{ subject: user.subject }, { email: user.email }], ...pending(now) },
         });
         if (members === 0 && waiting === 0) return null;
+        // A reset password ends every session the person had, as a stolen one might be among them.
+        const ended =
+          attempt.purpose === "reset"
+            ? await tx.session.findMany({
+                where: { userId: user.id },
+                select: { serviceSession: true },
+              })
+            : [];
+        if (ended.length > 0) await tx.session.deleteMany({ where: { userId: user.id } });
         const started = await startSession(tx, {
           userId: user.id,
           signedInWith,
@@ -224,7 +263,7 @@ export class SignIn {
           ip: visitor.ip,
           agent: visitor.agent,
         });
-        return { ...started, waiting, members };
+        return { ...started, waiting, members, ended: ended.map((e) => e.serviceSession) };
       });
     } catch (error) {
       // The invitation was used, revoked or replaced while the person set up their way in.
@@ -238,6 +277,7 @@ export class SignIn {
       await this.endServiceSession(request, serviceSession);
       return { kind: "refused", problem: "no-access" };
     }
+    for (const ended of outcome.ended) await this.endServiceSession(request, ended);
     // Someone with no team yet goes to the invitations waiting for them.
     return {
       kind: "signed-in",

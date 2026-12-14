@@ -310,8 +310,8 @@ export class SignInController {
   /** What an invitation's link offers: the team and the role, before anything is entered. */
   @Post("invitation/preview")
   @HttpCode(200)
-  preview(@Body() body: unknown): Promise<InvitationPreview> {
-    return this.signIn.preview(parseInput(previewInput, body).token);
+  preview(@Req() request: Request, @Body() body: unknown): Promise<InvitationPreview> {
+    return this.signIn.preview(parseInput(previewInput, body).token, visitorOf(request).ip);
   }
 
   /**

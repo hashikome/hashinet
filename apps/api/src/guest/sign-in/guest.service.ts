@@ -17,6 +17,7 @@ import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
+import { countFailure, isLimited } from "../../core/http/rate-limit.js";
 import { enrichWideEvent } from "../../core/observability/wide-event.js";
 import { bytes } from "../../core/records/records.js";
 import type { Prisma, Router, Voucher } from "../../generated/prisma/client.js";
@@ -28,7 +29,6 @@ import { deviceLimitOf, takeDevicesOff } from "../../sales/vouchers/voucher-devi
 import { PackagesService } from "../../venues/packages/packages.service.js";
 import { BrandService } from "../brand/brand.service.js";
 import { Logos } from "../brand/logos.js";
-import { countFailure, isLimited } from "./attempts.js";
 import { guestContext } from "./guest-context.js";
 import type { contextInput, redeemInput, sessionInput } from "./guest-input.js";
 import {

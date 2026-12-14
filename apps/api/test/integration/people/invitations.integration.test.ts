@@ -130,8 +130,9 @@ describe("accepting an invitation to start a business", () => {
     await c.request("POST", "/api/invitations/businesses", { email: "baraka@example.com" });
     const token = invitationTokenFor(api, "baraka@example.com");
     const owner = browser(api);
+    // The page a link opens never names the address: the link's ID alone is guessable.
     expect((await preview(token)).body).toMatchObject({
-      email: "baraka@example.com",
+      email: null,
       kind: "business_owner",
     });
 
@@ -275,6 +276,14 @@ describe("accepting an invitation to start a business", () => {
     expect((await preview("not a token")).status).toBe(400);
   });
 
+  test("guessing links soon stops answering", async () => {
+    const guesser = browser(api);
+    const guess = (n: number) =>
+      guesser.request("POST", "/api/auth/invitation/preview", { token: `${n}.guess` });
+    for (let n = 0; n < 10; n += 1) expect((await guess(n)).status).toBe(404);
+    expect(await guess(99)).toMatchObject({ status: 429, body: { code: "TOO_MANY_ATTEMPTS" } });
+  });
+
   test("the owner's mobile number and the places are checked before anything is spent", async () => {
     const c = await staff();
     await c.request("POST", "/api/invitations/businesses", { email: "b@example.com" });
@@ -392,6 +401,45 @@ describe("someone who already has an account", () => {
     ).toBe(200);
     expect((await asha.request("GET", "/api/me")).body).toMatchObject({
       active: { role: "business_manager" },
+    });
+  });
+
+  test("an address HashiNet knows under another live account of auth's is someone new", async () => {
+    // Asha changed her address at auth, from a@ to b@; HashiNet still has a@ for her. Someone
+    // else is then invited at a@: they get an account of their own, never Asha's teams.
+    const asha = await platformMember(t.db, {
+      email: "a@example.com",
+      name: "Asha",
+      role: "admin",
+    });
+    const subject = (await t.db.user.findUniqueOrThrow({ where: { id: asha.id } })).subject;
+    api.auth.addAccount("b@example.com", {
+      sub: subject,
+      password: TEST_PASSWORD,
+      totpSecret: null,
+      passkey: false,
+    });
+    await businessMember(t.db, { email: "owner@example.com", name: "Owner", role: "owner" });
+    const owner = browser(api);
+    await enrollAuthenticatorFor(api, owner, "owner@example.com");
+    await owner.request("POST", "/api/team/invitations", {
+      email: "a@example.com",
+      role: "business_manager",
+      venueIds: [],
+    });
+    const newcomer = browser(api);
+    const signedIn = await acceptInvitation(newcomer, invitationTokenFor(api, "a@example.com"), {
+      person: { name: "Newcomer" },
+    });
+    expect(signedIn.status).toBe(200);
+    expect((await newcomer.request("GET", "/api/me")).body).toMatchObject({
+      name: "Newcomer",
+      active: { role: "business_manager" },
+      memberships: [{ role: "business_manager" }],
+    });
+    expect(await t.db.user.findUniqueOrThrow({ where: { id: asha.id } })).toMatchObject({
+      email: "b@example.com",
+      subject,
     });
   });
 

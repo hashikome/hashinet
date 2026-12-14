@@ -24,6 +24,7 @@ import { APP_CONFIG } from "../../core/config/config.module.js";
 import { SecretBox } from "../../core/crypto/secret-box.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
+import { captureFailure } from "../../core/observability/telemetry.js";
 
 /** How long a Confirm it's you lets the sign-in change, as the service keeps it (ADR-0019, 4). */
 const CHANGES_MINUTES = 10;
@@ -239,6 +240,22 @@ export class SignInSettings {
     });
   }
 
+  /**
+   * After a change that takes a way in away or replaces one (the password, an address, a passkey,
+   * the authenticator), every other session of the person's ends, HashiNet's and auth's: one of them
+   * may be the reason for the change.
+   */
+  private async endOtherSessions(principal: Principal, v: Visitor): Promise<void> {
+    const others = await this.db.session.findMany({
+      where: { userId: principal.userId, id: { not: principal.sessionId } },
+      select: { id: true, serviceSession: true },
+    });
+    await this.db.session.deleteMany({ where: { id: { in: others.map((o) => o.id) } } });
+    for (const other of others) {
+      await this.service.signOut(v, other.serviceSession).catch(captureFailure);
+    }
+  }
+
   async setName(principal: Principal, v: Visitor, givenName: string, familyName: string) {
     await this.change(principal, (flow) => this.service.setName(v, flow, givenName, familyName));
     // The name HashiNet shows its teams follows the official one.
@@ -259,6 +276,7 @@ export class SignInSettings {
   async emailConfirm(principal: Principal, v: Visitor, code: string) {
     await this.change(principal, (flow) => this.service.emailChangeConfirm(v, flow, code));
     await this.changed(principal, v, "account.email");
+    await this.endOtherSessions(principal, v);
   }
 
   async passkeyBegin(principal: Principal, v: Visitor): Promise<SignInAnswer> {
@@ -291,11 +309,13 @@ export class SignInSettings {
     await this.change(principal, (flow) => this.service.remove(v, flow, "passkey", id));
     await this.db.passkey.deleteMany({ where: { id, userId: principal.userId } });
     await this.changed(principal, v, "passkey.remove");
+    await this.endOtherSessions(principal, v);
   }
 
   async setPassword(principal: Principal, v: Visitor, password: string) {
     await this.change(principal, (flow) => this.service.setupPassword(v, flow, password));
     await this.changed(principal, v, "password.set");
+    await this.endOtherSessions(principal, v);
   }
 
   async authenticatorBegin(
@@ -314,6 +334,7 @@ export class SignInSettings {
   async authenticatorRemove(principal: Principal, v: Visitor) {
     await this.change(principal, (flow) => this.service.remove(v, flow, "totp", null));
     await this.changed(principal, v, "authenticator.remove");
+    await this.endOtherSessions(principal, v);
   }
 
   /**

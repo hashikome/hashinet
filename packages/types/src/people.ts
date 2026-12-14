@@ -93,7 +93,9 @@ export interface InvitationList {
 
 /** What the invitation page shows before anything is entered: never a business or a person. */
 export interface InvitationPreview {
-  email: string;
+  /** The address invited: for the person signed in; null on the public page a link opens, where
+   * the link's ID alone, guessable, must not reveal who was invited. */
+  email: string | null;
   /** Starting a new business, joining HashiNet's team, or joining a business's team, in `role`. */
   kind: "business_owner" | "platform_member" | "business_member";
   /** For a member: the role offered. */

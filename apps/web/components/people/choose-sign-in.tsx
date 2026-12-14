@@ -23,7 +23,8 @@ export function ChooseSignIn({
 }: {
   title: string;
   lead: ReactNode;
-  email: string;
+  /** The address, for the password manager; null where the page doesn't know it yet. */
+  email: string | null;
   /** Fields above the choice, if any. */
   children: ReactNode;
   /** The password path's button: "Save and sign in", or "Join the team". */
@@ -84,7 +85,9 @@ export function ChooseSignIn({
       <form className="form" noValidate onSubmit={submit}>
         {children}
         {/* The address goes with the password, so a password manager files them together. */}
-        <input type="email" autoComplete="username" value={email} readOnly hidden />
+        {email ? (
+          <input type="email" autoComplete="username" value={email} readOnly hidden />
+        ) : null}
         {usePassword ? (
           <>
             <div className="field">

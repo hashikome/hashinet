@@ -51,7 +51,7 @@ describe("HashiNet's team", () => {
     const guest = browser(api);
     expect(
       (await guest.request("POST", "/api/auth/invitation/preview", { token })).body,
-    ).toMatchObject({ kind: "platform_member", role: "manager", email: "asha@example.com" });
+    ).toMatchObject({ kind: "platform_member", role: "manager", email: null });
     const accepted = await acceptInvitation(guest, token, { person: { name: "Asha Komba" } });
     expect(accepted).toMatchObject({ status: 200, body: { goTo: "/" } });
     // It works once.
