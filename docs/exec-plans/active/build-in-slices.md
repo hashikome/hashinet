@@ -646,9 +646,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - the menu's Platform group moves below Services;
   - Accounts, view-only with Sign out of HashiNet, opening in place, and finding a waiting
     invitation by email. [x] (2026-12-14) Built on the local branch `accounts` from HashiNet's own
-    records (memberships, the ways in auth last reported, the last sign-in); the design's link to
-    "what HashiNet's team did to this account" waits for the Audit log's filters in its address.
-- [ ] The Audit log's shared interface (owner, 7 December 2026, as ntumie's; prototype AMENDMENTS 26),
+    records (memberships, the ways in auth last reported, the last sign-in); released in b316113. Its
+    link "what HashiNet's team did to this account" opens the Audit log narrowed to that person
+    (`?about=`, HashiNet's team only).
+- [x] (cdbf2d3, released) The Audit log's shared interface (owner, 7 December 2026, as ntumie's; prototype AMENDMENTS 26),
   scope unchanged (ADR-0012):
   - every refusal written as its event's `.denied` (at the access guard and the services' own
     refusals), with the reason;

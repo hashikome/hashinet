@@ -178,6 +178,11 @@ function AccountRow({
                 <Fact label="Last active">
                   {a.lastActiveAt ? when(a.lastActiveAt) : "No sign-in recorded"}
                 </Fact>
+                <Fact label="Audit log">
+                  <Link href={`/audit?about=${a.id}`}>
+                    What HashiNet&apos;s team did to this account
+                  </Link>
+                </Fact>
               </dl>
             </section>
             <section>

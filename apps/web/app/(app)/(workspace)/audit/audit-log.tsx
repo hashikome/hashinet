@@ -48,7 +48,14 @@ const dayHeading = (day: string) =>
  * (ADR-0012): days as headings, one sentence a row with an icon for its kind, refusals marked; a row
  * opens its details in place, the address following it (`/audit/<event id>`), and Escape closes it.
  */
-export function AuditLog({ opened }: { opened: string | null }) {
+export function AuditLog({
+  opened,
+  account = null,
+}: {
+  opened: string | null;
+  /** One person's account, from Accounts (`?about=`): what was done to them. */
+  account?: string | null;
+}) {
   const { me } = useSession();
   const { all, business } = useVenues();
   const platform = me.active.scope === "platform";
@@ -63,6 +70,7 @@ export function AuditLog({ opened }: { opened: string | null }) {
   useEffect(() => setBusinessId(business === "all" ? "" : business), [business]);
   const [venueId, setVenueId] = useState("");
   const [session, setSession] = useState("");
+  const [about, setAbout] = useState(account ?? "");
   const [open, setOpen] = useState<string | null>(opened);
   const [more, setMore] = useState<AuditEntry[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -72,8 +80,9 @@ export function AuditLog({ opened }: { opened: string | null }) {
   }, [search]);
   // The address follows the open event, without a page change.
   useEffect(() => {
-    window.history.replaceState(null, "", open === null ? "/audit" : `/audit/${open}`);
-  }, [open]);
+    const at = open === null ? "/audit" : `/audit/${open}`;
+    window.history.replaceState(null, "", about ? `${at}?about=${about}` : at);
+  }, [open, about]);
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(null);
@@ -90,6 +99,7 @@ export function AuditLog({ opened }: { opened: string | null }) {
     if (businessId) q.set("businessId", businessId);
     if (venueId) q.set("venueId", venueId);
     if (session) q.set("session", session);
+    if (about) q.set("about", about);
     const start = range === "custom" ? from : since;
     if (start) q.set("from", start);
     if (range === "custom" && to) q.set("to", to);
@@ -101,7 +111,7 @@ export function AuditLog({ opened }: { opened: string | null }) {
     setMore([]);
     setNext(page.nextBefore);
     return page.entries;
-  }, [me.active.id, typed, kind, range, from, to, businessId, venueId, session]);
+  }, [me.active.id, typed, kind, range, from, to, businessId, venueId, session, about]);
   const businesses = useLoad(
     "audit-businesses",
     async () => (platform ? (await api.get<BusinessList>("/api/businesses")).businesses : []),
@@ -231,6 +241,19 @@ export function AuditLog({ opened }: { opened: string | null }) {
                 />
               </label>
             </>
+          ) : null}
+          {about ? (
+            <span className="au-chip">
+              One account{" "}
+              <button
+                type="button"
+                className="link"
+                aria-label="Show every account"
+                onClick={() => setAbout("")}
+              >
+                ×
+              </button>
+            </span>
           ) : null}
           {session ? (
             <span className="au-chip">

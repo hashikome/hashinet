@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accounts links each person to the Audit log narrowed to them ("What HashiNet's team did to this
+  account"): what was done to their account or their roles, for HashiNet's team only.
 - Platform › Accounts, for HashiNet's admin and managers: everyone who signs in, searchable, each
   opening in place with where they work, how they sign in (as auth last said) and when they were last
   active; a search also shows a waiting invitation to that address. One action, Sign out of HashiNet,

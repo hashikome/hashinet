@@ -35,6 +35,8 @@ const auditQuery = z.object({
   venueId: z.uuid().nullable().default(null),
   /** One session's events ("show this session's events"). */
   session: z.uuid().nullable().default(null),
+  /** HashiNet's team on one person's account (Accounts): what was done to them or their roles. */
+  about: z.uuid().nullable().default(null),
   /** Business days, both included. */
   from: z.iso.date().nullable().default(null),
   to: z.iso.date().nullable().default(null),
@@ -61,6 +63,14 @@ export class AuditController {
     @Query() query: unknown,
   ): Promise<AuditList> {
     const q = parseInput(auditQuery, query);
+    // One person's account: events naming them, or one of their memberships. HashiNet's team alone;
+    // a business narrows by its own people's names.
+    const about =
+      q.about === null || principal.scope !== "platform"
+        ? null
+        : (
+            await this.db.membership.findMany({ where: { userId: q.about }, select: { id: true } })
+          ).map((m) => m.id);
     // The calendar day after `day`, worked on the date alone.
     const next = (day: string) =>
       new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -72,6 +82,14 @@ export class AuditController {
         // A business can't narrow to HashiNet's staff's sessions: those stay private.
         q.session === null ? {} : { sessionId: q.session, ...visibleActor(principal) },
         q.kind === null ? {} : kindWhere(q.kind),
+        about === null || q.about === null
+          ? {}
+          : {
+              OR: [
+                { targetType: "user", targetId: q.about },
+                { targetType: "membership", targetId: { in: about } },
+              ],
+            },
         q.include === "reads" ? {} : { category: { not: "read" } },
         q.before === null ? {} : { id: { lt: q.before } },
         q.from === null ? {} : { createdAt: { gte: businessDayStart(q.from) } },

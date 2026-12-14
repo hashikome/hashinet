@@ -93,6 +93,11 @@ describe("Accounts", () => {
         where: { action: "account.sign_out", targetId: musaId },
       }),
     ).not.toBeNull();
+    // Accounts' link: the Audit log about this person alone.
+    const about = await manager.request("GET", `/api/audit?about=${musaId}`);
+    expect(about.status).toBe(200);
+    const actions = (about.body as { entries: { action: string }[] }).entries.map((e) => e.action);
+    expect(actions).toEqual(["account.sign_out"]);
   });
 
   test("HashiNet's operators and a business's people can't read Accounts", async () => {
