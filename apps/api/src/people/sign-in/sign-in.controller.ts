@@ -20,6 +20,7 @@ import { APP_CONFIG } from "../../core/config/config.module.js";
 import { parseInput } from "../../core/http/validation.js";
 import type { SignInAttempt } from "../../generated/prisma/client.js";
 import type { SignInPurpose } from "../../generated/prisma/enums.js";
+import { linkToken } from "../invitations/invitations.service.js";
 import { SignIn } from "./sign-in.service.js";
 
 const email = z.string().trim().toLowerCase().max(255).pipe(z.email("must be an email address"));
@@ -43,8 +44,6 @@ const newPasskeyInput = z.object({
   name: z.string().trim().max(120).default("Passkey"),
 });
 const resetRequestInput = z.object({ email });
-/** A reset or invitation link's token: `<auth's ID for the person>.<code>`. */
-const linkToken = z.string().regex(/^\d{1,32}\.[^\s.]{1,64}$/, "isn't a link HashiNet sent");
 const resetCompleteInput = z.object({ token: linkToken, password: secret(1024) });
 const linkInput = z.object({ token: linkToken });
 

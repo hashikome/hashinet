@@ -31,7 +31,7 @@ export const inviteBusinessInput = z.object({
 
 const place = { region: z.enum(REGIONS), area: line(160) };
 
-/** An invitation link's token, as auth wrote it: `<auth's ID for the person>.<code>`. */
+/** A reset or invitation link's token, as auth writes it: `<auth's ID for the person>.<code>`. */
 export const linkToken = z.string().regex(/^\d{1,32}\.[^\s.]{1,64}$/, "isn't a link HashiNet sent");
 
 const acceptMemberInput = z.object({

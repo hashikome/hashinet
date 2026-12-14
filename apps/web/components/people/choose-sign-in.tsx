@@ -1,10 +1,21 @@
 "use client";
 
+import type { SignInAnswer } from "@hashinet/types";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { KEY_ICON } from "@/components/people/key-icon";
-import { cancelled, deviceName, passkeyCreation, passkeysSupported } from "@/lib/passkeys";
+import {
+  cancelled,
+  deviceName,
+  passkeyCreation,
+  passkeyOptionsOf,
+  passkeysSupported,
+} from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
-import { finish, refusalOf, signInStep } from "@/lib/sign-in";
+import { finish, refusalOf, signInStep, startAgain } from "@/lib/sign-in";
+
+/** The set-up ran out or went off its path: this invitation's link has done its part. */
+const STOPPED =
+  "Setting up stopped partway. Open the link in your email again, or ask whoever invited you for a new invitation.";
 
 /**
  * How an invited person will sign in, the end of every invitation (ADR-0019): Create a passkey first,
@@ -45,19 +56,23 @@ export function ChooseSignIn({
     return ok;
   }
 
+  /** At `done`, on to HashiNet's callback; any other step means the set-up can't go on here. */
+  function finished(answer: SignInAnswer) {
+    if (!finish(answer)) setError(STOPPED);
+  }
+
   async function createPasskey() {
     if (!(await ready())) return;
-    const options = (await signInStep("setup/passkey/begin")).passkey;
-    if (options === null) throw new Error("no passkey options");
+    const options = passkeyOptionsOf(await signInStep("setup/passkey/begin"));
     const credential = await passkeyCreation(options);
-    finish(await signInStep("setup/passkey/finish", { credential, name: deviceName() }));
+    finished(await signInStep("setup/passkey/finish", { credential, name: deviceName() }));
   }
 
   async function choosePassword() {
     const problem = newPasswordProblem(password);
     if (problem !== null) return setError(problem);
     if (!(await ready())) return;
-    finish(await signInStep("setup/password", { password }));
+    finished(await signInStep("setup/password", { password }));
   }
 
   async function submit(e: FormEvent) {
@@ -71,7 +86,9 @@ export function ChooseSignIn({
       setError(
         cancelled(err)
           ? "The passkey wasn't created. Try again, or use a password instead."
-          : refusalOf(err),
+          : startAgain(err)
+            ? STOPPED
+            : refusalOf(err),
       );
     } finally {
       setBusy(false);

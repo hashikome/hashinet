@@ -1,0 +1,53 @@
+import { describe, expect, test } from "bun:test";
+import type { SignInConfig } from "../config/config.js";
+import { HttpSignInService, SignInRefused, SignInUnavailable } from "./sign-in-service.js";
+
+const config: SignInConfig = {
+  serviceUrl: "http://signin.test",
+  key: "k".repeat(32),
+  issuer: "https://auth.test",
+  clientId: "hashinet",
+  clientSecret: "s".repeat(32),
+};
+const visitor = { ip: "203.0.113.9", agent: "test" };
+
+/** The client against one answer of the service's. */
+function answering(status: number, body: unknown) {
+  const fetchFn = (async () =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    })) as unknown as typeof fetch;
+  return new HttpSignInService(config, fetchFn);
+}
+
+describe("HttpSignInService answers", () => {
+  // The contract's table: a 401 is the person's wrong password or code, unless it refuses HashiNet's key.
+  test.each([
+    [401, "not-recognised"],
+    [401, "wrong-code"],
+    [410, "expired"],
+    [429, "too-many"],
+    [403, "needs-passkey"],
+    [400, "weak-password"],
+  ])("%i %s is the person's refusal", async (status, error) => {
+    const failed = await answering(status, { error })
+      .password(visitor, "flow", "pw")
+      .catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(SignInRefused);
+    expect((failed as SignInRefused).reason as string).toBe(error);
+  });
+
+  test("HashiNet's key refused, or an answer outside the set, is unavailable", async () => {
+    for (const [status, body] of [
+      [401, { error: "not-allowed" }],
+      [413, { error: "too-large" }],
+      [500, { error: "invalid" }],
+    ] as const) {
+      const failed = await answering(status, body)
+        .password(visitor, "flow", "pw")
+        .catch((e: unknown) => e);
+      expect(failed).toBeInstanceOf(SignInUnavailable);
+    }
+  });
+});

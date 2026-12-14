@@ -41,7 +41,7 @@ export async function principalFromSession(
   if (!session) return null;
   const membership = await resolveMembership(db, session);
   if (!membership) return null;
-  const signedInWith = session.signedInWith as SignInMethod;
+  const signedInWith: SignInMethod = session.signedInWith;
   return {
     sessionId: session.id,
     signedInWith,

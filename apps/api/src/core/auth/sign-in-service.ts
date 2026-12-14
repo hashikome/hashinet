@@ -62,7 +62,7 @@ const invited = z.object({
   sent: z.literal(true),
   existing: z.boolean().default(false),
   expiresIn: z.number(),
-  /** The person's ID in auth, which the emailed link carries (asked of auth, 14 December 2026). */
+  /** The person's ID in auth, which the emailed link carries. */
   sub: z.string().nullable().default(null),
 });
 const resetAsked = z.object({ expiresIn: z.number() });
@@ -188,9 +188,10 @@ export class HttpSignInService implements SignInService {
     const json: unknown = await response.json().catch(() => null);
     if (response.status >= 400 && response.status < 500) {
       const refused = refusal.safeParse(json);
-      // A refusal outside the closed set (HashiNet's key refused, a body too large) is HashiNet's
-      // fault, never the person's: it is reported, not worded.
-      if (!refused.success || response.status === 401) {
+      // A refusal outside the closed set (a body too large), or HashiNet's key refused (401
+      // `not-allowed`), is HashiNet's fault, never the person's: it is reported, not worded. A 401
+      // otherwise is the person's (`not-recognised`, `wrong-code`).
+      if (!refused.success || (response.status === 401 && refused.data.error === "not-allowed")) {
         throw new SignInUnavailable(
           `The sign-in service answered ${response.status} to ${endpoint}`,
         );

@@ -25,8 +25,8 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   copies: `hashinet_signin_key_<date>_v1` and `hashinet_signin_client_<date>_v1` (the OIDC client secret; the
   app is confidential, Basic auth plus PKCE). Email links:
   `/reset-password?token=`, `/invite?invite=`, `/sign-in`; support `https://auth.hashikome.com/support`.
-  Sending from `hashinet.app` needs Paul's Resend domain and key; until then auth sends HashiNet's
-  emails from HashiNet's current `EMAIL_FROM` (notify.hashikome.com), replies to its support inbox.
+  Email stays on notify.hashikome.com: Resend's plan holds no more domains (Paul, 14 December 2026),
+  so auth sends HashiNet's emails from HashiNet's `EMAIL_FROM` there, replies to its support inbox.
   The service appends the query: `/reset-password?token=<user>.<code>`, `/invite?invite=…`. Invitation
   words are fixed ("Join HashiNet", "You've been invited to HashiNet."); HashiNet's invitation page names
   the team and the role. Infra's branch `hashinet-app` allows both hosts and the network. Released on

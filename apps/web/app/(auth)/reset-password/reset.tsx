@@ -66,7 +66,7 @@ export function ResetPassword() {
       if (answer.step === "totp") {
         setTotp(true);
         setCode("");
-      }
+      } else setError("Saving stopped partway. Ask for a new link from the sign-in page.");
     } catch (err) {
       setError(refusalOf(err));
     } finally {

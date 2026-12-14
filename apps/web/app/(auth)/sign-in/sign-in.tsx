@@ -7,9 +7,17 @@ import { type FormEvent, useState } from "react";
 import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
 import { KEY_ICON } from "@/components/people/key-icon";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
-import { cancelled, passkeyAssertion, passkeysSupported } from "@/lib/passkeys";
+import { api } from "@/lib/api";
+import { cancelled, passkeyAssertion, passkeyOptionsOf, passkeysSupported } from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
-import { CALLBACK_PROBLEMS, finish, refusalOf, signInStep, startAgain } from "@/lib/sign-in";
+import {
+  AUTH_SUPPORT,
+  CALLBACK_PROBLEMS,
+  finish,
+  refusalOf,
+  signInStep,
+  startAgain,
+} from "@/lib/sign-in";
 
 type Screen =
   | "email"
@@ -20,9 +28,6 @@ type Screen =
   | "totp"
   | "confirm-email"
   | "change-password";
-
-/** Where a lost authenticator goes: auth's support checks it's the person, then removes the app. */
-const AUTH_SUPPORT = "https://auth.hashikome.com/support";
 
 /**
  * Sign-in through auth's sign-in service (ADR-0019): an email, then a passkey or a password; someone
@@ -53,11 +58,16 @@ export function SignIn() {
     if (finish(answer)) return;
     if (answer.step === "totp") go("totp");
     else if (answer.step === "confirm-email") {
-      // The address isn't confirmed yet: auth emails the code as the screen opens.
-      await signInStep("email/send-code");
+      // The address isn't confirmed yet: auth emails the code as the screen opens, and a refused
+      // send is shown there.
       go("confirm-email");
+      await signInStep("email/send-code");
     } else if (answer.step === "change-password") go("change-password");
     else if (answer.step === "choose") go("method");
+    else {
+      go("email");
+      setError("Signing in stopped partway. Enter your email to start again.");
+    }
   }
 
   /** Runs one step; a refusal is shown, and an attempt that ran out starts again at the email. */
@@ -76,20 +86,22 @@ export function SignIn() {
     }
   }
 
+  /** A new attempt for the address, at auth's first step for it. */
+  const startFor = async (address: string) => {
+    await signInStep("start", { next: safeNext(next), invite });
+    await follow(await signInStep("identify", { email: address }));
+  };
+
   const begin = (e: FormEvent) => {
     e.preventDefault();
     const address = email.trim().toLowerCase();
     setEmail(address);
-    void run(async () => {
-      await signInStep("start", { next: safeNext(next), invite });
-      await follow(await signInStep("identify", { email: address }));
-    });
+    void run(() => startFor(address));
   };
 
   const byPasskey = () =>
     run(async () => {
-      const options = (await signInStep("passkey/begin")).passkey;
-      if (options === null) throw new Error("no passkey options");
+      const options = passkeyOptionsOf(await signInStep("passkey/begin"));
       try {
         await follow(
           await signInStep("passkey/finish", { credential: await passkeyAssertion(options) }),
@@ -140,7 +152,7 @@ export function SignIn() {
   /** Asks for a reset link; the answer is the same whether or not the address has an account. */
   const sendReset = () =>
     run(async () => {
-      await signInStep("reset/request", { email });
+      await api.post<{ expiresIn: number }>("/api/auth/reset/request", { email });
       setScreen("sent");
     });
 
@@ -295,7 +307,8 @@ export function SignIn() {
         </form>
         <p className="auth-terms auth-rule">
           Lost your phone?{" "}
-          <button className="link" type="button" onClick={() => go("method")}>
+          {/* Auth's flow is past the choice now, so a passkey needs a new attempt. */}
+          <button className="link" type="button" onClick={() => run(() => startFor(email))}>
             Use a passkey
           </button>{" "}
           instead, or{" "}

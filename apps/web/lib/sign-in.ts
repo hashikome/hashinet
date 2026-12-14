@@ -5,6 +5,9 @@ import { ApiRequestError, api } from "./api";
 export const signInStep = (path: string, body: unknown = {}) =>
   api.post<SignInAnswer>(`/api/auth/${path}`, body);
 
+/** Where a lost authenticator goes: auth's support checks it's the person, then removes the app. */
+export const AUTH_SUPPORT = "https://auth.hashikome.com/support";
+
 /** At `done`, the browser goes to HashiNet's callback, which starts the session and lands it. */
 export function finish(answer: SignInAnswer): boolean {
   if (answer.step !== "done" || answer.goTo === null) return false;
@@ -36,6 +39,6 @@ export const startAgain = (error: unknown) =>
 export const resetFor = async (token: string) =>
   (await api.post<{ email: string }>("/api/auth/reset/check", { token })).email;
 
-/** The link itself was refused (wrong, used or expired), rather than HashiNet or auth failing. */
+/** The link itself was refused (wrong or used: 400; expired: 410), rather than HashiNet or auth failing. */
 export const linkRefused = (error: unknown) =>
-  error instanceof ApiRequestError && error.status === 400;
+  error instanceof ApiRequestError && (error.status === 400 || error.status === 410);

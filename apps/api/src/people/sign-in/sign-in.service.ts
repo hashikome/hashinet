@@ -7,6 +7,7 @@ import { Attempts, type Factor, type InvitationAnswers } from "../../core/auth/a
 import { OIDC, type Oidc } from "../../core/auth/oidc.js";
 import {
   ATTEMPT_COOKIE,
+  CHANGES_MINUTES,
   cookieOf,
   digestOf,
   sessionOf,
@@ -35,9 +36,6 @@ import {
   linkToken,
 } from "../invitations/invitations.service.js";
 import { pending } from "../invitations/pending.js";
-
-/** How long a sign-in's own flow may change the sign-in, as the service keeps it (ADR-0019, 4). */
-const CHANGES_MINUTES = 10;
 
 /** Why a callback didn't sign anyone in, as the sign-in page words it. */
 type CallbackProblem = "expired" | "unavailable" | "no-access" | "invitation";
@@ -157,10 +155,16 @@ export class SignIn {
     const byEmail = await this.db.user.findUnique({ where: { email } });
     let relink = false;
     if (byEmail !== null && byEmail.subject !== signedIn.sub) {
-      const other = await this.service.person(visitor, byEmail.subject).catch((error: unknown) => {
-        if (error instanceof SignInRefused && error.reason === "not-recognised") return null;
-        throw error;
-      });
+      let other: Awaited<ReturnType<SignInService["person"]>> | null;
+      try {
+        other = await this.service.person(visitor, byEmail.subject);
+      } catch (error) {
+        if (!(error instanceof SignInRefused && error.reason === "not-recognised")) {
+          captureFailure(error);
+          return { kind: "refused", problem: "unavailable" };
+        }
+        other = null;
+      }
       if (other === null) relink = true;
       else if (other.email.toLowerCase() !== email) {
         await this.db.user.update({

@@ -113,10 +113,13 @@ export function AcceptInvitation() {
 
   /** A refusal of the answers opens the step that holds the first field refused. */
   function refused(err: unknown) {
-    if (err instanceof ApiRequestError && err.details) {
-      const found = Object.fromEntries(
-        Object.entries(err.details).map(([k, m]) => [k, `This ${m}.`]),
-      );
+    // Only a field's own refusal opens its step; other details (a wait after too many tries) aren't
+    // fields, and the message says them.
+    const fields = Object.entries(err instanceof ApiRequestError ? (err.details ?? {}) : {}).filter(
+      ([k]) => k in STEP_OF,
+    );
+    if (fields.length > 0) {
+      const found = Object.fromEntries(fields.map(([k, m]) => [k, `This ${m}.`]));
       setErrors(found);
       setReady(false);
       setStep(Math.min(...Object.keys(found).map((k) => STEP_OF[k] ?? step)));

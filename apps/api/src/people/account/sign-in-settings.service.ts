@@ -11,6 +11,7 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { answerOf } from "../../core/auth/answers.js";
 import { OIDC, type Oidc } from "../../core/auth/oidc.js";
 import { signInFailure } from "../../core/auth/refusals.js";
+import { CHANGES_MINUTES } from "../../core/auth/sessions.js";
 import {
   type Credential,
   SIGN_IN_SERVICE,
@@ -26,11 +27,14 @@ import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 
-/** How long a Confirm it's you lets the sign-in change, as the service keeps it (ADR-0019, 4). */
-const CHANGES_MINUTES = 10;
-
 const confirmFirst = () =>
   new GoneException(apiError("CONFIRM_REQUIRED", "Confirm it's you first."));
+
+/** Null for a lookup that failed; a failure that isn't the person's refusal is reported. */
+function reportedAsNull(error: unknown): null {
+  if (!(error instanceof SignInRefused)) captureFailure(error);
+  return null;
+}
 
 /**
  * Settings › Sign-in and security (ADR-0019): the person's ways in, held by auth, changed through
@@ -120,7 +124,8 @@ export class SignInSettings {
       session.changesUntil.getTime() > Date.now();
     if (fresh && session.changeFlow !== null) {
       const flow = this.box.open(session.changeFlow);
-      const methods = await this.service.methods(visitor, flow).catch(() => null);
+      // A flow auth has let go is expected here; the service failing is reported.
+      const methods = await this.service.methods(visitor, flow).catch(reportedAsNull);
       if (methods !== null) {
         changedAt = methods.password.changedAt || null;
         await this.reconcile(principal.userId, methods.passkeys);
@@ -170,14 +175,15 @@ export class SignInSettings {
       await this.db.session.deleteMany({ where: { id: session.id } });
       throw new UnauthorizedException(apiError("SIGN_IN_REQUIRED", "Sign in again to continue."));
     }
+    // The old refresh token is used up now: the new one is kept before anything else can fail.
+    await this.db.session.update({
+      where: { id: session.id },
+      data: { refreshToken: this.box.seal(refreshed.refreshToken) },
+    });
     const started = await this.relay(() => this.service.confirmStart(visitor, refreshed.idToken));
     await this.db.session.update({
       where: { id: session.id },
-      data: {
-        refreshToken: this.box.seal(refreshed.refreshToken),
-        changeFlow: this.box.seal(started.flow),
-        changesUntil: null,
-      },
+      data: { changeFlow: this.box.seal(started.flow), changesUntil: null },
     });
     return answerOf(started);
   }
@@ -208,7 +214,7 @@ export class SignInSettings {
     proves: "passkey" | "authenticator" | null = null,
   ): Promise<void> {
     const session = await this.session(principal);
-    const person = await this.service.person(visitor, session.user.subject).catch(() => null);
+    const person = await this.service.person(visitor, session.user.subject).catch(reportedAsNull);
     await this.db.$transaction(async (tx) => {
       if (person !== null) {
         await tx.user.update({

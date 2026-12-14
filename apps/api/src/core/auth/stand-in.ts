@@ -7,6 +7,7 @@ import {
   type Person,
   SignInRefused,
   type SignInService,
+  SignInUnavailable,
   type Step,
   type Visitor,
 } from "./sign-in-service.js";
@@ -106,9 +107,13 @@ export class SignInStandIn implements SignInService, Oidc {
   // --- setting up accounts (tests)
 
   /** Forgets every account, flow, code and email: each test starts with auth empty, as its database. */
+  /** Auth's IDs whose `person` lookup fails as if the service were down, for tests. */
+  readonly unreachable = new Set<string>();
+
   forget(): void {
     for (const kept of [this.accounts, this.flows, this.codes, this.refreshTokens]) kept.clear();
     this.sessions.clear();
+    this.unreachable.clear();
     this.sent.length = 0;
   }
 
@@ -451,6 +456,7 @@ export class SignInStandIn implements SignInService, Oidc {
 
   async confirmStart(_v: Visitor, idToken: string): Promise<Step> {
     const [, sub = "", at = "0"] = idToken.split(".");
+    if (this.unreachable.has(sub)) throw new SignInUnavailable("The stand-in is down for this ID");
     const account = this.bySub(sub);
     if (!account?.member || Date.now() - Number(at) > 5 * 60_000) refuse("not-allowed");
     const ways = [
@@ -500,6 +506,7 @@ export class SignInStandIn implements SignInService, Oidc {
   }
 
   async person(_v: Visitor, sub: string): Promise<Person> {
+    if (this.unreachable.has(sub)) throw new SignInUnavailable("The stand-in is down for this ID");
     const account = this.bySub(sub) ?? refuse("not-recognised");
     return {
       givenName: account.givenName,
@@ -646,7 +653,11 @@ export class SignInStandIn implements SignInService, Oidc {
   async refresh(refreshToken: string) {
     const sub = this.refreshTokens.get(refreshToken) ?? null;
     if (sub === null || !this.bySub(sub)?.member) return null;
-    return { idToken: `standin.${sub}.${Date.now()}`, refreshToken };
+    // Rotated, as Zitadel's are: the token given is used up.
+    this.refreshTokens.delete(refreshToken);
+    const next = randomBytes(16).toString("hex");
+    this.refreshTokens.set(next, sub);
+    return { idToken: `standin.${sub}.${Date.now()}`, refreshToken: next };
   }
 
   /** Signs the person out everywhere: their refresh tokens stop working, as auth's would. */

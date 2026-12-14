@@ -1,6 +1,6 @@
 "use client";
 
-import type { ConfirmWay, SignInAnswer } from "@hashinet/types";
+import type { AuthenticatorSetup, ConfirmWay, SignInAnswer } from "@hashinet/types";
 import { QRCodeSVG } from "qrcode.react";
 import { type FormEvent, useState } from "react";
 import { StepDialog } from "@/components/ui/dialog";
@@ -12,9 +12,10 @@ import {
   deviceName,
   passkeyAssertion,
   passkeyCreation,
+  passkeyOptionsOf,
 } from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
-import { refusalOf } from "@/lib/sign-in";
+import { AUTH_SUPPORT, refusalOf } from "@/lib/sign-in";
 
 /** A change to the account, through auth's sign-in service (ADR-0019; prototype `account.js`). */
 export type FlowKind =
@@ -41,14 +42,14 @@ const FLOW_TITLE: Record<FlowKind, string> = {
 };
 
 /** Where a lost authenticator goes: auth's support checks it's the person, then removes the app. */
-const AUTH_SUPPORT = "https://auth.hashikome.com/support";
 
 const SETTINGS = "/api/me/sign-in";
 
-type Setup = { uri: string; secret: string };
 const step = (path: string, body: unknown = {}) =>
   api.post<SignInAnswer>(`${SETTINGS}/${path}`, body);
 const confirmFirst = (e: unknown) => e instanceof ApiRequestError && e.code === "CONFIRM_REQUIRED";
+/** Turning off the authenticator needs a passkey's Confirm it's you, whatever the sign-in proved. */
+const needsPasskey = (e: unknown) => e instanceof ApiRequestError && e.code === "NEEDS_PASSKEY";
 
 /**
  * One change, as a dialog in steps: Confirm it's you first unless the session may change its sign-in
@@ -84,7 +85,7 @@ export function AccountFlow({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   /** The authenticator's new secret, once asked for. */
-  const [setup, setSetup] = useState<Setup | null>(null);
+  const [setup, setSetup] = useState<AuthenticatorSetup | null>(null);
 
   /** Runs one call; a flow that let go confirms again, a refusal is shown, a cancel is quiet. */
   async function run(work: () => Promise<void>) {
@@ -93,10 +94,15 @@ export function AccountFlow({
     try {
       await work();
     } catch (e) {
-      if (confirmFirst(e)) {
+      if (confirmFirst(e) || needsPasskey(e)) {
+        // Replacing starts again from the current app's code, which confirms it's them too.
         setAnswer(null);
-        setAt("confirm");
-        setError("Confirm it's you again to make this change.");
+        setAt(replacing ? "old" : "confirm");
+        setError(
+          needsPasskey(e)
+            ? "Confirm it's you with your passkey to turn off the authenticator app."
+            : "Confirm it's you again to make this change.",
+        );
       } else if (alreadyOnDevice(e)) {
         setError(
           "This device already has a passkey for you. Use it, or add one on another device.",
@@ -140,12 +146,13 @@ export function AccountFlow({
               // The current app's code confirms it's you, then stands for the old app at the switch.
               if (!fresh) {
                 await begin();
-                confirmed(await step("confirm/totp", { code }));
+                setAnswer(await step("confirm/totp", { code }));
               }
+              // The new secret first: a refused code stays here, to be typed again.
+              await scan(code);
               setAt("change");
               setAnswer(null);
               setHow(null);
-              await scan(code);
             })
           }
         />
@@ -161,8 +168,7 @@ export function AccountFlow({
           onHow={setHow}
           onPasskey={() =>
             run(async () => {
-              const options = (await step("confirm/passkey/begin")).passkey;
-              if (options === null) throw new Error("no passkey options");
+              const options = passkeyOptionsOf(await step("confirm/passkey/begin"));
               const credential = await passkeyAssertion(options);
               confirmed(await step("confirm/passkey/finish", { credential }));
             })
@@ -201,7 +207,9 @@ export function AccountFlow({
 
   /** The authenticator's new secret, after the current app's code (or none, setting one up). */
   async function scan(currentCode: string | null) {
-    setSetup(await api.post<Setup>(`${SETTINGS}/authenticator/begin`, { currentCode }));
+    setSetup(
+      await api.post<AuthenticatorSetup>(`${SETTINGS}/authenticator/begin`, { currentCode }),
+    );
   }
 }
 
@@ -426,8 +434,8 @@ function Change({
   busy: boolean;
   error: string;
   run: (work: () => Promise<void>) => Promise<void>;
-  setup: Setup | null;
-  onSetup: (setup: Setup) => void;
+  setup: AuthenticatorSetup | null;
+  onSetup: (setup: AuthenticatorSetup) => void;
   onDone: (said: string) => Promise<void>;
 }) {
   const [given, setGiven] = useState("");
@@ -615,8 +623,7 @@ function Change({
         {failure}
         {actions("Add the passkey", () =>
           run(async () => {
-            const options = (await step("passkeys/begin")).passkey;
-            if (options === null) throw new Error("no passkey options");
+            const options = passkeyOptionsOf(await step("passkeys/begin"));
             const credential = await passkeyCreation(options);
             await api.post(`${SETTINGS}/passkeys/finish`, { credential, name: deviceName() });
             await onDone(told("Passkey added"));
@@ -638,7 +645,9 @@ function Change({
           {actions("Continue", () =>
             run(async () =>
               onSetup(
-                await api.post<Setup>(`${SETTINGS}/authenticator/begin`, { currentCode: null }),
+                await api.post<AuthenticatorSetup>(`${SETTINGS}/authenticator/begin`, {
+                  currentCode: null,
+                }),
               ),
             ),
           )}
@@ -674,7 +683,7 @@ function Change({
           sign-in.
         </p>
         {failure}
-        {/* Neutral, never red: it can be turned on again (design taste, 14 December 2026). */}
+        {/* Neutral, never red: it can be turned on again. */}
         {actions("Turn off", () =>
           run(async () => {
             await api.delete(`${SETTINGS}/authenticator`);
@@ -774,7 +783,7 @@ function Scan({
         </a>
         {showKey ? (
           <div className="as-keybox">
-            <span className="lbl">Setup key</span>
+            <span className="lbl">AuthenticatorSetup key</span>
             <div className="key">
               <CopyText text={secret} label={key} />
             </div>

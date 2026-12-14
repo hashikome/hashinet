@@ -12,6 +12,8 @@ const SESSION_DAYS = 7;
 const RENEW_AFTER_MS = 24 * 3600_000;
 /** A sign-in under way lasts as long as the service's flow. */
 export const ATTEMPT_MINUTES = 15;
+/** How long a sign-in or Confirm it's you that proved enough lets the session change its sign-in. */
+export const CHANGES_MINUTES = 10;
 
 /** 256 random bits for a cookie, and the SHA-256 that is all the database keeps of it. */
 export function newToken(): { token: string; digest: string } {

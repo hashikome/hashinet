@@ -442,6 +442,32 @@ describe("someone who already has an account", () => {
     });
   });
 
+  test("when auth can't say whether the old account lives, the sign-in is refused as unavailable", async () => {
+    const asha = await platformMember(t.db, {
+      email: "a@example.com",
+      name: "Asha",
+      role: "admin",
+    });
+    const subject = (await t.db.user.findUniqueOrThrow({ where: { id: asha.id } })).subject;
+    api.auth.unreachable.add(subject);
+    await businessMember(t.db, { email: "owner@example.com", name: "Owner", role: "owner" });
+    const owner = browser(api);
+    await enrollAuthenticatorFor(api, owner, "owner@example.com");
+    await owner.request("POST", "/api/team/invitations", {
+      email: "a@example.com",
+      role: "business_manager",
+      venueIds: [],
+    });
+    const newcomer = browser(api);
+    const signedIn = await acceptInvitation(newcomer, invitationTokenFor(api, "a@example.com"), {
+      person: { name: "Newcomer" },
+    });
+    expect(signedIn).toMatchObject({ status: 403, body: { problem: "unavailable" } });
+    expect(await t.db.user.findUniqueOrThrow({ where: { id: asha.id } })).toMatchObject({
+      email: "a@example.com",
+    });
+  });
+
   test("someone with no team and no invitation gets no session, and auth's is ended", async () => {
     await platformMember(t.db, { email: "gone@example.com", name: "Gone", role: "operator" });
     await givePassword(api, "gone@example.com");

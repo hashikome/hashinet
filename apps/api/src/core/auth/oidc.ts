@@ -113,8 +113,9 @@ export class ZitadelOidc implements Oidc {
       redirect_uri: this.redirectUri,
       code_verifier: verifier,
     });
-    if (answer === null || answer.refresh_token === undefined) {
-      throw new SignInUnavailable("auth refused HashiNet's code");
+    if (answer === null) throw new SignInUnavailable("auth refused HashiNet's code");
+    if (answer.refresh_token === undefined) {
+      throw new SignInUnavailable("auth gave no refresh token for HashiNet's code");
     }
     const person = await this.verified(answer.id_token);
     return { ...person, refreshToken: answer.refresh_token };

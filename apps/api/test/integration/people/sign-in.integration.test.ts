@@ -432,6 +432,17 @@ describe("Settings › Sign-in and security", () => {
     ).toBe(400);
   });
 
+  test("a Confirm it's you that auth can't start keeps the session's refreshed sign-in", async () => {
+    const c = await manager();
+    const subject = api.auth.accountOf("daudi@example.com")?.sub ?? "";
+    api.auth.unreachable.add(subject);
+    expect((await c.request("POST", "/api/me/sign-in/confirm/start")).status).toBe(503);
+    api.auth.unreachable.delete(subject);
+    expect(step(await c.request("POST", "/api/me/sign-in/confirm/start"))).toMatchObject({
+      step: "choose",
+    });
+  });
+
   test("Confirm it's you after auth signed the person out everywhere signs HashiNet out too", async () => {
     const c = await manager();
     api.auth.revokeEverywhere("daudi@example.com");
