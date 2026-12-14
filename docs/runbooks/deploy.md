@@ -45,7 +45,7 @@ it runs and how the platform is operated are kept privately by the platform, not
 - Monitors on `/api/health` and `/join`.
 
 The platform's first admin and the default packages are created with
-`bun run platform:bootstrap --email <email> --name <name>` in the API image: it invites the admin
+`bun run platform:bootstrap --email <email>` in the API image: it invites the admin
 through auth's sign-in service, and the admin sets up a passkey or a password from the emailed link. It
 changes nothing on a second run.
 
