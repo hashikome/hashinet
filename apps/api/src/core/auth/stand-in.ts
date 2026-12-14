@@ -388,7 +388,7 @@ export class SignInStandIn implements SignInService, Oidc {
   }
 
   /** The words of the last invitation sent to each address, for tests to read. */
-  readonly invited = new Map<string, { team: string; as: string; inviter: string | null }>();
+  readonly invited = new Map<string, { team: string | null; as: string; inviter: string | null }>();
 
   async revokeInvitation(_v: Visitor, email: string) {
     const account = this.accounts.get(email) ?? null;
@@ -400,7 +400,7 @@ export class SignInStandIn implements SignInService, Oidc {
 
   async invite(
     _v: Visitor,
-    i: { email: string; team: string; as: string; inviter: string | null },
+    i: { email: string; team: string | null; as: string; inviter: string | null },
   ) {
     this.invited.set(i.email, { team: i.team, as: i.as, inviter: i.inviter });
     const known = this.accounts.get(i.email) ?? null;

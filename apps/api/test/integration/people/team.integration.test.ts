@@ -375,7 +375,7 @@ describe("withdrawing an invitation", () => {
       role: "manager",
     });
     expect(api.auth.invited.get("asha@example.com")).toEqual({
-      team: "HashiNet's team",
+      team: null,
       as: "a manager",
       inviter: "admin",
     });

@@ -63,8 +63,11 @@ export class InvitationSender {
     try {
       const sent = await this.service.invite(visitor, {
         email,
-        team: to.team ?? "HashiNet",
-        as: to.team === null && to.role === "owner" ? "the owner of a new business" : AS[to.role],
+        team: to.team,
+        as:
+          to.businessId === null && to.role === "owner"
+            ? "the owner of a new business"
+            : AS[to.role],
         inviter: to.inviter,
       });
       return { subject: sent.sub, expiresAt: new Date(Date.now() + sent.expiresIn * 1000) };

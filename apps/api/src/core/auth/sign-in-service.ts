@@ -117,7 +117,7 @@ export interface SignInService {
   resetComplete(v: Visitor, authorize: Authorize, token: string, password: string): Promise<Step>;
   invite(
     v: Visitor,
-    invitation: { email: string; team: string; as: string; inviter: string | null },
+    invitation: { email: string; team: string | null; as: string; inviter: string | null },
   ): Promise<z.infer<typeof invited>>;
   /** Ends an address's invitation at auth: its link answers expired from then on. */
   revokeInvitation(v: Visitor, email: string): Promise<void>;
@@ -240,12 +240,16 @@ export class HttpSignInService implements SignInService {
   resetComplete(v: Visitor, authorize: Authorize, token: string, password: string) {
     return this.call("reset/complete", v, { authorize, token, password }, step);
   }
-  invite(v: Visitor, i: { email: string; team: string; as: string; inviter: string | null }) {
+  invite(
+    v: Visitor,
+    i: { email: string; team: string | null; as: string; inviter: string | null },
+  ) {
     // Auth's caps: team 120, as 60, inviter 80 characters; longer is refused, so they are cut here.
     const body = {
       email: i.email,
       role: "member",
-      team: i.team.slice(0, 120),
+      // `team` names a business inside HashiNet; HashiNet's own team sends none, and auth says HashiNet.
+      ...(i.team ? { team: i.team.slice(0, 120) } : {}),
       as: i.as.slice(0, 60),
       ...(i.inviter ? { inviter: i.inviter.slice(0, 80) } : {}),
     };

@@ -340,9 +340,9 @@ export class TeamService {
   }
 
   /** Sends the invitation with the email reserved from today's share before it was written. */
-  /** The team an invitation names: the business's, or HashiNet's own. */
-  private async teamName(staff: Principal): Promise<string> {
-    if (staff.businessId === null) return "HashiNet's team";
+  /** The business an invitation names; none for HashiNet's own team (auth's email says HashiNet). */
+  private async teamName(staff: Principal): Promise<string | null> {
+    if (staff.businessId === null) return null;
     const business = await this.db.business.findUniqueOrThrow({
       where: { id: staff.businessId },
       select: { name: true },

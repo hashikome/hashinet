@@ -38,7 +38,7 @@ export async function bootstrapPlatform(
     existing === null
       ? await signIn.invite(OPERATOR, {
           email,
-          team: "HashiNet's team",
+          team: null,
           as: "its admin",
           inviter: null,
         })
