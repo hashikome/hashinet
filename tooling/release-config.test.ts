@@ -8,8 +8,11 @@ const known = new Set<string>([
   ...Object.keys(config.images),
   "RELEASE_ATTEMPT",
 ]);
+// `$${…}` is Compose's escape for a literal `${…}` (Traefik's regex groups), not an input.
 const inputs = (manifest: string) =>
-  [...manifest.matchAll(/\$\{([A-Z0-9_]+)(?::\?[^}]*)?(?::-[^}]*)?\}/g)].map((match) => match[1]);
+  [...manifest.matchAll(/(?<!\$)\$\{([A-Z0-9_]+)(?::\?[^}]*)?(?::-[^}]*)?\}/g)].map(
+    (match) => match[1],
+  );
 
 // The shared release action refuses anything this configuration doesn't name, so a stack change
 // that isn't reflected here would stop the next release.

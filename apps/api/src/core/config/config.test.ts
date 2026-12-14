@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadConfig } from "./config.js";
+import { loadConfig, trustedOrigins } from "./config.js";
 
 const BASE = {
   DATABASE_URL: "postgresql://hashinet:hashinet@127.0.0.1:5438/hashinet",
@@ -36,6 +36,19 @@ describe("loadConfig", () => {
     expect(config.routerManagementUrl).toBeNull();
     expect(config.telemetry.sentryDsn).toBeNull();
     expect(config.email.outboxDir).toMatch(/\/data\/email\/$/);
+  });
+
+  test("the former host is trusted only when named", () => {
+    expect(trustedOrigins(loadConfig(BASE))).toEqual(["http://localhost:3006"]);
+    const moved = loadConfig({
+      ...BASE,
+      FRONTEND_ORIGIN: "https://hashinet.app",
+      FORMER_ORIGIN: "https://hashinet.hashikome.com",
+    });
+    expect(trustedOrigins(moved)).toEqual([
+      "https://hashinet.app",
+      "https://hashinet.hashikome.com",
+    ]);
   });
 
   test("the image's revision names Sentry's release; a local build has none", () => {

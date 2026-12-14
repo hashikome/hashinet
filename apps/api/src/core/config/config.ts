@@ -29,6 +29,12 @@ export interface AppConfig {
   /** Keys the switch PINs' HMACs (ADR-0015, 4); changing it voids every PIN given out. */
   pinKey: Buffer;
   frontendOrigin: string;
+  /**
+   * The host HashiNet served from before hashinet.app (`FORMER_ORIGIN`), or null. Routers set up
+   * then still send guests' phones to its portal, so its requests are trusted until they are set up
+   * again; everything else there redirects to the frontend origin.
+   */
+  formerOrigin: string | null;
   appUrl: string;
   /**
    * Proxies allowed to report the client address in `x-forwarded-for`; the sign-in service's limits
@@ -112,6 +118,7 @@ const schema = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters (openssl rand -hex 32)"),
   FRONTEND_ORIGIN: url.default("http://localhost:3006"),
+  FORMER_ORIGIN: url.nullable().default(null),
   APP_URL: url.default("http://localhost:4006"),
   SIGNIN_URL: url.nullable().default(null),
   SIGNIN_KEY: z.string().min(16).nullable().default(null),
@@ -186,6 +193,13 @@ const SECRETS = [
   "SENTRY_DSN",
 ] as const;
 
+/**
+ * The origins whose signed-in writes are accepted: the frontend's, and the former host's while
+ * routers set up before hashinet.app still send guests' phones to its portal (same origin there).
+ */
+export const trustedOrigins = (config: AppConfig): string[] =>
+  config.formerOrigin ? [config.frontendOrigin, config.formerOrigin] : [config.frontendOrigin];
+
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   const input: Record<string, string | null> = {};
   for (const key of Object.keys(schema.shape)) {
@@ -246,6 +260,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     encryptionKey: Buffer.from(c.ENCRYPTION_KEY, "hex"),
     pinKey: Buffer.from(c.PIN_KEY, "hex"),
     frontendOrigin: c.FRONTEND_ORIGIN,
+    formerOrigin: c.FORMER_ORIGIN,
     appUrl: c.APP_URL,
     trustedProxies,
     signIn: signInOf(c),

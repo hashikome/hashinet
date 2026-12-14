@@ -3,7 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { appModule } from "./app.module.js";
 import type { SignInOutside } from "./core/auth/auth.module.js";
-import type { AppConfig } from "./core/config/config.js";
+import { type AppConfig, trustedOrigins } from "./core/config/config.js";
 import type { EmailSender } from "./core/email/email-sender.js";
 import { ErrorEnvelopeFilter } from "./core/http/error-envelope.js";
 import {
@@ -40,7 +40,7 @@ export async function bootstrap(
   app.use(revalidateByDefault());
   app.use(guestSessionPreflight());
   app.enableCors({ origin: config.frontendOrigin, credentials: true });
-  app.use(requireTrustedOrigin([config.frontendOrigin]));
+  app.use(requireTrustedOrigin(trustedOrigins(config)));
   app.getHttpAdapter().registerParserMiddleware(undefined, true);
   app.useGlobalFilters(new ErrorEnvelopeFilter());
   app.get(LiveHub).attach(app.getHttpServer());

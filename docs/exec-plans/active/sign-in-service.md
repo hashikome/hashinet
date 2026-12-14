@@ -50,7 +50,15 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   withdraws the last invitation waiting for an address. On auth's branch `hashinet-signin` (0ca2aa222),
   not released; contract workspace d3d47a9.
 - [ ] Release inputs at go-live: `SIGNIN_KEY_SECRET`, `SIGNIN_CLIENT_SECRET`, `OIDC_CLIENT_ID` in
-  `deploy/release.json`, and `PUBLIC_HOST` hashinet.app (infra).
+  `deploy/release.json`, `PUBLIC_HOST` hashinet.app and `FORMER_HOST` hashinet.hashikome.com. The
+  former host keeps serving the guest portal (`/join`, its files, `/api/portal/`, `/api/guest/`,
+  `/webhooks/`) and 301s the rest to hashinet.app: routers set up before still send guests' phones
+  there, and their walled gardens let only it through before login. Routers reach the API only
+  through the tunnel (`wg.hashikome.com`, unproxied), so the move doesn't touch them. Infra prepared
+  the zone, its proxied address and the certificate (branch `hashinet-app`, 54b0f43, not applied;
+  Paul adds the zone to the operator's Cloudflare token first).
+- [ ] Once every router has been set up again with hashinet.app: remove `FORMER_HOST`, its routers
+  and `FORMER_ORIGIN`.
 - [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the
   business or venue name, the last payment's amount and date, the paying number's last digits.
 - [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's
