@@ -48,11 +48,14 @@
     "ENCRYPTION_KEY_SECRET": "hashinet_encryption_key_20261111_v1",
     "INGRESS_NETWORK": "hashikome-edge",
     "MIGRATION_DATABASE_URL_SECRET": "hashinet_migration_database_url_20261111_v1",
+    "OIDC_CLIENT_ID": "403911951656160778",
     "PIN_KEY_SECRET": "hashinet_pin_key_20261128_v1",
     "R2_ACCESS_KEY_ID_SECRET": "hashinet_r2_access_key_id_20261111_v1",
     "R2_SECRET_ACCESS_KEY_SECRET": "hashinet_r2_secret_access_key_20261111_v1",
     "RESEND_KEY_SECRET": "hashinet_resend_20261111_v1",
     "SENTRY_DSN_SECRET": "hashinet_sentry_dsn_20261111_v1",
+    "SIGNIN_CLIENT_SECRET": "hashinet_signin_client_20261214_v1",
+    "SIGNIN_KEY_SECRET": "hashinet_signin_key_20261214_v1",
     "TUNNEL_PRIVATE_KEY_SECRET": "hashinet_tunnel_private_key_20261111_v1",
     "TUNNEL_SYNC_SECRET": "hashinet_tunnel_sync_20261111_v1"
   }
