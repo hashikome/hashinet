@@ -66,6 +66,7 @@ const invited = z.object({
   sub: z.string().nullable().default(null),
 });
 const resetAsked = z.object({ expiresIn: z.number() });
+const resetChecked = z.object({ email: z.string() });
 const authenticatorSetup = z.object({ uri: z.string(), secret: z.string() });
 const passkeyAdded = z.object({ id: z.string(), credentialId: z.string() });
 const methods = z.object({
@@ -114,6 +115,8 @@ export interface SignInService {
   changePassword(v: Visitor, flow: string, password: string): Promise<Step>;
   signOut(v: Visitor, session: string): Promise<void>;
   resetRequest(v: Visitor, email: string): Promise<{ expiresIn: number }>;
+  /** The address a reset link is for, without using the link up; a wrong one counts as a wrong code. */
+  resetCheck(v: Visitor, token: string): Promise<{ email: string }>;
   resetComplete(v: Visitor, authorize: Authorize, token: string, password: string): Promise<Step>;
   invite(
     v: Visitor,
@@ -236,6 +239,9 @@ export class HttpSignInService implements SignInService {
   }
   resetRequest(v: Visitor, email: string) {
     return this.call("reset/request", v, { email }, resetAsked);
+  }
+  resetCheck(v: Visitor, token: string) {
+    return this.call("reset/check", v, { token }, resetChecked);
   }
   resetComplete(v: Visitor, authorize: Authorize, token: string, password: string) {
     return this.call("reset/complete", v, { authorize, token, password }, step);

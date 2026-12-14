@@ -303,6 +303,15 @@ describe("resetting a password", () => {
     expect(unknown.body).toEqual(asked.body);
     const link = [...api.auth.sent].reverse().find((m) => m.kind === "reset");
     const c = browser(api);
+    // The page shows the address first; checking leaves the link usable.
+    expect(await c.request("POST", "/api/auth/reset/check", { token: link?.value })).toMatchObject({
+      status: 200,
+      body: { email: "musa@example.com" },
+    });
+    expect(await c.request("POST", "/api/auth/reset/check", { token: "1.wrong" })).toMatchObject({
+      status: 400,
+      body: { code: "WRONG_CODE" },
+    });
     expect(
       await c.request("POST", "/api/auth/reset/complete", {
         token: "1.wrong",

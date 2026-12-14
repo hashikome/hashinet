@@ -31,3 +31,11 @@ export function refusalOf(error: unknown): string {
 /** The person took too long, or the attempt was lost: start again rather than retry the step. */
 export const startAgain = (error: unknown) =>
   error instanceof ApiRequestError && error.code === "FLOW_EXPIRED";
+
+/** The address a reset link is for; asking leaves the link usable. */
+export const resetFor = async (token: string) =>
+  (await api.post<{ email: string }>("/api/auth/reset/check", { token })).email;
+
+/** The link itself was refused (wrong, used or expired), rather than HashiNet or auth failing. */
+export const linkRefused = (error: unknown) =>
+  error instanceof ApiRequestError && error.status === 400;

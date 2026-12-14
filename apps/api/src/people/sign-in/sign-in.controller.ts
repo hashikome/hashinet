@@ -46,7 +46,7 @@ const resetRequestInput = z.object({ email });
 /** A reset or invitation link's token: `<auth's ID for the person>.<code>`. */
 const linkToken = z.string().regex(/^\d{1,32}\.[^\s.]{1,64}$/, "isn't a link HashiNet sent");
 const resetCompleteInput = z.object({ token: linkToken, password: secret(1024) });
-const previewInput = z.object({ token: linkToken });
+const linkInput = z.object({ token: linkToken });
 
 /**
  * Signing in through auth's sign-in service (ADR-0019), one route per step. The web's screens call
@@ -279,6 +279,18 @@ export class SignInController {
     }
   }
 
+  /** The address a reset link is for, shown before the form; the link stays usable. */
+  @Post("reset/check")
+  @HttpCode(200)
+  async resetCheck(@Req() request: Request, @Body() body: unknown): Promise<{ email: string }> {
+    const { token } = parseInput(linkInput, body);
+    try {
+      return await this.signIn.service.resetCheck(visitorOf(request), token);
+    } catch (error) {
+      return signInFailure(error);
+    }
+  }
+
   /** Sets the new password from the link, then signs the person in ("Save and sign in"). */
   @Post("reset/complete")
   @HttpCode(200)
@@ -311,7 +323,7 @@ export class SignInController {
   @Post("invitation/preview")
   @HttpCode(200)
   preview(@Req() request: Request, @Body() body: unknown): Promise<InvitationPreview> {
-    return this.signIn.preview(parseInput(previewInput, body).token, visitorOf(request).ip);
+    return this.signIn.preview(parseInput(linkInput, body).token, visitorOf(request).ip);
   }
 
   /**

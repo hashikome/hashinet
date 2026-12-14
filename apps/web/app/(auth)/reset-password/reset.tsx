@@ -4,16 +4,20 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
-import { finish, refusalOf, signInStep } from "@/lib/sign-in";
+import { finish, linkRefused, refusalOf, resetFor, signInStep } from "@/lib/sign-in";
 
 /**
  * The page a reset link opens (prototype `reset`): its token is in the query, as auth's sign-in
  * service writes it, read once and then taken out of the address bar. Saving the password signs the
- * person in ("Save and sign in"); someone with an authenticator app gives its code first.
+ * person in ("Save and sign in"); someone with an authenticator app gives its code first. The page
+ * first asks which address the link is for, so the person sees it and a password manager saves the
+ * new password under it; a link that is wrong or used up says so before anything is typed.
  */
 export function ResetPassword() {
   const [token, setToken] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
+  const [unchecked, setUnchecked] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [totp, setTotp] = useState(false);
@@ -23,14 +27,26 @@ export function ResetPassword() {
   // Read once: the token then leaves the address bar, so it isn't kept in history or shared by
   // mistake (and React may run this effect twice in development).
   const read = useRef<string | null | false>(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on arrival
   useEffect(() => {
     if (read.current === false) {
       read.current = new URLSearchParams(window.location.search).get("token");
       window.history.replaceState(null, "", window.location.pathname);
     }
-    if (read.current) setToken(read.current);
-    else setBroken(true);
+    check();
   }, []);
+
+  function check() {
+    const found = read.current;
+    if (!found) return setBroken(true);
+    setUnchecked("");
+    resetFor(found)
+      .then((address) => {
+        setToken(found);
+        setEmail(address);
+      })
+      .catch((err: unknown) => (linkRefused(err) ? setBroken(true) : setUnchecked(refusalOf(err))));
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -71,7 +87,18 @@ export function ResetPassword() {
       </AuthFrame>
     );
   }
-  if (token === null) return <AuthFrame>{null}</AuthFrame>;
+  if (unchecked) {
+    return (
+      <AuthFrame>
+        <h1>Your link can&apos;t be checked</h1>
+        <p className="lead">{unchecked}</p>
+        <button className="btn primary big" type="button" onClick={check}>
+          Try again
+        </button>
+      </AuthFrame>
+    );
+  }
+  if (token === null || email === null) return <AuthFrame>{null}</AuthFrame>;
   if (totp) {
     return (
       <AuthFrame>
@@ -97,7 +124,11 @@ export function ResetPassword() {
   return (
     <AuthFrame>
       <h1>Choose a new password</h1>
+      <p className="lead">
+        For <strong>{email}</strong>.
+      </p>
       <form className="form" noValidate onSubmit={submit}>
+        <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
         <div className="field">
           <label htmlFor="npw">New password</label>
           <input

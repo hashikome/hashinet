@@ -39,7 +39,9 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
 - [x] (2026-12-14) HashiNet web: the sign-in, reset, invitation and Settings screens on the new API, as
   the prototype's `account.js` round of 13 December 2026. Walked in a browser against the stand-in: a
   password sign-in, Confirm it's you with the password and an emailed code, the authenticator set up,
-  a sign-in with it, and an invitation accepted from its link at 390 wide.
+  a sign-in with it, and an invitation accepted from its link at 390 wide. The reset page asks auth's
+  `reset/check` which address its link is for and shows it before the form (a wrong link says so
+  first; the address also lets a password manager save the new password under it).
 - [x] (2026-12-14) Remove Better Auth: its tables (the migration, which refuses to run while anyone is in
   `users`), its code, emails and reset budget, and its packages. ADR-0018 goes when this merges.
 - [x] (2026-12-14) auth built what HashiNet asked (Paul confirmed): `invitations` answers `sub` and takes

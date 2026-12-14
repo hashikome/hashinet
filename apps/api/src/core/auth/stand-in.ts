@@ -363,6 +363,13 @@ export class SignInStandIn implements SignInService, Oidc {
     return { expiresIn: 3600 };
   }
 
+  async resetCheck(_v: Visitor, token: string): Promise<{ email: string }> {
+    const [sub = "", code = ""] = token.split(".");
+    const account = this.bySub(sub);
+    if (!account?.member || account.invite !== code) refuse("wrong-code");
+    return { email: account.email };
+  }
+
   async resetComplete(
     _v: Visitor,
     authorize: Authorize,
