@@ -1,8 +1,5 @@
 version: "3.8"
-# One host: Traefik sends the API's paths to `api` and everything else to `web`. The former host
-# (FORMER_HOST, hashinet.hashikome.com) keeps serving the guest portal, which routers set up before
-# hashinet.app still send phones to and whose walled gardens let only it through; everything else
-# there redirects to PUBLIC_HOST. It goes once every router has been set up again.
+# One host: Traefik sends the API's paths to `api` and everything else to `web`.
 services:
   hashinet-api:
     # A full SHA tag and digest, supplied at release.
@@ -29,7 +26,6 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:?EMAIL_FROM_required}
       HASHINET_SUPPORT_INBOX: ${HASHINET_SUPPORT_INBOX:?HASHINET_SUPPORT_INBOX_required}
       FRONTEND_ORIGIN: https://${PUBLIC_HOST:?PUBLIC_HOST_required}
-      FORMER_ORIGIN: https://${FORMER_HOST:?FORMER_HOST_required}
       APP_URL: https://${PUBLIC_HOST}
       PORTAL_ORIGIN: https://${PUBLIC_HOST}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:?TRUSTED_PROXIES_required}
@@ -70,13 +66,6 @@ services:
         traefik.http.routers.hashinet-api.entrypoints: ${HTTPS_ENTRYPOINT:?HTTPS_ENTRYPOINT_required}
         traefik.http.routers.hashinet-api.tls: "true"
         traefik.http.routers.hashinet-api.tls.certresolver: ${TLS_RESOLVER:?TLS_RESOLVER_required}
-        # The guest portal's calls on the former host (no sign-in, settings or workspace paths).
-        traefik.http.routers.hashinet-api-former.rule: Host(`${FORMER_HOST}`) && (PathPrefix(`/api/portal/`) || PathPrefix(`/api/guest/`) || PathPrefix(`/webhooks/`))
-        traefik.http.routers.hashinet-api-former.priority: "100"
-        traefik.http.routers.hashinet-api-former.service: hashinet-api
-        traefik.http.routers.hashinet-api-former.entrypoints: ${HTTPS_ENTRYPOINT}
-        traefik.http.routers.hashinet-api-former.tls: "true"
-        traefik.http.routers.hashinet-api-former.tls.certresolver: ${TLS_RESOLVER}
         traefik.http.services.hashinet-api.loadbalancer.server.port: "8080"
         traefik.http.services.hashinet-api.loadbalancer.healthcheck.path: /api/health
         traefik.http.services.hashinet-api.loadbalancer.healthcheck.interval: 15s
@@ -103,24 +92,6 @@ services:
         traefik.http.routers.hashinet-web.entrypoints: ${HTTPS_ENTRYPOINT}
         traefik.http.routers.hashinet-web.tls: "true"
         traefik.http.routers.hashinet-web.tls.certresolver: ${TLS_RESOLVER}
-        # The guest portal's page and its files on the former host.
-        traefik.http.routers.hashinet-web-former.rule: Host(`${FORMER_HOST}`) && (Path(`/join`) || PathPrefix(`/_next/`) || PathPrefix(`/fonts/`) || Path(`/favicon.ico`) || Path(`/icon.svg`))
-        traefik.http.routers.hashinet-web-former.priority: "50"
-        traefik.http.routers.hashinet-web-former.service: hashinet-web
-        traefik.http.routers.hashinet-web-former.entrypoints: ${HTTPS_ENTRYPOINT}
-        traefik.http.routers.hashinet-web-former.tls: "true"
-        traefik.http.routers.hashinet-web-former.tls.certresolver: ${TLS_RESOLVER}
-        # Everything else on the former host moves to PUBLIC_HOST, path and query kept.
-        traefik.http.routers.hashinet-former-redirect.rule: Host(`${FORMER_HOST}`)
-        traefik.http.routers.hashinet-former-redirect.priority: "1"
-        traefik.http.routers.hashinet-former-redirect.service: hashinet-web
-        traefik.http.routers.hashinet-former-redirect.middlewares: hashinet-to-public-host
-        traefik.http.routers.hashinet-former-redirect.entrypoints: ${HTTPS_ENTRYPOINT}
-        traefik.http.routers.hashinet-former-redirect.tls: "true"
-        traefik.http.routers.hashinet-former-redirect.tls.certresolver: ${TLS_RESOLVER}
-        traefik.http.middlewares.hashinet-to-public-host.redirectregex.regex: ^https?://[^/]+/(.*)
-        traefik.http.middlewares.hashinet-to-public-host.redirectregex.replacement: https://${PUBLIC_HOST}/$${1}
-        traefik.http.middlewares.hashinet-to-public-host.redirectregex.permanent: "true"
         traefik.http.services.hashinet-web.loadbalancer.server.port: "3000"
         traefik.http.services.hashinet-web.loadbalancer.healthcheck.path: /join
         traefik.http.services.hashinet-web.loadbalancer.healthcheck.interval: 15s
