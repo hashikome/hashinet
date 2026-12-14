@@ -33,12 +33,20 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   Paul's go.
 - [ ] infra: `hashinet.app` in the deploy agent's allowances (`deploy/agent/products.json`), its route,
   and `hashinet.hashikome.com` redirecting; Cloudflare DNS and certificate for `hashinet.app` (Paul).
-- [ ] HashiNet API: the sign-in service client; sign-in, sign-out, invitations, Settings › Sign-in and
-  security and Confirm it's you through it; HashiNet's session from the OIDC code exchange.
-- [ ] HashiNet web: the same screens on the new API (the prototype's `account.js` round of 13 December
-  2026 is the approved design for Settings).
-- [ ] Remove Better Auth: its tables (a migration), `apps/api/src/core/auth/*` it backs, password emails,
-  the reset budget, `PasswordResetBudget`, the web's passkey and password helpers it needs; ADR-0018.
+- [x] (2026-12-14) HashiNet API: the sign-in service client; sign-in, sign-out, invitations, Settings ›
+  Sign-in and security, Confirm it's you and Leave HashiNet through it; HashiNet's session from the OIDC
+  code exchange (branch `sign-in-service`, not merged). Tests run against an in-memory stand-in.
+- [x] (2026-12-14) HashiNet web: the sign-in, reset, invitation and Settings screens on the new API, as
+  the prototype's `account.js` round of 13 December 2026. Walked in a browser against the stand-in: a
+  password sign-in, Confirm it's you with the password and an emailed code, the authenticator set up,
+  a sign-in with it, and an invitation accepted from its link at 390 wide.
+- [x] (2026-12-14) Remove Better Auth: its tables (the migration, which refuses to run while anyone is in
+  `users`), its code, emails and reset budget, and its packages. ADR-0018 goes when this merges.
+- [ ] Waiting on auth: `invitations` to return the person's `sub` (HashiNet keys the invitation page on
+  it) and to accept `team` and `as` for the email's words (Paul, 14 December 2026); asked of the
+  workspace session on 14 December. HashiNet already sends both.
+- [ ] Release inputs at go-live: `SIGNIN_KEY_SECRET`, `SIGNIN_CLIENT_SECRET`, `OIDC_CLIENT_ID` in
+  `deploy/release.json`, and `PUBLIC_HOST` hashinet.app (infra).
 - [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the
   business or venue name, the last payment's amount and date, the paying number's last digits.
 - [ ] Rehearsed locally against a local auth (Zitadel and `auth-signin`).
@@ -46,6 +54,13 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   live.
 
 ## Surprises & Discoveries
+
+- Auth's code differs from the contract's draft (14 December 2026): `/v1/` routes, the `email-code` step,
+  `person` answering counts, `setup/totp/*` answering no flow, 401 for a refused key. HashiNet follows
+  the code.
+- A link's `<sub>.<code>` names the person by an ID that can be guessed; only the code is secret, and
+  only auth can check it. The public invitation page therefore shows the team and the role but never
+  the address, and counts misses per visitor (security review, 14 December 2026).
 
 - Better Auth stores `saltHex:keyHex` (scrypt N=2^14, r=16, p=1, 64-byte key, the password NFKC-normalised)
   and feeds scrypt the salt as its 32-character hex text, not the 16 bytes it encodes. Zitadel's `scrypt`
