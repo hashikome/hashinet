@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, expect } from "bun:test";
-import { createHmac } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, expect } from "bun:test";
+import type { SignInAnswer } from "@hashinet/types";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { type Auth, BETTER_AUTH } from "../../src/core/auth/create-auth.js";
+import { SignInStandIn, totpCode } from "../../src/core/auth/stand-in.js";
 import { loadConfig } from "../../src/core/config/config.js";
+import { PrismaService } from "../../src/core/database/prisma.service.js";
 import type { EmailMessage, EmailSender } from "../../src/core/email/email-sender.js";
 import { bootstrap } from "../../src/main.js";
 import { TEST_DATABASE_URL } from "./harness.js";
@@ -30,14 +31,6 @@ export class CapturingEmailSender implements EmailSender {
     }
     throw new Error(`no email matching ${subject} reached ${to}`);
   }
-
-  /** The token in the newest reset link sent to `to`. */
-  async resetTokenFor(to: string, after = 0): Promise<string> {
-    const mail = await this.waitFor(to, /Reset your HashiNet password/, after);
-    const token = mail.text.match(/reset-password#token=([^\s)&]+)/)?.[1] ?? null;
-    if (token === null) throw new Error(`no reset link in the email to ${to}`);
-    return decodeURIComponent(token);
-  }
 }
 
 /** The API on a free port, on the test database, for every test in the file. */
@@ -45,8 +38,14 @@ export function useApi(env: Record<string, string> = {}): {
   readonly url: string;
   readonly email: CapturingEmailSender;
   readonly app: NestExpressApplication;
+  /** Auth's sign-in service and OIDC, standing in (`core/auth/stand-in.ts`). */
+  readonly auth: SignInStandIn;
 } {
   const email = new CapturingEmailSender();
+  const auth = new SignInStandIn("closed", {
+    clientId: "hashinet-test",
+    redirectUri: "http://localhost:4006/api/auth/callback",
+  });
   const holder: { app: NestExpressApplication | null; url: string } = { app: null, url: "" };
   beforeAll(async () => {
     const config = loadConfig({
@@ -54,15 +53,15 @@ export function useApi(env: Record<string, string> = {}): {
       DATABASE_URL: TEST_DATABASE_URL,
       ENCRYPTION_KEY: "ab".repeat(32),
       PIN_KEY: "ef".repeat(32),
-      BETTER_AUTH_SECRET: "cd".repeat(32),
       FRONTEND_ORIGIN,
       JOBS_ENABLED: "false",
       ...env,
     });
-    const app = await bootstrap(config, { port: 0, email });
+    const app = await bootstrap(config, { port: 0, email, signIn: { service: auth, oidc: auth } });
     holder.app = app;
     holder.url = (await app.getUrl()).replace("[::1]", "127.0.0.1");
   });
+  beforeEach(() => auth.forget());
   afterAll(async () => {
     await holder.app?.close();
   });
@@ -75,12 +74,14 @@ export function useApi(env: Record<string, string> = {}): {
       return holder.app;
     },
     email,
+    auth,
   };
 }
 
 export interface Reply {
   status: number;
   body: unknown;
+  headers: { location: string | null };
 }
 
 /** A browser: keeps cookies, sends the web's origin, and reports a client address. */
@@ -111,7 +112,13 @@ export class Client {
     if (this.cookies.size > 0) {
       headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     }
-    const response = await fetch(`${this.base()}${path}`, { method, headers, body });
+    // Redirects are the test's to follow: the sign-in callback sends the browser to the web.
+    const response = await fetch(`${this.base()}${path}`, {
+      method,
+      headers,
+      body,
+      redirect: "manual",
+    });
     for (const line of response.headers.getSetCookie()) {
       const [pair = ""] = line.split(";");
       const at = pair.indexOf("=");
@@ -122,7 +129,11 @@ export class Client {
     }
     const text = await response.text();
     const json = (response.headers.get("content-type") ?? "").includes("json");
-    return { status: response.status, body: text === "" ? null : json ? JSON.parse(text) : text };
+    return {
+      status: response.status,
+      body: text === "" ? null : json ? JSON.parse(text) : text,
+      headers: { location: response.headers.get("location") },
+    };
   }
 
   /** The cookies this browser would send, as a `Cookie` header. */
@@ -135,20 +146,9 @@ export class Client {
   }
 }
 
-/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s), as an authenticator app computes it. */
+/** The code an authenticator app shows now for an otpauth URI. */
 export function totp(otpauthUri: string, at = Date.now()): string {
-  const secret = new URL(otpauthUri).searchParams.get("secret") ?? "";
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const char of secret.replace(/=+$/, "").toUpperCase()) {
-    bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
-  }
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
-  const mac = createHmac("sha1", key).update(counter).digest();
-  const offset = (mac[mac.length - 1] ?? 0) & 0x0f;
-  return ((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0");
+  return totpCode(new URL(otpauthUri).searchParams.get("secret") ?? "", at);
 }
 
 type Api = ReturnType<typeof useApi>;
@@ -156,48 +156,113 @@ type Api = ReturnType<typeof useApi>;
 /** The password every test person signs in with. */
 export const TEST_PASSWORD = "a long test password";
 
+/** Auth's ID for the person HashiNet has at `email`; null for someone it doesn't have. */
+async function subjectOf(api: Api, email: string): Promise<string | null> {
+  const db = api.app.get(PrismaService);
+  return (await db.user.findUnique({ where: { email } }))?.subject ?? null;
+}
+
 /**
- * Gives `email` the test password, as accepting an invitation would, unless they already have one.
- * An unknown address is left unknown, so signing in with it fails as it should.
+ * Gives `email` an account in auth with the test password, matching the person HashiNet has, unless
+ * auth already has one. An address nobody added stays unknown, so signing in with it fails.
  */
 export async function givePassword(api: Api, email: string): Promise<void> {
-  const auth = api.app.get<Auth>(BETTER_AUTH);
-  const ctx = await auth.$context;
-  const found = await ctx.internalAdapter.findUserByEmail(email);
-  if (!found || (await ctx.internalAdapter.findCredentialAccount(found.user.id))) return;
-  await ctx.internalAdapter.createAccount({
-    userId: found.user.id,
-    providerId: "credential",
-    accountId: found.user.id,
-    password: await ctx.password.hash(TEST_PASSWORD),
+  // Auth's account outlives a test; the person is the test's own, so their ID follows them.
+  const existing = api.auth.accountOf(email);
+  api.auth.addAccount(email, {
+    sub: await subjectOf(api, email),
+    password: existing?.password ?? TEST_PASSWORD,
+    totpSecret: null,
+    passkey: false,
   });
 }
 
-export function signInWithPassword(c: Client, email: string, password = TEST_PASSWORD) {
-  return c.request("POST", "/api/auth/sign-in/email", { email, password });
+/**
+ * Signs in through HashiNet's sign-in routes, as the web does: start, the email, the password (and
+ * the authenticator's code when there is one), then the callback. The answer is the last step's, or
+ * the callback's redirect; the browser keeps the session's cookie.
+ */
+export async function signInWithPassword(
+  c: Client,
+  email: string,
+  password = TEST_PASSWORD,
+  otpauthUri: string | null = null,
+): Promise<Reply> {
+  const started = await c.request("POST", "/api/auth/start", {});
+  if (started.status !== 200) return started;
+  const identified = await c.request("POST", "/api/auth/identify", { email });
+  if (identified.status !== 200) return identified;
+  let step = await c.request("POST", "/api/auth/password", { password });
+  if (step.status === 200 && (step.body as SignInAnswer).step === "totp" && otpauthUri !== null) {
+    step = await c.request("POST", "/api/auth/totp", { code: totp(otpauthUri) });
+  }
+  return finishSignIn(c, step);
+}
+
+/** Follows a `done` step to HashiNet's callback, as the browser does. */
+export async function finishSignIn(c: Client, step: Reply): Promise<Reply> {
+  if (step.status !== 200) return step;
+  const answer = step.body as SignInAnswer;
+  if (answer.step !== "done" || answer.goTo === null) return step;
+  const callback = new URL(answer.goTo);
+  const landed = await c.request("GET", `${callback.pathname}${callback.search}`);
+  if (landed.status !== 303) return landed;
+  const to = new URL(landed.headers.location ?? "/", "http://web");
+  const problem = to.searchParams.get("problem");
+  return problem === null
+    ? { status: 200, body: { goTo: to.pathname }, headers: landed.headers }
+    : { status: 403, body: { problem }, headers: landed.headers };
 }
 
 /** Gives the person the test password and signs in with it. */
 export async function signIn(api: Api, c: Client, email: string): Promise<Reply> {
   await givePassword(api, email);
-  return signInWithPassword(c, email);
+  return signInWithPassword(c, email, TEST_PASSWORD, otpauthOf(api, email));
 }
 
-/** Signs in and sets up an authenticator app; returns its otpauth URI. */
+/** The otpauth URI of the person's authenticator in auth; null without one. */
+function otpauthOf(api: Api, email: string): string | null {
+  const secret = api.auth.accountOf(email)?.totpSecret ?? null;
+  return secret === null ? null : `otpauth://totp/HashiNet:${email}?secret=${secret}`;
+}
+
+/** Gives the person an authenticator app in auth and signs in with it; returns its otpauth URI. */
 export async function enrollAuthenticatorFor(api: Api, c: Client, email: string): Promise<string> {
-  expect((await signIn(api, c, email)).status).toBe(200);
-  const enabled = await c.request("POST", "/api/auth/two-factor/enable", {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const secret =
+    api.auth.accountOf(email)?.totpSecret ??
+    Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => alphabet[b % 32]).join("");
+  api.auth.addAccount(email, {
+    sub: await subjectOf(api, email),
     password: TEST_PASSWORD,
+    totpSecret: secret,
+    passkey: false,
   });
-  expect(enabled.status).toBe(200);
-  const { totpURI, backupCodes } = enabled.body as { totpURI: string; backupCodes: string[] };
-  // No recovery codes (ADR-0018): setting up the app makes none.
-  expect(backupCodes).toEqual([]);
-  const verified = await c.request("POST", "/api/auth/two-factor/verify-totp", {
-    code: totp(totpURI),
-  });
-  expect(verified.status).toBe(200);
-  return totpURI;
+  const uri = `otpauth://totp/HashiNet:${email}?secret=${secret}`;
+  expect((await signInWithPassword(c, email, TEST_PASSWORD, uri)).status).toBe(200);
+  return uri;
+}
+
+/** The token in the newest invitation link auth sent `to` (`<sub>.<code>`). */
+export function invitationTokenFor(api: Api, to: string): string {
+  const sent = [...api.auth.sent].reverse().find((m) => m.to === to && m.kind === "invite") ?? null;
+  if (sent === null) throw new Error(`no invitation reached ${to}`);
+  return sent.value;
+}
+
+/**
+ * Accepts an invitation's link as a new person does on the invitation page: the answers, then a
+ * password as their first way in, then the callback into HashiNet's session.
+ */
+export async function acceptInvitation(
+  c: Client,
+  token: string,
+  answers: Record<string, unknown>,
+  password = TEST_PASSWORD,
+): Promise<Reply> {
+  const accepted = await c.request("POST", "/api/auth/invitation/accept", { token, ...answers });
+  if (accepted.status !== 200) return accepted;
+  return finishSignIn(c, await c.request("POST", "/api/auth/setup/password", { password }));
 }
 
 let lastIp = 0;

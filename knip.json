@@ -8,7 +8,7 @@
     "apps/api": {
       "entry": ["prisma/*.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts", "prisma/**/*.ts", "*.ts"],
-      "ignoreDependencies": ["@fontsource/figtree"]
+      "ignoreDependencies": ["@fontsource/figtree", "@prisma/client"]
     },
     "apps/web": {
       "project": [

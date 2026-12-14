@@ -1,26 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { KEY_ICON } from "@/components/people/key-icon";
-import { api } from "@/lib/api";
-import { addPasskey, cancelled, passkeysSupported } from "@/lib/passkeys";
-import {
-  newPasswordProblem,
-  PASSWORD_HINT,
-  saveAndSignIn,
-  setPasswordRefusal,
-} from "@/lib/passwords";
+import { cancelled, deviceName, passkeyCreation, passkeysSupported } from "@/lib/passkeys";
+import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
+import { finish, refusalOf, signInStep } from "@/lib/sign-in";
 
 /**
- * How an invited person will sign in, the end of every invitation (ADR-0018, 5): Create a passkey
- * first, or Use a password instead, which opens the password field in place. The invitation's link
- * proved the address, so its one-time token either signs the browser in to create the passkey, or
- * sets the first password; each withdraws the other.
- *
- * `token` gives that token: accepting first where acceptance happens on this screen (a team's
- * invitation, with its name above), null when the person already signs in, and false when it
- * couldn't (the caller shows why).
+ * How an invited person will sign in, the end of every invitation (ADR-0019): Create a passkey first,
+ * or Use a password instead, which opens the password field in place. `accept` hands the link and
+ * the answers above to the API, once, which asks auth to accept the invitation; the way in is then
+ * set up through auth, and the browser goes on to HashiNet's callback, which applies the answers.
+ * It answers false when it couldn't (the caller shows why).
  */
 export function ChooseSignIn({
   title,
@@ -28,7 +19,7 @@ export function ChooseSignIn({
   email,
   children,
   submitWords,
-  token,
+  accept,
 }: {
   title: string;
   lead: ReactNode;
@@ -37,36 +28,35 @@ export function ChooseSignIn({
   children: ReactNode;
   /** The password path's button: "Save and sign in", or "Join the team". */
   submitWords: string;
-  token: () => Promise<string | null | false>;
+  accept: () => Promise<boolean>;
 }) {
-  const router = useRouter();
   const [usePassword, setUsePassword] = useState(!passkeysSupported());
   const [password, setValue] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // The passkey path's session, once made: a cancelled prompt tries again without the token.
-  const [signedIn, setSignedIn] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // Accepted once: a cancelled passkey prompt tries again on the same set-up.
+  const [accepted, setAccepted] = useState(false);
+
+  async function ready(): Promise<boolean> {
+    if (accepted) return true;
+    const ok = await accept();
+    if (ok) setAccepted(true);
+    return ok;
+  }
 
   async function createPasskey() {
-    const t = signedIn ? "" : await token();
-    if (t === false || t === null) return;
-    if (!signedIn) {
-      await api.post("/api/auth/invitation/sign-in", { token: t });
-      setSignedIn(true);
-    }
-    await addPasskey();
-    router.replace("/");
+    if (!(await ready())) return;
+    const options = (await signInStep("setup/passkey/begin")).passkey;
+    if (options === null) throw new Error("no passkey options");
+    const credential = await passkeyCreation(options);
+    finish(await signInStep("setup/passkey/finish", { credential, name: deviceName() }));
   }
 
   async function choosePassword() {
     const problem = newPasswordProblem(password);
     if (problem !== null) return setError(problem);
-    const t = saved ? "" : await token();
-    if (t === false || t === null) return;
-    const done = await saveAndSignIn(t, email, password, saved, () => setSaved(true));
-    if ("to" in done) return router.replace(done.to);
-    setError(done.problem);
+    if (!(await ready())) return;
+    finish(await signInStep("setup/password", { password }));
   }
 
   async function submit(e: FormEvent) {
@@ -80,7 +70,7 @@ export function ChooseSignIn({
       setError(
         cancelled(err)
           ? "The passkey wasn't created. Try again, or use a password instead."
-          : setPasswordRefusal(err),
+          : refusalOf(err),
       );
     } finally {
       setBusy(false);
@@ -98,7 +88,7 @@ export function ChooseSignIn({
         {usePassword ? (
           <>
             <div className="field">
-              <label htmlFor="ipw">{saved ? "Your new password" : "Choose a password"}</label>
+              <label htmlFor="ipw">Choose a password</label>
               <input
                 id="ipw"
                 className="input big"
@@ -111,7 +101,7 @@ export function ChooseSignIn({
                 aria-describedby={error ? "ipw-hint ipw-error" : "ipw-hint"}
               />
               <div className="hint" id="ipw-hint">
-                {PASSWORD_HINT} You can add a passkey later in Account and security.
+                {PASSWORD_HINT} You can add a passkey later in Settings.
               </div>
               {error ? (
                 <div className="hint danger" id="ipw-error" role="alert">
@@ -120,7 +110,7 @@ export function ChooseSignIn({
               ) : null}
             </div>
             <button className="btn primary big" type="submit" disabled={busy}>
-              {saved ? "Sign in" : submitWords}
+              {submitWords}
             </button>
           </>
         ) : (

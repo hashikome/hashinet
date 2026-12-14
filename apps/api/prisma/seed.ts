@@ -2,13 +2,13 @@
 // example.com addresses, so the screens can be checked against it. Safe to run again.
 // Run with `bun run db:seed`. Production starts from `bun run platform:bootstrap` instead.
 import type { BusinessRole, Region } from "@hashinet/types";
-import { hashPassword } from "better-auth/crypto";
+import { DEV_PASSWORD, standInSubject } from "../src/core/auth/stand-in.js";
 import { loadConfig } from "../src/core/config/config.js";
 import { createPrismaClient } from "../src/core/database/client.js";
 import { copyToBusiness, copyToVenue } from "../src/guest/portal/copy-down.js";
 import { PHASE_TITLES } from "../src/network/provisioning/setup.js";
 import { SETUP_VERSION, type StoredSetup } from "../src/network/routers/router-journey.js";
-import { bootstrapPlatform, DEFAULT_PACKAGES } from "../src/platform/bootstrap/bootstrap.js";
+import { DEFAULT_PACKAGES } from "../src/platform/bootstrap/bootstrap.js";
 import { beginOnboarding, packageKey } from "../src/platform/onboarding/begin.js";
 import { seedHistory } from "./seed-history.js";
 
@@ -18,13 +18,33 @@ if (process.env.NODE_ENV === "production") {
 
 const db = createPrismaClient(loadConfig().databaseUrl);
 
-await bootstrapPlatform(db, { email: "paul@example.com", name: "Paul John" });
-
+/**
+ * A seeded person, known to the development stand-in for auth by the same ID (`SIGNIN_STAND_IN`),
+ * where every address signs in with the development password.
+ */
 async function person(email: string, name: string) {
   return (
     (await db.user.findUnique({ where: { email } })) ??
-    (await db.user.create({ data: { id: Bun.randomUUIDv7(), email, name, emailVerified: true } }))
+    (await db.user.create({
+      data: {
+        id: Bun.randomUUIDv7(),
+        subject: standInSubject(email),
+        email,
+        name,
+        hasPassword: true,
+      },
+    }))
   );
+}
+
+const admin = await person("paul@example.com", "Paul John");
+if (!(await db.membership.findFirst({ where: { userId: admin.id, scope: "platform" } }))) {
+  await db.membership.create({ data: { userId: admin.id, scope: "platform", role: "admin" } });
+}
+if ((await db.platformDefaultPackage.count()) === 0) {
+  await db.platformDefaultPackage.createMany({
+    data: DEFAULT_PACKAGES.map((p, position) => ({ ...p, position })),
+  });
 }
 
 async function platformMember(email: string, name: string, role: "manager" | "operator") {
@@ -239,22 +259,13 @@ await business(
   ["baraka@example.com", "Baraka Mollel"],
 );
 
-// Every seeded person signs in with the same password, which only development knows (ADR-0018).
-const DEV_PASSWORD = "hashinet2026";
-const hashed = await hashPassword(DEV_PASSWORD);
-for (const user of await db.user.findMany({
-  where: { accounts: { none: { providerId: "credential" } } },
-})) {
-  await db.account.create({
-    data: { userId: user.id, providerId: "credential", accountId: user.id, password: hashed },
-  });
-}
-
 const counts = {
   businesses: await db.business.count(),
   venues: await db.venue.count(),
   memberships: await db.membership.count(),
   packages: await db.package.count(),
 };
-console.log(`Seeded: ${JSON.stringify(counts)}. Everyone's password: "${DEV_PASSWORD}".`);
+console.log(
+  `Seeded: ${JSON.stringify(counts)}. With SIGNIN_STAND_IN=true, everyone's password is "${DEV_PASSWORD}".`,
+);
 await db.$disconnect();

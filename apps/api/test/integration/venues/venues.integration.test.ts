@@ -38,7 +38,7 @@ describe("venues", () => {
   test("nobody signed in gets 401, and an admin without an authenticator 403", async () => {
     const anonymous = browser(api);
     const refused = await anonymous.request("GET", "/api/venues");
-    expect(refused).toEqual({
+    expect(refused).toMatchObject({
       status: 401,
       body: { code: "SIGN_IN_REQUIRED", message: "Sign in to continue.", details: null },
     });

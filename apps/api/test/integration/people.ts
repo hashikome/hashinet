@@ -10,12 +10,21 @@ export interface Person {
   email: string;
 }
 
+let subjects = 0;
+/** An ID for a person in auth, as the stand-in takes it (digits). */
+export function testSubject(): string {
+  subjects += 1;
+  return `9${String(process.pid).padStart(7, "0")}${String(subjects).padStart(8, "0")}`;
+}
+
 async function user(db: PrismaClient, given: string, name: string) {
   // Stored lower-case, as acceptance stores it (and the database requires).
   const email = given.trim().toLowerCase();
   return (
     (await db.user.findUnique({ where: { email } })) ??
-    (await db.user.create({ data: { id: Bun.randomUUIDv7(), email, name, emailVerified: true } }))
+    (await db.user.create({
+      data: { id: Bun.randomUUIDv7(), subject: testSubject(), email, name },
+    }))
   );
 }
 
@@ -92,7 +101,7 @@ export async function protectedOwner(db: PrismaClient, businessId?: string): Pro
         businessId: business,
       })
     ).id;
-  await db.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+  await db.user.update({ where: { id: userId }, data: { hasAuthenticator: true } });
 }
 
 /** A venue whose setup is scheduled, so a router may be added to it (ADR-0013, 1). */

@@ -34,14 +34,15 @@
     "DATABASE_URL_SECRET",
     "MIGRATION_DATABASE_URL_SECRET",
     "ENCRYPTION_KEY_SECRET",
-    "AUTH_KEY_SECRET",
+    "SIGNIN_KEY_SECRET",
+    "SIGNIN_CLIENT_SECRET",
+    "OIDC_CLIENT_ID",
     "PIN_KEY_SECRET",
     "RESEND_KEY_SECRET",
     "R2_ACCESS_KEY_ID_SECRET",
     "R2_SECRET_ACCESS_KEY_SECRET"
   ],
   "inputs": {
-    "AUTH_KEY_SECRET": "hashinet_auth_20261111_v1",
     "BACKEND_NETWORK": "hashikome-network",
     "DATABASE_URL_SECRET": "hashinet_database_url_20261111_v1",
     "ENCRYPTION_KEY_SECRET": "hashinet_encryption_key_20261111_v1",

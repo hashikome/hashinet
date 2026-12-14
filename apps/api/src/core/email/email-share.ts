@@ -7,8 +7,8 @@
 export const DAILY_PRODUCT_EMAILS = 10;
 
 /**
- * Of the share, what invitations may use: the rest is kept for billing notices (invoices, reminders,
- * service access), which matter more, as ntumie keeps a reserve for support.
+ * Invitations a day, which auth's mailer sends (ADR-0019) and HashiNet counts apart from its share, as
+ * the limits Paul set for them on 13 December 2026.
  */
 export const DAILY_INVITATION_EMAILS = 6;
 

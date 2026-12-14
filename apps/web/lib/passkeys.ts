@@ -1,57 +1,36 @@
+import type { PasskeyOptions } from "@hashinet/types";
 import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
   startAuthentication,
   startRegistration,
-  WebAuthnAbortService,
   WebAuthnError,
 } from "@simplewebauthn/browser";
-import { api } from "./api";
 
 export const passkeysSupported = () =>
   typeof window !== "undefined" && typeof window.PublicKeyCredential === "function";
 
 /**
- * Signs in with a passkey; the device asks for its unlock (user verification is required). With
- * `autofill`, it waits for the person to pick a passkey from the email field's suggestions; with
- * `only`, the device offers that one passkey alone (a credential ID), as "Try it" does.
+ * The device's answer to a sign-in's passkey options from auth's sign-in service; the device asks
+ * for its unlock (user verification is required). The answer goes back to the API as it came.
  */
-export async function signInWithPasskey({
-  autofill = false,
-  only = null,
-}: {
-  autofill?: boolean;
-  only?: string | null;
-} = {}): Promise<void> {
-  const options = await api.get<PublicKeyCredentialRequestOptionsJSON>(
-    "/api/auth/passkey/generate-authenticate-options",
-  );
-  const { clientExtensionResults: _, ...response } = await startAuthentication({
-    optionsJSON:
-      only === null
-        ? options
-        : { ...options, allowCredentials: [{ id: only, type: "public-key" }] },
-    useBrowserAutofill: autofill,
+export async function passkeyAssertion(options: PasskeyOptions): Promise<Record<string, unknown>> {
+  const answer = await startAuthentication({
+    optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
   });
-  await api.post("/api/auth/passkey/verify-authentication", { response });
+  return { ...answer };
 }
 
-/** Stops a waiting autofill sign-in, before starting another ceremony. */
-export const cancelPasskeyWait = () => WebAuthnAbortService.cancelCeremony();
-
-/** Adds a passkey on this device, named for the device and browser so the list says which is which. */
-export async function addPasskey(): Promise<void> {
-  const options = await api.get<PublicKeyCredentialCreationOptionsJSON>(
-    "/api/auth/passkey/generate-register-options",
-  );
-  const { clientExtensionResults: _, ...response } = await startRegistration({
-    optionsJSON: options,
+/** A new passkey on this device, from auth's creation options. */
+export async function passkeyCreation(options: PasskeyOptions): Promise<Record<string, unknown>> {
+  const answer = await startRegistration({
+    optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON,
   });
-  await api.post("/api/auth/passkey/verify-registration", { response, name: deviceName() });
+  return { ...answer };
 }
 
-/** "Chrome on macOS", from the browser's own description of itself. */
-function deviceName(): string {
+/** "Chrome on macOS", from the browser's own description of itself: a new passkey's name. */
+export function deviceName(): string {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua)
     ? "Edge"

@@ -482,7 +482,7 @@ describe("the guest portal", () => {
 describe("before the owner protects their sign-in", () => {
   test("the venue serves no guest", async () => {
     const { router } = await setting();
-    await t.db.user.updateMany({ data: { twoFactorEnabled: false } });
+    await t.db.user.updateMany({ data: { hasAuthenticator: false } });
     const reply = await fetch(`${api.url}/api/guest/context`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

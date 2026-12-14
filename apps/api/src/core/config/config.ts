@@ -9,6 +9,17 @@ import { readSecret } from "./secret.js";
  * stops the process with a message naming it, rather than failing later. Secrets follow the
  * `<NAME>_FILE` contract (secret.ts); everything else is an ordinary variable.
  */
+export interface SignInConfig {
+  /** The service on HashiNet's private network to it (`http://auth_auth-signin:8080`). */
+  serviceUrl: string;
+  /** HashiNet's key for the service. */
+  key: string;
+  /** Zitadel's issuer (`https://auth.hashikome.com`): its token endpoint and keys. */
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+}
+
 export interface AppConfig {
   environment: "development" | "test" | "production";
   port: number;
@@ -19,15 +30,16 @@ export interface AppConfig {
   pinKey: Buffer;
   frontendOrigin: string;
   appUrl: string;
-  auth: {
-    /** Signs session cookies and encrypts authenticator secrets. At least 32 characters. */
-    secret: string;
-    /**
-     * Proxies allowed to report the client address in `x-forwarded-for`; sign-in rate limits
-     * key on that address. Required in production (Traefik's network).
-     */
-    trustedProxies: string[];
-  };
+  /**
+   * Proxies allowed to report the client address in `x-forwarded-for`; the sign-in service's limits
+   * key on that address. Required in production (Traefik's network).
+   */
+  trustedProxies: string[];
+  /** Auth's sign-in service and the OIDC application it signs people in to (ADR-0019); null
+   * until configured, when signing in answers that it isn't available. Required in production. */
+  signIn: SignInConfig | null;
+  /** Development only: the in-memory stand-in for auth, every address with the dev password. */
+  signInStandIn: boolean;
   email: {
     /** Resend; required in production. Unset elsewhere, messages go to `outboxDir`. */
     resendApiKey: string | null;
@@ -101,7 +113,13 @@ const schema = z.object({
     .regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters (openssl rand -hex 32)"),
   FRONTEND_ORIGIN: url.default("http://localhost:3006"),
   APP_URL: url.default("http://localhost:4006"),
-  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters (openssl rand -hex 32)"),
+  SIGNIN_URL: url.nullable().default(null),
+  SIGNIN_KEY: z.string().min(16).nullable().default(null),
+  OIDC_ISSUER: url.nullable().default(null),
+  OIDC_CLIENT_ID: z.string().min(1).nullable().default(null),
+  OIDC_CLIENT_SECRET: z.string().min(16).nullable().default(null),
+  /** Development without auth: the in-memory stand-in signs people in (`core/auth/stand-in.ts`). */
+  SIGNIN_STAND_IN: z.enum(["true", "false"]).default("false"),
   PIN_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, "must be 32 bytes as 64 hex characters (openssl rand -hex 32)"),
@@ -158,7 +176,8 @@ const schema = z.object({
 const SECRETS = [
   "DATABASE_URL",
   "ENCRYPTION_KEY",
-  "BETTER_AUTH_SECRET",
+  "SIGNIN_KEY",
+  "OIDC_CLIENT_SECRET",
   "PIN_KEY",
   "RESEND_API_KEY",
   "TUNNEL_SYNC_SECRET",
@@ -187,6 +206,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const trustedProxies = c.TRUSTED_PROXIES.split(",")
     .map((entry) => entry.trim())
     .filter((entry) => entry !== "");
+  if (c.NODE_ENV === "production" && c.SIGNIN_STAND_IN === "true") {
+    throw new Error("Invalid configuration:\n  SIGNIN_STAND_IN: never in production");
+  }
   if (c.NODE_ENV === "production") {
     const missing = [
       c.RESEND_API_KEY === null ? "RESEND_API_KEY" : null,
@@ -195,6 +217,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       c.R2_ACCESS_KEY_ID === null ? "R2_ACCESS_KEY_ID" : null,
       c.R2_SECRET_ACCESS_KEY === null ? "R2_SECRET_ACCESS_KEY" : null,
       trustedProxies.length === 0 ? "TRUSTED_PROXIES" : null,
+      ...SIGN_IN_KEYS.filter((key) => c[key] === null),
     ].filter((name) => name !== null);
     if (missing.length > 0) {
       throw new Error(
@@ -224,7 +247,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     pinKey: Buffer.from(c.PIN_KEY, "hex"),
     frontendOrigin: c.FRONTEND_ORIGIN,
     appUrl: c.APP_URL,
-    auth: { secret: c.BETTER_AUTH_SECRET, trustedProxies },
+    trustedProxies,
+    signIn: signInOf(c),
+    signInStandIn: c.SIGNIN_STAND_IN === "true",
     email: {
       resendApiKey: c.RESEND_API_KEY,
       from: c.EMAIL_FROM,
@@ -322,4 +347,37 @@ function targetOverrideOf(c: z.infer<typeof schema>): AppConfig["mikrotik"]["tar
   }
   const at = value.lastIndexOf(":");
   return { host: value.slice(0, at), port: Number(value.slice(at + 1)) };
+}
+
+const SIGN_IN_KEYS = [
+  "SIGNIN_URL",
+  "SIGNIN_KEY",
+  "OIDC_ISSUER",
+  "OIDC_CLIENT_ID",
+  "OIDC_CLIENT_SECRET",
+] as const;
+
+/** All five, or none: half a sign-in configuration is a mistake, not a choice. */
+function signInOf(c: z.infer<typeof schema>): SignInConfig | null {
+  const missing = SIGN_IN_KEYS.filter((key) => c[key] === null);
+  if (missing.length === SIGN_IN_KEYS.length) return null;
+  if (
+    missing.length > 0 ||
+    c.SIGNIN_URL === null ||
+    c.SIGNIN_KEY === null ||
+    c.OIDC_ISSUER === null ||
+    c.OIDC_CLIENT_ID === null ||
+    c.OIDC_CLIENT_SECRET === null
+  ) {
+    throw new Error(
+      `Invalid configuration:\n  ${missing.map((n) => `${n}: required with the other sign-in settings`).join("\n  ")}`,
+    );
+  }
+  return {
+    serviceUrl: c.SIGNIN_URL.replace(/\/+$/, ""),
+    key: c.SIGNIN_KEY,
+    issuer: c.OIDC_ISSUER.replace(/\/+$/, ""),
+    clientId: c.OIDC_CLIENT_ID,
+    clientSecret: c.OIDC_CLIENT_SECRET,
+  };
 }

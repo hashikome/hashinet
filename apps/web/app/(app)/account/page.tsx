@@ -1,66 +1,47 @@
 "use client";
 
-import type { Me } from "@hashinet/types";
-import { type FormEvent, useState } from "react";
-import { Button, CopyText, Field, Panel, useToast } from "@/components/ui/ui";
-import { ApiRequestError, api, messageOf } from "@/lib/api";
+import { Button, Panel, SettingRow } from "@/components/ui/ui";
 import { useSession } from "@/lib/session";
+import { useAccountFlow } from "./use-account-flow";
 
-/** Profile: the person's name, which they change, and their sign-in email, which support changes. */
+/**
+ * Personal details (prototype `accountSections().profile`): the account's official name and its email,
+ * as auth holds them and changed through it (ADR-0019), and leaving HashiNet.
+ */
 export default function ProfilePage() {
-  const { me, replace } = useSession();
-  const toast = useToast();
-  const [name, setName] = useState(me.name);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      replace(await api.put<Me>("/api/me", { name }));
-      toast("Saved");
-    } catch (err) {
-      setError(
-        err instanceof ApiRequestError
-          ? err.details?.name
-            ? `Name ${err.details.name}.`
-            : err.message
-          : messageOf(err),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
+  const { me } = useSession();
+  const { methods, dialog, start } = useAccountFlow();
+  const owner = me.memberships.some((m) => m.role === "owner");
+  const official =
+    methods && (methods.givenName || methods.familyName)
+      ? `${methods.givenName} ${methods.familyName}`.trim()
+      : me.name;
   return (
-    <Panel title="Profile">
-      <form className="form" onSubmit={save} noValidate>
-        <Field label="Name" id="name" error={error}>
-          <input
-            id="name"
-            className="input"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "name-error" : undefined}
+    <>
+      {dialog}
+      <Panel title="Personal details">
+        <ul className="rows">
+          <SettingRow
+            title="Name"
+            sub={official}
+            action={<Button onClick={() => start("name")}>Change</Button>}
           />
-        </Field>
-        <div className="field">
-          <span className="lbl">Email</span>
-          <div>
-            <CopyText text={me.email} />
-          </div>
-          <span className="hint">Your sign-in. HashiNet&apos;s support can change it.</span>
-        </div>
-        <div className="form-save">
-          <Button kind="primary" type="submit" busy={busy}>
-            Save
-          </Button>
-        </div>
-      </form>
-    </Panel>
+          <SettingRow
+            title="Email"
+            sub={`${me.email}. You sign in with it.`}
+            action={<Button onClick={() => start("email")}>Change email</Button>}
+          />
+        </ul>
+      </Panel>
+      <Panel title="Leave HashiNet">
+        <p className="muted">
+          Deletes your account and sign-in.
+          {owner ? " An owner hands the business to another owner first." : ""}
+        </p>
+        <Button kind="danger" onClick={() => start("leave")}>
+          Leave HashiNet
+        </Button>
+      </Panel>
+    </>
   );
 }

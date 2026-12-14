@@ -18,7 +18,7 @@ const message = (n: number) => ({
 });
 
 describe("HashiNet's daily share of the shared email account", () => {
-  test("sends ten a business day, holds notices past it, refuses what someone is waiting on, and sends the held ones next day", async () => {
+  test("sends ten a business day, holds notices past it, and sends the held ones next day", async () => {
     const sender = new CapturingEmailSender();
     const mail = new ProductMail(t.db, sender, DAILY_PRODUCT_EMAILS);
     const today = new Date("2026-12-13T08:00:00Z");
@@ -26,9 +26,6 @@ describe("HashiNet's daily share of the shared email account", () => {
       await mail.notify(message(n), null, today);
     expect(sender.sent).toHaveLength(DAILY_PRODUCT_EMAILS);
     expect(await t.db.heldEmail.count()).toBe(2);
-    await expect(mail.reserve({ businessId: null }, today)).rejects.toBeInstanceOf(
-      MailLimitReached,
-    );
     // 23:30 UTC is still the same day: nothing goes out.
     expect(await mail.releaseHeld(new Date("2026-12-13T23:30:00Z"))).toBe(0);
     // The next business day: the held notices go first, oldest first.
@@ -67,19 +64,12 @@ describe("HashiNet's daily share of the shared email account", () => {
     expect(await t.db.heldEmail.count()).toBe(0);
   });
 
-  test("a reserved send that fails is reported, not fatal: what was written stays to send again", async () => {
-    const failing = { send: () => Promise.reject(new Error("provider down")) };
-    const mail = new ProductMail(t.db, failing, DAILY_PRODUCT_EMAILS);
-    const send = await mail.reserve({ businessId: null }, new Date("2026-12-13T08:00:00Z"));
-    expect(await send(message(1))).toBeUndefined();
-  });
-
-  test("invitations keep within their part of the day, and each business within its own; notices keep the rest", async () => {
+  test("invitations keep within the day's few, and each business within its own, apart from the share", async () => {
     const sender = new CapturingEmailSender();
     const mail = new ProductMail(t.db, sender, DAILY_PRODUCT_EMAILS);
     const today = new Date("2026-12-13T08:00:00Z");
     const invite = (businessId: string | null) =>
-      mail.reserve({ businessId }, today).then(
+      mail.reserveInvitation({ businessId }, today).then(
         () => "sent",
         (e: unknown) => (e instanceof MailLimitReached ? e.limit : "error"),
       );
@@ -94,16 +84,12 @@ describe("HashiNet's daily share of the shared email account", () => {
       rest.push(await invite(n % 2 ? null : Bun.randomUUIDv7()));
     }
     expect(rest).toEqual(["sent", "sent", "sent", "invitations"]);
-    // A refused invitation took nothing: the business count stayed at its limit, the day's at six.
+    // A refused invitation took nothing, and auth sends them: HashiNet's share is untouched.
     expect(
-      await t.db.emailCount.findMany({ where: { key: "all" }, select: { sent: true } }),
+      await t.db.emailCount.findMany({ where: { key: "invitations" }, select: { sent: true } }),
     ).toEqual([{ sent: DAILY_INVITATION_EMAILS }]);
-    // Billing notices keep the rest of the share.
-    for (let n = 0; n < DAILY_PRODUCT_EMAILS - DAILY_INVITATION_EMAILS; n += 1) {
-      await mail.notify(message(n), null, today);
-    }
+    expect(await t.db.emailCount.count({ where: { key: "all" } })).toBe(0);
+    for (let n = 0; n < DAILY_PRODUCT_EMAILS; n += 1) await mail.notify(message(n), null, today);
     expect(await t.db.heldEmail.count()).toBe(0);
-    await mail.notify(message(99), null, today);
-    expect(await t.db.heldEmail.count()).toBe(1);
   });
 });

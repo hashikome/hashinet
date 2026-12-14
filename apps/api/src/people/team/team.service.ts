@@ -9,7 +9,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -17,16 +16,11 @@ import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { assignableRoles, outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
-import type { AppConfig } from "../../core/config/config.js";
-import { APP_CONFIG } from "../../core/config/config.module.js";
+import type { Visitor } from "../../core/auth/sign-in-service.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
-import type { EmailMessage } from "../../core/email/email-sender.js";
-import { letterheadOf } from "../../core/email/layout.js";
-import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
-import { memberInvitationEmail } from "../invitations/invitation-emails.js";
-import { INVITATION_HOURS, newInvitationToken } from "../invitations/invitation-token.js";
+import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
@@ -65,8 +59,7 @@ export class TeamService {
   constructor(
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly mail: ProductMail,
+    private readonly sender: InvitationSender,
     private readonly issues: IssuesService,
   ) {}
 
@@ -120,6 +113,7 @@ export class TeamService {
    */
   async invite(
     staff: Principal,
+    visitor: Visitor,
     input: z.infer<typeof inviteMemberInput>,
   ): Promise<InvitationRecord> {
     if (!assignableRoles(staff.role).includes(input.role)) throw outranked();
@@ -140,8 +134,11 @@ export class TeamService {
         apiError("CONFLICT", "Someone above you has already invited this person."),
       );
     }
-    const send = await this.mail.reserve({ businessId: staff.businessId });
-    const { token, digest } = newInvitationToken();
+    const sent = await this.sender.send(visitor, input.email, {
+      team: await this.teamName(staff),
+      role: input.role,
+      businessId: staff.businessId,
+    });
     const id = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
         where: { ...listed(), email: input.email, ...workspace(staff) },
@@ -153,9 +150,9 @@ export class TeamService {
           ...workspace(staff),
           role: input.role,
           venueIds: venues,
-          tokenDigest: digest,
+          subject: sent.subject,
           invitedById: staff.membershipId,
-          expiresAt: new Date(Date.now() + INVITATION_HOURS * 3600_000),
+          expiresAt: sent.expiresAt,
         },
       });
       await this.audit.record(
@@ -171,22 +168,21 @@ export class TeamService {
       );
       return created.id;
     });
-    await this.send(send, staff, input.email, input.role, token);
     return this.pendingInvitation(staff, id);
   }
 
-  /** Sends a pending invitation again, with a new link; the old link stops working. */
-  async resend(staff: Principal, id: string): Promise<InvitationRecord> {
+  /** Sends a pending invitation again, with a new link and 72 hours. */
+  async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
     const current = await this.ownInvitation(staff, id);
-    const send = await this.mail.reserve({ businessId: staff.businessId });
-    const { token, digest } = newInvitationToken();
+    const sent = await this.sender.send(visitor, current.email, {
+      team: await this.teamName(staff),
+      role: current.role,
+      businessId: staff.businessId,
+    });
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
         where: { id },
-        data: {
-          tokenDigest: digest,
-          expiresAt: new Date(Date.now() + INVITATION_HOURS * 3600_000),
-        },
+        data: { subject: sent.subject, expiresAt: sent.expiresAt },
       });
       await this.audit.record(
         staff,
@@ -199,7 +195,6 @@ export class TeamService {
         tx,
       );
     });
-    await this.send(send, staff, current.email, current.role, token);
     return this.pendingInvitation(staff, id);
   }
 
@@ -342,24 +337,14 @@ export class TeamService {
   }
 
   /** Sends the invitation with the email reserved from today's share before it was written. */
-  private async send(
-    send: (message: EmailMessage) => Promise<void>,
-    staff: Principal,
-    email: string,
-    role: string,
-    token: string,
-  ) {
-    const link = `${this.config.frontendOrigin}/invite#token=${token}`;
-    const business =
-      staff.businessId === null
-        ? null
-        : await this.db.business.findUnique({
-            where: { id: staff.businessId },
-            select: { name: true },
-          });
-    await send(
-      memberInvitationEmail(email, role, business?.name ?? null, link, letterheadOf(this.config)),
-    );
+  /** The team an invitation names: the business's, or HashiNet's own. */
+  private async teamName(staff: Principal): Promise<string> {
+    if (staff.businessId === null) return "HashiNet's team";
+    const business = await this.db.business.findUniqueOrThrow({
+      where: { id: staff.businessId },
+      select: { name: true },
+    });
+    return business.name;
   }
 }
 

@@ -9,7 +9,12 @@ services:
       PORT: "8080"
       DATABASE_URL_FILE: /run/secrets/database_url
       ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
-      BETTER_AUTH_SECRET_FILE: /run/secrets/auth_secret
+      # Auth's sign-in service on HashiNet's own network to it, and its OIDC application (ADR-0019).
+      SIGNIN_URL: http://auth_auth-signin:8080
+      SIGNIN_KEY_FILE: /run/secrets/signin_key
+      OIDC_ISSUER: https://auth.hashikome.com
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?OIDC_CLIENT_ID_required}
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/signin_client
       PIN_KEY_FILE: /run/secrets/pin_key
       RESEND_API_KEY_FILE: /run/secrets/resend_key
       SENTRY_DSN_FILE: /run/secrets/sentry_dsn
@@ -32,7 +37,8 @@ services:
       [
         database_url,
         encryption_key,
-        auth_secret,
+        signin_key,
+        signin_client,
         pin_key,
         resend_key,
         r2_access_key_id,
@@ -40,7 +46,7 @@ services:
         tunnel_sync_secret,
         sentry_dsn,
       ]
-    networks: [ingress, backend, frontend]
+    networks: [ingress, backend, frontend, auth-signin]
     read_only: true
     tmpfs: [/tmp]
     deploy:
@@ -125,11 +131,16 @@ networks:
   backend:
     external: true
     name: ${BACKEND_NETWORK:?BACKEND_NETWORK_required}
+  # Made by auth's stack, shared with nothing else: HashiNet reaches its sign-in service only here.
+  auth-signin:
+    external: true
+    name: auth-signin-hashinet
 secrets:
   database_url: { external: true, name: "${DATABASE_URL_SECRET:?DATABASE_URL_SECRET_required}" }
   encryption_key:
     { external: true, name: "${ENCRYPTION_KEY_SECRET:?ENCRYPTION_KEY_SECRET_required}" }
-  auth_secret: { external: true, name: "${AUTH_KEY_SECRET:?AUTH_KEY_SECRET_required}" }
+  signin_key: { external: true, name: "${SIGNIN_KEY_SECRET:?SIGNIN_KEY_SECRET_required}" }
+  signin_client: { external: true, name: "${SIGNIN_CLIENT_SECRET:?SIGNIN_CLIENT_SECRET_required}" }
   pin_key: { external: true, name: "${PIN_KEY_SECRET:?PIN_KEY_SECRET_required}" }
   resend_key: { external: true, name: "${RESEND_KEY_SECRET:?RESEND_KEY_SECRET_required}" }
   r2_access_key_id:

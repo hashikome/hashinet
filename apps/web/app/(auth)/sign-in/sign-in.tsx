@@ -1,135 +1,156 @@
 "use client";
 
+import type { SignInAnswer } from "@hashinet/types";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type FormEvent, useState } from "react";
 import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
 import { KEY_ICON } from "@/components/people/key-icon";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
-import { api, messageOf } from "@/lib/api";
-import { cancelled, cancelPasskeyWait, passkeysSupported, signInWithPasskey } from "@/lib/passkeys";
-import { passwordRefusal, signInWithPassword } from "@/lib/passwords";
+import { cancelled, passkeyAssertion, passkeysSupported } from "@/lib/passkeys";
+import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
+import { CALLBACK_PROBLEMS, finish, refusalOf, signInStep, startAgain } from "@/lib/sign-in";
 
-type Step = "email" | "method" | "password" | "forgot" | "sent" | "totp";
+type Screen =
+  | "email"
+  | "method"
+  | "password"
+  | "forgot"
+  | "sent"
+  | "totp"
+  | "confirm-email"
+  | "change-password";
+
+/** Where a lost authenticator goes: auth's support checks it's the person, then removes the app. */
+const AUTH_SUPPORT = "https://auth.hashikome.com/support";
 
 /**
- * Sign-in (ADR-0018, ADR-0011 9): an email, then a passkey or a password; someone with an
- * authenticator app gives its code after the password; a lost phone means a passkey, or support
- * (ADR-0018: no recovery codes). A forgotten
- * password is reset by an emailed link (`/reset-password`). There is no sign-up: everyone arrives by
- * invitation. No step says whether an address has an account.
+ * Sign-in through auth's sign-in service (ADR-0019): an email, then a passkey or a password; someone
+ * with an authenticator app gives its code after the password; a lost phone means a passkey, or
+ * support (no recovery codes). A forgotten password is reset by an emailed link. There is no
+ * sign-up: everyone arrives by invitation. No step says whether an address has an account. Each
+ * screen is one of auth's steps; at `done` the browser goes to HashiNet's callback.
  */
 export function SignIn() {
-  const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
-  // A password just set with a link signed in up to the authenticator: its code comes next.
-  const [step, setStep] = useState<Step>(params.get("confirm") === "1" ? "totp" : "email");
+  const invite = params.get("invite");
+  const [screen, setScreen] = useState<Screen>("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(CALLBACK_PROBLEMS[params.get("problem") ?? ""] ?? "");
   const [busy, setBusy] = useState(false);
 
-  const done = () => router.replace(safeNext(next));
-
-  // A passkey offered in the email field's suggestions signs in straight away.
-  useEffect(() => {
-    if (step !== "email" || !passkeysSupported()) return;
-    let live = true;
-    PublicKeyCredential.isConditionalMediationAvailable?.()
-      .then((available) => (available && live ? signInWithPasskey({ autofill: true }) : null))
-      .then((signed) => {
-        if (signed !== null && live) router.replace(safeNext(next));
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-      cancelPasskeyWait();
-    };
-  }, [step, router, next]);
-
-  const go = (to: Step) => {
+  const go = (to: Screen) => {
     setError("");
-    setStep(to);
+    setCode("");
+    setScreen(to);
+  };
+
+  /** Shows the screen for auth's next step, or goes on to HashiNet's callback at `done`. */
+  async function follow(answer: SignInAnswer) {
+    if (finish(answer)) return;
+    if (answer.step === "totp") go("totp");
+    else if (answer.step === "confirm-email") {
+      // The address isn't confirmed yet: auth emails the code as the screen opens.
+      await signInStep("email/send-code");
+      go("confirm-email");
+    } else if (answer.step === "change-password") go("change-password");
+    else if (answer.step === "choose") go("method");
+  }
+
+  /** Runs one step; a refusal is shown, and an attempt that ran out starts again at the email. */
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (e) {
+      if (startAgain(e)) {
+        go("email");
+        setError("That took too long, so it was stopped. Enter your email to start again.");
+      } else if (!cancelled(e)) setError(refusalOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const begin = (e: FormEvent) => {
+    e.preventDefault();
+    const address = email.trim().toLowerCase();
+    setEmail(address);
+    void run(async () => {
+      await signInStep("start", { next: safeNext(next), invite });
+      await follow(await signInStep("identify", { email: address }));
+    });
+  };
+
+  const byPasskey = () =>
+    run(async () => {
+      const options = (await signInStep("passkey/begin")).passkey;
+      if (options === null) throw new Error("no passkey options");
+      try {
+        await follow(
+          await signInStep("passkey/finish", { credential: await passkeyAssertion(options) }),
+        );
+      } catch (e) {
+        if (cancelled(e)) {
+          setError("No passkey for this email on this device. Use your password instead.");
+          return;
+        }
+        throw e;
+      }
+    });
+
+  const submitPassword = (e: FormEvent) => {
+    e.preventDefault();
+    if (!password) return setError("Enter your password.");
+    void run(async () => {
+      const answer = await signInStep("password", { password });
+      setPassword("");
+      await follow(answer);
+    });
+  };
+
+  const submitTotp = (e: FormEvent) => {
+    e.preventDefault();
+    if (!otpComplete(code)) return setError("Enter all 6 digits.");
+    void run(async () => await follow(await signInStep("totp", { code })));
+  };
+
+  const sendEmailCode = () =>
+    run(async () => {
+      await signInStep("email/send-code");
+    });
+
+  const submitEmailCode = (e: FormEvent) => {
+    e.preventDefault();
+    if (!otpComplete(code)) return setError("Enter all 6 digits.");
+    void run(async () => await follow(await signInStep("email/confirm", { code })));
+  };
+
+  const submitNewPassword = (e: FormEvent) => {
+    e.preventDefault();
+    const problem = newPasswordProblem(password);
+    if (problem !== null) return setError(problem);
+    void run(async () => await follow(await signInStep("password/change", { password })));
   };
 
   /** Asks for a reset link; the answer is the same whether or not the address has an account. */
-  async function sendReset() {
-    setBusy(true);
-    setError("");
-    try {
-      await api.post("/api/auth/request-password-reset", { email });
-      go("sent");
-    } catch (e) {
-      setError(messageOf(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const sendReset = () =>
+    run(async () => {
+      await signInStep("reset/request", { email });
+      setScreen("sent");
+    });
 
-  async function signInByPasskey() {
-    setBusy(true);
-    setError("");
-    try {
-      cancelPasskeyWait();
-      await signInWithPasskey();
-      done();
-    } catch (e) {
-      if (!cancelled(e)) {
-        setError("No passkey for this email on this device. Use your password instead.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitPassword(e: FormEvent) {
-    e.preventDefault();
-    if (!password) return setError("Enter your password.");
-    setBusy(true);
-    setError("");
-    try {
-      const result = await signInWithPassword(email, password);
-      setPassword("");
-      if (result.twoFactorRedirect) {
-        setCode("");
-        go("totp");
-      } else done();
-    } catch (err) {
-      setError(passwordRefusal(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitTotp(e: FormEvent) {
-    e.preventDefault();
-    if (!otpComplete(code)) return setError("Enter all 6 digits.");
-    setBusy(true);
-    setError("");
-    try {
-      await api.post("/api/auth/two-factor/verify-totp", { code });
-      done();
-    } catch {
-      setError("That code didn't work. Enter the one your app shows now.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (step === "method") {
+  if (screen === "method") {
     return (
       <AuthFrame>
         <h1>Choose how to sign in</h1>
         <SigningInAs email={email} onChange={() => go("email")} />
         {passkeysSupported() ? (
-          <button
-            className="btn primary big"
-            type="button"
-            onClick={signInByPasskey}
-            disabled={busy}
-          >
+          <button className="btn primary big" type="button" onClick={byPasskey} disabled={busy}>
             {KEY_ICON}
             <span>Use a passkey</span>
           </button>
@@ -154,7 +175,7 @@ export function SignIn() {
     );
   }
 
-  if (step === "password") {
+  if (screen === "password") {
     return (
       <AuthFrame>
         <h1>Enter your password</h1>
@@ -194,7 +215,7 @@ export function SignIn() {
     );
   }
 
-  if (step === "forgot") {
+  if (screen === "forgot") {
     return (
       <AuthFrame>
         <h1>Reset your password</h1>
@@ -226,13 +247,13 @@ export function SignIn() {
     );
   }
 
-  if (step === "sent") {
+  if (screen === "sent") {
     return (
       <AuthFrame>
         <h1>Check your email</h1>
         <p className="lead">
           If <b>{email}</b> has a HashiNet account, a link to reset its password is on its way. It
-          works for one hour.
+          expires in one hour.
         </p>
         <p className="auth-terms auth-rule">
           No email? Check your spam folder, or{" "}
@@ -255,7 +276,7 @@ export function SignIn() {
     );
   }
 
-  if (step === "totp") {
+  if (screen === "totp") {
     return (
       <AuthFrame>
         <h1>Confirm it&apos;s you</h1>
@@ -278,10 +299,7 @@ export function SignIn() {
             Use a passkey
           </button>{" "}
           instead, or{" "}
-          <a
-            className="link"
-            href={`mailto:${SUPPORT_EMAIL}?subject=I%20lost%20my%20authenticator%20app`}
-          >
+          <a className="link" href={AUTH_SUPPORT}>
             contact support
           </a>
           .
@@ -290,34 +308,103 @@ export function SignIn() {
     );
   }
 
+  if (screen === "confirm-email") {
+    return (
+      <AuthFrame>
+        <h1>Confirm your email</h1>
+        <p className="lead">
+          We emailed a 6-digit code to <b>{email}</b>, to make sure it&apos;s yours.
+        </p>
+        <form className="form" noValidate onSubmit={submitEmailCode}>
+          <OtpBoxes
+            label="Code from the email"
+            hiddenLabel
+            value={code}
+            onChange={setCode}
+            error={error}
+          />
+          <button className="btn primary big" type="submit" disabled={busy}>
+            Continue
+          </button>
+        </form>
+        <p className="auth-terms auth-rule">
+          No email?{" "}
+          <button
+            className="link"
+            type="button"
+            onClick={() => void sendEmailCode()}
+            disabled={busy}
+          >
+            Send another code
+          </button>
+        </p>
+      </AuthFrame>
+    );
+  }
+
+  if (screen === "change-password") {
+    return (
+      <AuthFrame>
+        <h1>Choose a new password</h1>
+        <p className="lead">Your password must be changed before you go on.</p>
+        <form className="form" noValidate onSubmit={submitNewPassword}>
+          <input type="email" autoComplete="username" value={email} readOnly hidden />
+          <div className="field">
+            <label htmlFor="npw">New password</label>
+            <input
+              id="npw"
+              className="input big"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "npw-hint npw-error" : "npw-hint"}
+            />
+            <div className="hint" id="npw-hint">
+              {PASSWORD_HINT}
+            </div>
+            {error ? (
+              <div className="hint danger" id="npw-error" role="alert">
+                {error}
+              </div>
+            ) : null}
+          </div>
+          <button className="btn primary big" type="submit" disabled={busy}>
+            Save and sign in
+          </button>
+        </form>
+      </AuthFrame>
+    );
+  }
+
   return (
     <AuthFrame>
       <h1>Sign in to HashiNet</h1>
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setEmail((v) => v.trim().toLowerCase());
-          go("method");
-        }}
-      >
+      {invite ? <p className="lead">Sign in to accept your invitation.</p> : null}
+      <form className="form" onSubmit={begin}>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input
             id="email"
             className="input big"
             type="email"
-            autoComplete="username webauthn"
+            autoComplete="username"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            aria-describedby="email-hint"
+            aria-describedby={error ? "email-hint email-error" : "email-hint"}
           />
           <div className="hint" id="email-hint">
             The email you were invited with
           </div>
+          {error ? (
+            <div className="hint danger" id="email-error" role="alert">
+              {error}
+            </div>
+          ) : null}
         </div>
-        <button className="btn primary big" type="submit">
+        <button className="btn primary big" type="submit" disabled={busy}>
           Continue
         </button>
       </form>
@@ -332,12 +419,16 @@ export function SignIn() {
           owner of your business, adds you and sends an invitation.
         </p>
         <p>
-          <b>Forgot your password?</b> Choose Use your password, then Forgot your password? A link
-          comes from hashinet@notify.hashikome.com and works for one hour.
+          <b>Forgot your password?</b> Choose Use your password, then Forgot your password? The link
+          expires in one hour.
         </p>
         <p>
           <b>Lost your phone with the authenticator app?</b> Sign in with a passkey instead, and
-          remove the app in Account and security. No passkey? Contact HashiNet&apos;s support.
+          remove the app in Settings. No passkey?{" "}
+          <a className="link" href={AUTH_SUPPORT}>
+            Contact support
+          </a>
+          .
         </p>
         <p>
           <b>Lost every way in, or a new email?</b> Contact HashiNet&apos;s support.
@@ -365,17 +456,18 @@ function SigningInAs({ email, onChange }: { email: string; onChange: () => void 
 
 /**
  * Only a page on this site, so a crafted link can't send someone elsewhere after signing in. The
- * value is resolved as the browser would ("/\\evil.example" is another site), then its origin compared.
+ * value is resolved as the browser would ("/\\evil.example" is another site), then its origin
+ * compared; the API checks it again.
  */
-function safeNext(raw: string | null): string {
-  if (!raw) return "/";
+function safeNext(raw: string | null): string | null {
+  if (!raw) return null;
   try {
     const url = new URL(raw, window.location.origin);
-    if (url.origin !== window.location.origin) return "/";
+    if (url.origin !== window.location.origin) return null;
     // "/.//evil.example" resolves to the path "//evil.example", which a browser reads as another
     // site: the path keeps one leading slash.
-    return `${url.pathname.replace(/^[/\\]+/, "/")}${url.search}${url.hash}`;
+    return `${url.pathname.replace(/^[/\\]+/, "/")}${url.search}`;
   } catch {
-    return "/";
+    return null;
   }
 }

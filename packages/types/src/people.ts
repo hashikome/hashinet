@@ -38,49 +38,17 @@ export interface Me {
   protection: {
     /** Platform staff, owners and managers must protect their sign-in. */
     required: boolean;
+    /** As HashiNet last heard from auth: at sign-in, and after each change in Settings. */
     authenticator: boolean;
     passkeys: number;
-    /** Whether the person has a password (ADR-0018); someone with only a passkey has none yet. */
     password: boolean;
-    /** When the password was last set; null without one. */
-    passwordChangedAt: Timestamp | null;
     /** While `access` is `setup`: when the 7 days to get set up without protection end. */
     setupEndsAt: Timestamp | null;
-    /** Until when this session's proof holds for the 2-hour changes; null when it has none. */
-    provedUntil: Timestamp | null;
-    /** For each change to protection: whether it asks for proof first now, and what it accepts. */
-    proof: Record<ProofAction, ProofRule>;
+    /** Until when this session may change its sign-in without confirming it's them; null when
+     * it must confirm first (ADR-0019, 4). */
+    changesUntil: Timestamp | null;
   };
 }
-
-/** One of the signed-in person's passkeys, as Account › Sign-in lists it. */
-export interface MyPasskey {
-  id: string;
-  name: string | null;
-  /** The WebAuthn credential, so "Try it" can ask the device for this passkey alone. */
-  credentialId: string;
-  createdAt: Timestamp | null;
-  /** When it last signed in or confirmed a change; null if never. */
-  lastUsedAt: Timestamp | null;
-}
-
-/** The factors that prove a session is the person's own. */
-export type ProofFactor = "passkey" | "authenticator";
-
-/** The changes to protection that ask for proof first (ADR-0011, 9). */
-export type ProofAction = "add" | "removePasskey" | "replaceAuthenticator" | "removeAuthenticator";
-
-export interface ProofRule {
-  /** Whether the session must prove itself before this change, now. */
-  needed: boolean;
-  /** The factors this change accepts, strongest first. */
-  accepts: ProofFactor[];
-  /** How long a proof counts for it: 2 hours, or a few minutes for the ones asked each time. */
-  holdsMinutes: number;
-}
-
-/** How long proving it's you lets someone change their sign-in without asking again. */
-export const PROOF_HOURS = 2;
 
 /** Where a membership acts, and its role there (ADR-0011). */
 export type MembershipScope = "platform" | "business";

@@ -86,19 +86,6 @@ export function datelineOf(instant: Date): string {
   return `${part.weekday} ${part.day} ${part.month} ${part.year}`;
 }
 
-/** "19:05 on 9 December 2026": when something happened, in business time. */
-export function momentOf(instant: Date): string {
-  const part = partsOf(instant, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  return `${part.hour}:${part.minute} on ${part.day} ${part.month} ${part.year}`;
-}
-
 function partsOf(instant: Date, options: Intl.DateTimeFormatOptions): Record<string, string> {
   return Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", { timeZone: BUSINESS_TIME_ZONE, ...options })

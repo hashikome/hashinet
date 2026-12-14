@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import type { SignInAnswer } from "@hashinet/types";
+import { SignInRefused, SignInUnavailable } from "../../../src/core/auth/sign-in-service.js";
+import { totpCode } from "../../../src/core/auth/stand-in.js";
 import {
-  Client,
+  browser,
+  type Client,
   enrollAuthenticatorFor,
+  finishSignIn,
   givePassword,
-  signIn as signInAs,
+  type Reply,
+  signIn,
   signInWithPassword,
   TEST_PASSWORD,
-  totp,
   useApi,
 } from "../api.js";
 import { useTestDatabase } from "../harness.js";
@@ -15,686 +20,431 @@ import { businessMember, platformMember } from "../people.js";
 const t = useTestDatabase();
 const api = useApi();
 
-let nextIp = 1;
-/** A fresh client address, so the per-address rate limits stay out of the way. */
-function client(): Client {
-  nextIp += 1;
-  return new Client(() => api.url, `203.0.113.${nextIp % 250}`);
+const step = (r: Reply) => r.body as SignInAnswer;
+
+/** Starts a sign-in and gives the address, as the sign-in page's first screen does. */
+async function begin(c: Client, email: string): Promise<Reply> {
+  expect((await c.request("POST", "/api/auth/start", {})).status).toBe(200);
+  return c.request("POST", "/api/auth/identify", { email });
 }
 
-const signIn = (c: Client, email: string) => signInAs(api, c, email);
-const enrollAuthenticator = (c: Client, email: string) => enrollAuthenticatorFor(api, c, email);
-const requestReset = (c: Client, email: string) =>
-  c.request("POST", "/api/auth/request-password-reset", { email });
-const resetsTo = (to: string) =>
-  api.email.sent.filter((m) => m.to === to && /Reset your/.test(m.subject)).length;
-const NEW_PASSWORD = "another long password";
+async function sessionOf(email: string) {
+  return t.db.session.findFirstOrThrow({ where: { user: { email } } });
+}
 
-describe("sign-in", () => {
-  test("a password signs active staff in", async () => {
-    await businessMember(t.db, {
-      email: "Manager@Example.com",
-      name: "Manager",
-      role: "venue_manager",
+describe("signing in with a password", () => {
+  test("each step goes through auth; the callback starts HashiNet's own session", async () => {
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    await givePassword(api, "musa@example.com");
+    const c = browser(api);
+    const started = await c.request("POST", "/api/auth/start", {});
+    expect(started).toMatchObject({ status: 200, body: { step: "email", goTo: null } });
+    // The flow, verifier and state stay with the API: the browser holds only the attempt's cookie.
+    expect(JSON.stringify(started.body)).not.toMatch(/flow|verifier|state/);
+    expect(c.has("hashinet_sign_in")).toBe(true);
+    expect(
+      step(await c.request("POST", "/api/auth/identify", { email: "Musa@Example.com" })),
+    ).toMatchObject({
+      step: "choose",
+      email: "musa@example.com",
     });
-    const c = client();
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
-    expect((await signIn(c, "manager@example.com")).status).toBe(200);
-    const me = await c.request("GET", "/api/me");
-    expect(me.status).toBe(200);
-    // A new venue manager signed in with a password alone may get set up, not sell (ADR-0011, 9).
-    expect(me.body).toMatchObject({
-      email: "manager@example.com",
-      active: { role: "venue_manager", scope: "business", access: "setup" },
-      protection: { required: true, authenticator: false, passkeys: 0, password: true },
+    const done = await c.request("POST", "/api/auth/password", { password: TEST_PASSWORD });
+    expect(step(done).step).toBe("done");
+    expect(step(done).goTo).toContain("/api/auth/callback?code=");
+    expect(await finishSignIn(c, done)).toMatchObject({ status: 200, body: { goTo: "/" } });
+    expect(c.has("hashinet_session")).toBe(true);
+    expect(c.has("hashinet_sign_in")).toBe(false);
+    expect((await c.request("GET", "/api/me")).body).toMatchObject({
+      email: "musa@example.com",
+      active: { role: "venue_operator", access: "full" },
     });
-    expect((await t.db.membership.findFirstOrThrow()).lastUsedAt).not.toBeNull();
-    expect((await t.db.session.findFirstOrThrow()).signedInWith).toBe("password");
-
-    expect((await c.request("POST", "/api/auth/sign-out", {})).status).toBe(200);
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
+    // HashiNet keeps no credential: the token's digest, how it signed in, auth's session, the
+    // refresh token sealed.
+    const session = await sessionOf("musa@example.com");
+    expect(session).toMatchObject({
+      signedInWith: "password",
+      changeFlow: null,
+      changesUntil: null,
+    });
+    expect(session.refreshToken).toMatch(/^v1:/);
+    expect(await t.db.signInAttempt.count()).toBe(0);
   });
 
-  test("a wrong password and a stranger's email get the same answer", async () => {
-    await businessMember(t.db, {
-      email: "staff@example.com",
-      name: "Staff",
-      role: "venue_manager",
+  test("a wrong password and an unknown address get the same answer", async () => {
+    await platformMember(t.db, { email: "asha@example.com", name: "Asha", role: "manager" });
+    await givePassword(api, "asha@example.com");
+    const wrong = browser(api);
+    await begin(wrong, "asha@example.com");
+    const refused = await wrong.request("POST", "/api/auth/password", {
+      password: "not it at all",
     });
-    await givePassword(api, "staff@example.com");
-    const wrong = await signInWithPassword(client(), "staff@example.com", "not the password");
-    const stranger = await signInWithPassword(client(), "stranger@example.com", "not the password");
-    expect(wrong.status).toBe(401);
-    expect(stranger).toEqual(wrong);
+    const unknown = browser(api);
+    await begin(unknown, "nobody@example.com");
+    const alike = await unknown.request("POST", "/api/auth/password", { password: TEST_PASSWORD });
+    expect(refused).toMatchObject({ status: 400, body: { code: "NOT_RECOGNISED" } });
+    expect(alike.body).toEqual(refused.body);
+    expect((await wrong.request("GET", "/api/me")).status).toBe(401);
   });
 
-  test("one address may try five passwords a minute", async () => {
-    const c = client();
-    for (let i = 0; i < 5; i++) {
-      expect((await signInWithPassword(c, "nobody@example.com", "wrong password!")).status).toBe(
-        401,
-      );
-    }
-    expect((await signInWithPassword(c, "nobody@example.com", "wrong password!")).status).toBe(429);
-  });
-
-  test("removing a person's membership ends their session and stops their resets", async () => {
-    const { membershipId: id } = await businessMember(t.db, {
-      email: "leaver@example.com",
-      name: "Leaver",
-      role: "venue_manager",
+  test("a password alone keeps a protected role to Account and security", async () => {
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
+    const c = browser(api);
+    expect((await signIn(api, c, "admin@example.com")).status).toBe(200);
+    expect((await c.request("GET", "/api/me")).body).toMatchObject({
+      active: { access: "account", capabilities: [] },
+      protection: { required: true, authenticator: false, passkeys: 0, changesUntil: null },
     });
-    const c = client();
-    expect((await signIn(c, "leaver@example.com")).status).toBe(200);
-    await t.db.membership.update({ where: { id }, data: { status: "removed" } });
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
-    expect((await signInWithPassword(client(), "leaver@example.com")).status).toBe(403);
-
-    expect((await requestReset(client(), "leaver@example.com")).status).toBe(200);
-    await Bun.sleep(100);
-    expect(resetsTo("leaver@example.com")).toBe(0);
-  });
-
-  test("only the sign-in routes HashiNet uses are reachable", async () => {
-    const c = client();
-    const routes: [string, string, unknown][] = [
-      ["POST", "/api/auth/sign-up/email", { email: "x@example.com", password: "p", name: "x" }],
-      ["POST", "/api/auth/email-otp/send-verification-otp", { email: "x@example.com" }],
-      ["POST", "/api/auth/sign-in/magic-link", { email: "x@example.com" }],
-      ["GET", "/api/auth/reset-password/some-token?callbackURL=https://evil.example", null],
-      ["POST", "/api/auth/two-factor/disable", {}],
-      ["POST", "/api/auth/two-factor/get-totp-uri", {}],
-      // No recovery codes (ADR-0018).
-      ["POST", "/api/auth/two-factor/generate-backup-codes", { password: "p" }],
-      ["POST", "/api/auth/two-factor/verify-backup-code", { code: "K7QM-2XFD" }],
-      ["POST", "/api/auth/update-user", { name: "x" }],
-      ["POST", "/api/auth/change-email", { newEmail: "y@example.com" }],
-      ["POST", "/api/auth/passkey/update-passkey", { id: "x", name: "x" }],
-      ["GET", "/api/auth/passkey/list-user-passkeys", null],
-    ];
-    for (const [method, path, body] of routes) {
-      expect((await c.request(method, path, body)).status).toBe(404);
-    }
+    expect((await c.request("GET", "/api/me/sign-in")).status).toBe(200);
+    expect(await c.request("GET", "/api/venues")).toMatchObject({
+      status: 403,
+      body: { code: "PROTECTION_REQUIRED" },
+    });
   });
 });
 
-describe("forgotten passwords", () => {
-  test("staff and a stranger get the same answer, and only staff an email", async () => {
-    await businessMember(t.db, {
-      email: "staff@example.com",
-      name: "Staff",
-      role: "venue_manager",
+describe("the authenticator and passkeys", () => {
+  test("a password then the authenticator's code: full access, and changes allowed for 10 minutes", async () => {
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
+    const uri = await enrollAuthenticatorFor(api, browser(api), "admin@example.com");
+    const secret = new URL(uri).searchParams.get("secret") ?? "";
+    const c = browser(api);
+    await begin(c, "admin@example.com");
+    expect(
+      step(await c.request("POST", "/api/auth/password", { password: TEST_PASSWORD })),
+    ).toMatchObject({
+      step: "totp",
     });
-    const staff = await requestReset(client(), "staff@example.com");
-    const stranger = await requestReset(client(), "stranger@example.com");
-    expect(staff.status).toBe(200);
-    expect(stranger).toEqual(staff);
-    await api.email.resetTokenFor("staff@example.com");
-    await Bun.sleep(100);
-    expect(api.email.sent.some((m) => m.to === "stranger@example.com")).toBe(false);
+    expect(await c.request("POST", "/api/auth/totp", { code: "000000" })).toMatchObject({
+      status: 400,
+      body: { code: "WRONG_CODE" },
+    });
+    const done = await c.request("POST", "/api/auth/totp", { code: totpCode(secret) });
+    expect((await finishSignIn(c, done)).status).toBe(200);
+    const me = (await c.request("GET", "/api/me")).body;
+    expect(me).toMatchObject({
+      active: { access: "full" },
+      protection: { authenticator: true, changesUntil: expect.any(String) },
+    });
+    expect(
+      await t.db.user.findUniqueOrThrow({ where: { email: "admin@example.com" } }),
+    ).toMatchObject({
+      hasAuthenticator: true,
+    });
   });
 
-  test("the link goes to HashiNet's own page, whatever the request names", async () => {
-    await businessMember(t.db, { email: "link@example.com", name: "Link", role: "venue_manager" });
-    const before = api.email.sent.length;
-    await client().request("POST", "/api/auth/request-password-reset", {
-      email: "link@example.com",
-      redirectTo: "https://evil.example/steal",
+  test("a passkey signs in on its own, and HashiNet marks it used", async () => {
+    const owner = await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
     });
-    const mail = await api.email.waitFor("link@example.com", /Reset your/, before);
-    expect(mail.text).toMatch(
-      /http:\/\/localhost:3006\/reset-password#token=[\w-]+&email=link%40example\.com/,
+    const account = api.auth.addAccount("neema@example.com", {
+      sub: (await t.db.user.findUniqueOrThrow({ where: { id: owner.id } })).subject,
+      password: null,
+      totpSecret: null,
+      passkey: true,
+    });
+    const [held] = account.passkeys;
+    await t.db.passkey.create({
+      data: {
+        id: held?.id ?? "",
+        userId: owner.id,
+        name: "Phone",
+        credentialId: held?.credentialId ?? "",
+      },
+    });
+    const c = browser(api);
+    await begin(c, "neema@example.com");
+    const options = await c.request("POST", "/api/auth/passkey/begin");
+    expect(step(options).passkey).toMatchObject({
+      challenge: expect.any(String),
+      userVerification: "required",
+    });
+    expect(
+      await c.request("POST", "/api/auth/passkey/finish", { credential: { id: "someone-else" } }),
+    ).toMatchObject({ status: 400, body: { code: "NOT_RECOGNISED" } });
+    const done = await c.request("POST", "/api/auth/passkey/finish", {
+      credential: { id: held?.credentialId, type: "public-key" },
+    });
+    expect((await finishSignIn(c, done)).status).toBe(200);
+    expect(await sessionOf("neema@example.com")).toMatchObject({ signedInWith: "passkey" });
+    expect((await t.db.passkey.findFirstOrThrow()).lastUsedAt).toBeInstanceOf(Date);
+    expect((await c.request("GET", "/api/me")).body).toMatchObject({
+      active: { access: "full" },
+      protection: { passkeys: 1 },
+    });
+  });
+});
+
+describe("the callback and the attempt", () => {
+  test("a callback works once, only in the browser that began it, and only with its state", async () => {
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    await givePassword(api, "musa@example.com");
+    const c = browser(api);
+    await begin(c, "musa@example.com");
+    const done = step(await c.request("POST", "/api/auth/password", { password: TEST_PASSWORD }));
+    const callback = new URL(done.goTo ?? "");
+    const path = `${callback.pathname}${callback.search}`;
+
+    // Another browser with the link gets nothing: it has no attempt's cookie.
+    const other = browser(api);
+    const stolen = await other.request("GET", path);
+    expect(stolen.headers.location).toMatch(/\/sign-in\?problem=expired$/);
+    // The attempt was taken by that try: the code can't be used again, even by its own browser.
+    const late = await c.request("GET", path);
+    expect(late.headers.location).toMatch(/\/sign-in\?problem=expired$/);
+    expect(await t.db.session.count()).toBe(0);
+    const forged = await c.request("GET", "/api/auth/callback?code=x&state=y");
+    expect(forged.headers.location).toMatch(/problem=expired$/);
+    expect((await c.request("GET", "/api/auth/callback")).headers.location).toMatch(
+      /problem=expired$/,
     );
-    expect(mail.text + mail.html).not.toContain("evil.example");
-    expect(mail.text).toContain("This link expires in one hour.");
   });
 
-  test("a reset sets the password once, signs out everywhere, and says so by email", async () => {
-    await businessMember(t.db, {
-      email: "forgot@example.com",
-      name: "Forgot",
-      role: "venue_manager",
-    });
-    const elsewhere = client();
-    expect((await signIn(elsewhere, "forgot@example.com")).status).toBe(200);
-
-    const before = api.email.sent.length;
-    await requestReset(client(), "forgot@example.com");
-    const token = await api.email.resetTokenFor("forgot@example.com", before);
-    // Stored hashed: a copy of the database holds no live link.
-    const stored = await t.db.verification.findMany();
-    expect(stored.some((v) => v.identifier.includes(token) || v.value.includes(token))).toBe(false);
-
-    const c = client();
-    const short = await c.request("POST", "/api/auth/reset-password", {
-      token,
-      newPassword: "short",
-    });
-    expect(short.status).toBe(400);
-    const reset = await c.request("POST", "/api/auth/reset-password", {
-      token,
-      newPassword: NEW_PASSWORD,
-    });
-    expect(reset.status).toBe(200);
-    expect((await elsewhere.request("GET", "/api/me")).status).toBe(401);
-    const told = await api.email.waitFor("forgot@example.com", /password was changed/, before);
-    expect(told.text).toContain("The password for forgot@example.com on HashiNet was changed at");
-
-    const again = await c.request("POST", "/api/auth/reset-password", {
-      token,
-      newPassword: "yet another long one",
-    });
-    expect(again.status).toBe(400);
-    expect((await signInWithPassword(client(), "forgot@example.com")).status).toBe(401);
-    expect((await signInWithPassword(client(), "forgot@example.com", NEW_PASSWORD)).status).toBe(
-      200,
+  test("a step without an attempt is refused, and only a path on HashiNet is returned to", async () => {
+    const c = browser(api);
+    expect(await c.request("POST", "/api/auth/identify", { email: "a@example.com" })).toMatchObject(
+      {
+        status: 410,
+        body: { code: "FLOW_EXPIRED" },
+      },
     );
+    expect((await c.request("POST", "/api/auth/start", { next: "//evil.example/x" })).status).toBe(
+      400,
+    );
+    expect(
+      (await c.request("POST", "/api/auth/start", { next: "https://evil.example" })).status,
+    ).toBe(400);
+
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    await givePassword(api, "musa@example.com");
+    await c.request("POST", "/api/auth/start", { next: "/vouchers?venue=1" });
+    await c.request("POST", "/api/auth/identify", { email: "musa@example.com" });
+    const done = await c.request("POST", "/api/auth/password", { password: TEST_PASSWORD });
+    expect(await finishSignIn(c, done)).toMatchObject({ body: { goTo: "/vouchers" } });
   });
 
-  test("someone with no password yet gets one by a reset", async () => {
-    await businessMember(t.db, { email: "pkonly@example.com", name: "Pk", role: "venue_operator" });
-    const before = api.email.sent.length;
-    await requestReset(client(), "pkonly@example.com");
-    const token = await api.email.resetTokenFor("pkonly@example.com", before);
+  test("a sign-in step needs the web's origin once a cookie is held", async () => {
+    const c = browser(api);
+    await c.request("POST", "/api/auth/start", {});
+    const crossSite = await c.requestWith(
+      "POST",
+      "/api/auth/identify",
+      JSON.stringify({ email: "a@example.com" }),
+      { Origin: "https://evil.example", "Content-Type": "application/json" },
+    );
+    expect(crossSite.status).toBe(403);
+  });
+
+  test("auth down or refusing HashiNet's own client is unavailable, never the person's fault", async () => {
+    const c = browser(api);
+    const start = api.auth.start;
+    api.auth.start = async () => {
+      throw new SignInUnavailable("down");
+    };
+    const down = await c.request("POST", "/api/auth/start", {});
+    api.auth.start = async () => {
+      throw new SignInRefused("not-yours", null);
+    };
+    const notOurs = await c.request("POST", "/api/auth/start", {});
+    api.auth.start = start;
+    for (const reply of [down, notOurs]) {
+      expect(reply).toMatchObject({ status: 503, body: { code: "SIGN_IN_UNAVAILABLE" } });
+    }
+  });
+
+  test("too many tries says how long to wait", async () => {
+    const c = browser(api);
+    await begin(c, "a@example.com");
+    const password = api.auth.password;
+    api.auth.password = async () => {
+      throw new SignInRefused("too-many", 300);
+    };
+    const refused = await c.request("POST", "/api/auth/password", { password: "x" });
+    api.auth.password = password;
+    expect(refused).toMatchObject({
+      status: 429,
+      body: {
+        code: "TOO_MANY",
+        message: "Too many tries. Try again in 5 minutes.",
+        details: { retryAfter: "300" },
+      },
+    });
+  });
+});
+
+describe("signing out", () => {
+  test("ends HashiNet's session and auth's", async () => {
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    const c = browser(api);
+    await signIn(api, c, "musa@example.com");
+    const { serviceSession } = await sessionOf("musa@example.com");
+    expect(api.auth.sessionLive(serviceSession)).toBe(true);
+    expect((await c.request("POST", "/api/auth/sign-out")).status).toBe(204);
+    expect((await c.request("GET", "/api/me")).status).toBe(401);
+    expect(api.auth.sessionLive(serviceSession)).toBe(false);
+    expect(await t.db.session.count()).toBe(0);
+  });
+});
+
+describe("resetting a password", () => {
+  test("everyone gets the same answer; the link sets the password and signs in", async () => {
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    await givePassword(api, "musa@example.com");
+    const asked = await browser(api).request("POST", "/api/auth/reset/request", {
+      email: "musa@example.com",
+    });
+    const unknown = await browser(api).request("POST", "/api/auth/reset/request", {
+      email: "nobody@example.com",
+    });
+    expect(asked).toMatchObject({ status: 200, body: { expiresIn: 3600 } });
+    expect(unknown.body).toEqual(asked.body);
+    const link = [...api.auth.sent].reverse().find((m) => m.kind === "reset");
+    const c = browser(api);
+    expect(
+      await c.request("POST", "/api/auth/reset/complete", {
+        token: "1.wrong",
+        password: "x".repeat(12),
+      }),
+    ).toMatchObject({ status: 400, body: { code: "WRONG_CODE" } });
+    const done = await c.request("POST", "/api/auth/reset/complete", {
+      token: link?.value,
+      password: "a brand new password",
+    });
+    expect((await finishSignIn(c, done)).status).toBe(200);
+    expect(
+      (await signInWithPassword(browser(api), "musa@example.com", "a brand new password")).status,
+    ).toBe(200);
+  });
+});
+
+describe("Settings › Sign-in and security", () => {
+  /** A business manager signed in with a password alone, with no protection yet. */
+  async function manager(): Promise<Client> {
+    await businessMember(t.db, {
+      email: "daudi@example.com",
+      name: "Daudi",
+      role: "business_manager",
+    });
+    const c = browser(api);
+    expect((await signIn(api, c, "daudi@example.com")).status).toBe(200);
+    return c;
+  }
+
+  test("a password session confirms it's them with an emailed code, then adds a passkey", async () => {
+    const c = await manager();
+    expect((await c.request("GET", "/api/me/sign-in")).body).toMatchObject({
+      password: { set: true },
+      authenticator: false,
+      passkeys: [],
+      email: "daudi@example.com",
+    });
+    // A password sign-in can't change the sign-in on its own.
+    expect(await c.request("POST", "/api/me/sign-in/passkeys/begin")).toMatchObject({
+      status: 410,
+      body: { code: "CONFIRM_REQUIRED" },
+    });
+    expect(step(await c.request("POST", "/api/me/sign-in/confirm/start"))).toMatchObject({
+      step: "choose",
+      ways: ["password"],
+    });
+    const codeSent = await c.request("POST", "/api/me/sign-in/confirm/password", {
+      password: TEST_PASSWORD,
+    });
+    expect(step(codeSent)).toMatchObject({ step: "email-code", sent: { expiresIn: 600 } });
+    const code = [...api.auth.sent].reverse().find((m) => m.kind === "code")?.value;
+    expect(
+      step(await c.request("POST", "/api/me/sign-in/confirm/email/confirm", { code })),
+    ).toMatchObject({
+      step: "confirmed",
+    });
+
+    expect(step(await c.request("POST", "/api/me/sign-in/passkeys/begin")).passkey).toMatchObject({
+      challenge: expect.any(String),
+    });
     expect(
       (
-        await client().request("POST", "/api/auth/reset-password", {
-          token,
-          newPassword: NEW_PASSWORD,
+        await c.request("POST", "/api/me/sign-in/passkeys/finish", {
+          credential: { id: "daudi-laptop", type: "public-key" },
+          name: "Laptop",
         })
       ).status,
-    ).toBe(200);
-    expect((await signInWithPassword(client(), "pkonly@example.com", NEW_PASSWORD)).status).toBe(
-      200,
-    );
-    // Their first password: nothing changed, so no "changed" email.
-    await Bun.sleep(100);
-    const changed = api.email.sent.filter((m) => m.to === "pkonly@example.com");
-    expect(changed.some((m) => /changed/.test(m.subject))).toBe(false);
+    ).toBe(204);
+    // The first protection, set up from a password session, proves the session holds it.
+    expect(await sessionOf("daudi@example.com")).toMatchObject({ signedInWith: "passkey" });
+    expect((await c.request("GET", "/api/me/sign-in")).body).toMatchObject({
+      passkeys: [{ name: "Laptop", credentialId: "daudi-laptop", addedAt: expect.any(String) }],
+    });
+    const actions = (await t.db.auditLog.findMany()).map((a) => a.action);
+    expect(actions).toContain("passkey.add");
   });
 
-  test("a reset never skips the authenticator", async () => {
-    await platformMember(t.db, { email: "tfa@example.com", name: "Tfa", role: "admin" });
-    await enrollAuthenticator(client(), "tfa@example.com");
-    const before = api.email.sent.length;
-    await requestReset(client(), "tfa@example.com");
-    const token = await api.email.resetTokenFor("tfa@example.com", before);
-    const c = client();
-    await c.request("POST", "/api/auth/reset-password", { token, newPassword: NEW_PASSWORD });
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
-    expect((await signInWithPassword(c, "tfa@example.com", NEW_PASSWORD)).body).toMatchObject({
-      twoFactorRedirect: true,
-    });
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
-  });
-
-  test("one person receives at most five reset emails in fifteen minutes, from any address", async () => {
-    await businessMember(t.db, {
-      email: "flood@example.com",
-      name: "Flood",
-      role: "venue_manager",
-    });
-    for (let i = 0; i < 7; i++) {
-      expect((await requestReset(client(), "flood@example.com")).status).toBe(200);
-    }
-    await Bun.sleep(200);
-    expect(resetsTo("flood@example.com")).toBe(5);
-  });
-});
-
-describe("changing the password", () => {
-  test("takes the current one, signs out the other sessions, and keeps this one as it was", async () => {
-    const person = await businessMember(t.db, {
-      email: "change@example.com",
-      name: "Change",
-      role: "owner",
-    });
-    const other = client();
-    expect((await signIn(other, "change@example.com")).status).toBe(200);
-    const c = client();
-    expect((await signIn(c, "change@example.com")).status).toBe(200);
-    // As if this session had signed in with a passkey just now.
-    await t.db.passkey.create({
-      data: {
-        id: Bun.randomUUIDv7(),
-        userId: person.id,
-        publicKey: "test-key",
-        credentialID: "test-credential-change",
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-      },
-    });
-    const mine = await t.db.session.findFirstOrThrow({ orderBy: { createdAt: "desc" } });
-    await t.db.session.update({
-      where: { id: mine.id },
-      data: { signedInWith: "passkey", provedAt: new Date(), provedWith: "passkey" },
-    });
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ active: { access: "full" } });
-
-    const wrong = await c.request("POST", "/api/auth/change-password", {
-      currentPassword: "not the password",
-      newPassword: NEW_PASSWORD,
-    });
-    expect(wrong.status).toBe(400);
-
-    const before = api.email.sent.length;
-    const changed = await c.request("POST", "/api/auth/change-password", {
-      currentPassword: TEST_PASSWORD,
-      newPassword: NEW_PASSWORD,
-      revokeOtherSessions: false,
-    });
-    expect(changed.status).toBe(200);
-    expect((await other.request("GET", "/api/me")).status).toBe(401);
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      active: { access: "full" },
-      protection: { provedUntil: expect.any(String) },
-    });
-    await api.email.waitFor("change@example.com", /password was changed/, before);
-    expect((await signInWithPassword(client(), "change@example.com", NEW_PASSWORD)).status).toBe(
-      200,
-    );
-  });
-});
-
-describe("my profile", () => {
-  test("anyone changes their own name, and only that", async () => {
-    await businessMember(t.db, { email: "me@example.com", name: "Old", role: "venue_manager" });
-    const c = client();
-    await signIn(c, "me@example.com");
-    const reply = await c.request("PUT", "/api/me", { name: "  New Name ", role: "admin" });
-    expect(reply.status).toBe(200);
-    expect(reply.body).toMatchObject({ name: "New Name", active: { role: "venue_manager" } });
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ name: "New Name" });
-    expect((await c.request("PUT", "/api/me", { name: "" })).status).toBe(400);
-  });
-
-  test("the theme is kept per person, system until chosen", async () => {
-    await businessMember(t.db, { email: "me@example.com", name: "Me", role: "venue_operator" });
-    const c = client();
-    await signIn(c, "me@example.com");
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ theme: "system" });
-    expect((await c.request("PUT", "/api/me", { theme: "dark" })).body).toMatchObject({
-      theme: "dark",
-      name: "Me",
-    });
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ theme: "dark" });
-    expect((await c.request("PUT", "/api/me", { theme: "sepia" })).status).toBe(400);
-    expect((await c.request("PUT", "/api/me", {})).status).toBe(400);
-  });
-});
-
-describe("protection is the session's, not the password's", () => {
-  test("a passkey-protected person signed in with a password alone cannot add a second factor", async () => {
-    const person = await businessMember(t.db, {
-      email: "pk@example.com",
-      name: "Passkey Person",
-      role: "owner",
-    });
-    await t.db.passkey.create({
-      data: {
-        id: Bun.randomUUIDv7(),
-        userId: person.id,
-        publicKey: "test-key",
-        credentialID: "test-credential",
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-      },
-    });
-    const c = client();
-    expect((await signIn(c, "pk@example.com")).status).toBe(200);
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      active: { access: "account" },
-    });
-    const enable = await c.request("POST", "/api/auth/two-factor/enable", {
-      password: TEST_PASSWORD,
-    });
-    expect(enable.status).toBe(403);
-    expect(enable.body).toMatchObject({ code: "PROOF_REQUIRED" });
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      active: { access: "account" },
-      protection: { authenticator: false, passkeys: 1 },
-    });
-  });
-});
-
-describe("passkeys", () => {
-  test("registration and sign-in both ask for user verification (ADR-0011, 9)", async () => {
-    const c = client();
-    const signInOptions = await c.request("GET", "/api/auth/passkey/generate-authenticate-options");
-    expect(signInOptions.status).toBe(200);
-    expect(signInOptions.body).toMatchObject({ userVerification: "required", rpId: "localhost" });
-
-    await businessMember(t.db, {
-      email: "pk@example.com",
-      name: "Passkey",
-      role: "venue_operator",
-    });
-    const operator = client();
-    expect((await signIn(operator, "pk@example.com")).status).toBe(200);
-    const register = await operator.request("GET", "/api/auth/passkey/generate-register-options");
-    expect(register.status).toBe(200);
-    expect(register.body).toMatchObject({
-      rp: { id: "localhost", name: "HashiNet" },
-      // Filed under the address the person signs in with, whatever name the client asks for.
-      user: { name: "pk@example.com" },
-      authenticatorSelection: { userVerification: "required" },
-    });
-    const asked = await operator.request(
-      "GET",
-      "/api/auth/passkey/generate-register-options?name=someone-else",
-    );
-    expect(asked.body).toMatchObject({ user: { name: "pk@example.com" } });
-  });
-
-  test("removing a passkey asks for proof first: a password alone cannot", async () => {
-    const person = await businessMember(t.db, {
-      email: "rm@example.com",
-      name: "Rm",
-      role: "owner",
-    });
-    const id = Bun.randomUUIDv7();
-    await t.db.passkey.create({
-      data: {
-        id,
-        userId: person.id,
-        publicKey: "test-key",
-        credentialID: "test-credential",
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-      },
-    });
-    const c = client();
-    expect((await signIn(c, "rm@example.com")).status).toBe(200);
-    const removed = await c.request("POST", "/api/auth/passkey/delete-passkey", { id });
-    expect(removed.status).toBe(403);
-    expect(removed.body).toMatchObject({ code: "PROOF_REQUIRED" });
-    expect(await t.db.passkey.count({ where: { userId: person.id } })).toBe(1);
-  });
-});
-
-describe("authenticator app", () => {
-  test("an admin without one reaches only Account and security", async () => {
+  test("an authenticator sign-in changes the name at once; turning the app off needs a passkey", async () => {
     await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
-    const c = client();
-    expect((await signIn(c, "admin@example.com")).status).toBe(200);
-    const me = await c.request("GET", "/api/me");
-    expect(me.status).toBe(200);
-    expect(me.body).toMatchObject({
-      active: { role: "admin", access: "account", capabilities: [] },
-      protection: { required: true, authenticator: false },
-    });
-    const refused = await c.request("GET", "/api/venues");
-    expect(refused.status).toBe(403);
-    expect(refused.body).toMatchObject({ code: "PROTECTION_REQUIRED" });
-  });
-
-  test("once set up, sign-in needs the password and the code, and no device skips the code", async () => {
-    await platformMember(t.db, { email: "owner@example.com", name: "Owner", role: "admin" });
-    const first = client();
-    const uri = await enrollAuthenticator(first, "owner@example.com");
-    const enrolled = await first.request("GET", "/api/me");
-    // Setting it up proves this session holds it, so the session may act at once.
-    expect(enrolled.body).toMatchObject({
-      active: { access: "full" },
-      protection: { authenticator: true },
-    });
-    const again = await first.request("POST", "/api/auth/two-factor/enable", {
-      password: TEST_PASSWORD,
-    });
-    expect(again.status).toBe(400);
-
-    const c = client();
-    const challenged = await signIn(c, "owner@example.com");
-    expect(challenged.body).toMatchObject({ twoFactorRedirect: true });
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
-    const wrong = await c.request("POST", "/api/auth/two-factor/verify-totp", { code: "000000" });
-    expect(wrong.status).toBe(401);
-    const verified = await c.request("POST", "/api/auth/two-factor/verify-totp", {
-      code: totp(uri),
-      trustDevice: true,
-    });
-    expect(verified.status).toBe(200);
-    expect((await c.request("GET", "/api/me")).status).toBe(200);
-
-    // Asked to trust this browser, HashiNet still asks for the authenticator next time.
-    await c.request("POST", "/api/auth/sign-out", {});
-    expect((await signIn(c, "owner@example.com")).body).toMatchObject({ twoFactorRedirect: true });
-    expect((await c.request("GET", "/api/me")).status).toBe(401);
-  });
-});
-
-describe("proof lasts 2 hours, and a wrong code proves nothing", () => {
-  test("a failed authenticator check never upgrades a password session", async () => {
-    await businessMember(t.db, { email: "new@example.com", name: "New", role: "owner" });
-    const c = client();
-    await signIn(c, "new@example.com");
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ active: { access: "setup" } });
-    const wrong = await c.request("POST", "/api/auth/two-factor/verify-totp", { code: "000000" });
-    expect(wrong.status).toBeGreaterThanOrEqual(400);
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      active: { access: "setup" },
-      protection: { provedUntil: null },
-    });
-  });
-
-  test("adding a factor after 2 hours asks again; an authenticator code proves it afresh", async () => {
-    await platformMember(t.db, { email: "late@example.com", name: "Late", role: "admin" });
-    const c = client();
-    const uri = await enrollAuthenticator(c, "late@example.com");
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      protection: { provedUntil: expect.any(String) },
-    });
-    await t.db.session.updateMany({ data: { provedAt: new Date(Date.now() - 3 * 3_600_000) } });
-    const refused = await c.request("GET", "/api/auth/passkey/generate-register-options");
-    expect(refused.status).toBe(403);
-    expect(refused.body).toMatchObject({ code: "PROOF_REQUIRED" });
-
-    await Bun.sleep(1000); // a fresh 30-second step is not needed, but the code must not repeat
-    const proved = await c.request("POST", "/api/auth/two-factor/verify-totp", { code: totp(uri) });
-    expect(proved.status).toBe(200);
-    expect((await c.request("GET", "/api/auth/passkey/generate-register-options")).status).toBe(
-      200,
-    );
-  });
-
-  test("replacing the authenticator: proof first, then the old one stops and a new one is set up", async () => {
-    await platformMember(t.db, { email: "swap@example.com", name: "Swap", role: "admin" });
-    const c = client();
-    const oldUri = await enrollAuthenticator(c, "swap@example.com");
-
-    await t.db.session.updateMany({ data: { provedAt: null } });
-    const refused = await c.request("POST", "/api/me/authenticator/replace", {
-      password: TEST_PASSWORD,
-    });
-    expect(refused.status).toBe(403);
-    expect(await t.db.twoFactor.count()).toBe(1);
-
-    await t.db.session.updateMany({ data: { provedAt: new Date() } });
-    // A wrong password stops the replacement before the old app goes.
-    const wrongPassword = await c.request("POST", "/api/me/authenticator/replace", {
-      password: "not the password",
-    });
-    expect(wrongPassword.status).toBe(400);
-    expect(await c.request("POST", "/api/me/authenticator/replace", {})).toMatchObject({
-      status: 400,
-    });
-    expect(await t.db.twoFactor.count()).toBe(1);
-    const replaced = await c.request("POST", "/api/me/authenticator/replace", {
-      password: TEST_PASSWORD,
-    });
-    expect(replaced.status).toBe(200);
-    expect(replaced.body).toMatchObject({ protection: { authenticator: false } });
-    expect(await t.db.twoFactor.count()).toBe(0);
-    expect((await t.db.auditLog.findMany()).map((a) => a.action)).toContain(
-      "authenticator.replace",
-    );
-
-    const enabled = await c.request("POST", "/api/auth/two-factor/enable", {
-      password: TEST_PASSWORD,
-    });
-    expect(enabled.status).toBe(200);
-    const newUri = (enabled.body as { totpURI: string }).totpURI;
-    expect(newUri).not.toBe(oldUri);
+    const c = browser(api);
+    await enrollAuthenticatorFor(api, c, "admin@example.com");
     expect(
-      (await c.request("POST", "/api/auth/two-factor/verify-totp", { code: totp(newUri) })).status,
-    ).toBe(200);
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      protection: { authenticator: true },
+      (await c.request("PUT", "/api/me/sign-in/name", { givenName: "Paul", familyName: "John" }))
+        .status,
+    ).toBe(204);
+    expect(api.auth.accountOf("admin@example.com")).toMatchObject({
+      givenName: "Paul",
+      familyName: "John",
     });
+    expect(await c.request("DELETE", "/api/me/sign-in/authenticator")).toMatchObject({
+      status: 403,
+      body: { code: "NEEDS_PASSKEY" },
+    });
+    expect(
+      (await c.request("PUT", "/api/me/sign-in/name", { givenName: "", familyName: "John" }))
+        .status,
+    ).toBe(400);
+  });
 
-    // Signing in now takes the new app's code, and the old one's no longer works.
-    const next = client();
-    expect((await signIn(next, "swap@example.com")).body).toMatchObject({
-      twoFactorRedirect: true,
+  test("Confirm it's you after auth signed the person out everywhere signs HashiNet out too", async () => {
+    const c = await manager();
+    api.auth.revokeEverywhere("daudi@example.com");
+    expect(await c.request("POST", "/api/me/sign-in/confirm/start")).toMatchObject({
+      status: 401,
+      body: { code: "SIGN_IN_REQUIRED" },
     });
-    const stale = await next.request("POST", "/api/auth/two-factor/verify-totp", {
-      code: totp(oldUri),
-    });
-    expect(stale.status).toBe(401);
+    expect((await c.request("GET", "/api/me")).status).toBe(401);
+  });
+
+  test("an owner's protection, as auth last said, lets their venues serve", async () => {
+    await businessMember(t.db, { email: "neema@example.com", name: "Neema", role: "owner" });
+    const c = browser(api);
+    await enrollAuthenticatorFor(api, c, "neema@example.com");
+    const { ownerProtected } = await import("../../../src/core/access/owner-protected.js");
+    const { businessId } = await t.db.membership.findFirstOrThrow({ where: { role: "owner" } });
+    expect(await ownerProtected(t.db, businessId ?? "")).toBe(true);
   });
 });
 
-describe("adding a factor needs fresh proof", () => {
-  test("a session that signed in with protection hours ago cannot add a factor until it proves again", async () => {
-    const person = await businessMember(t.db, {
-      email: "old@example.com",
-      name: "Old",
+describe("leaving HashiNet", () => {
+  test("the only owner can't; someone else leaves, their account deleted and signed out", async () => {
+    const owner = await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
       role: "owner",
     });
-    await t.db.passkey.create({
-      data: {
-        id: Bun.randomUUIDv7(),
-        userId: person.id,
-        publicKey: "test-key",
-        credentialID: "test-credential-old",
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-      },
+    const c = browser(api);
+    await enrollAuthenticatorFor(api, c, "neema@example.com");
+    expect(await c.request("POST", "/api/me/sign-in/leave")).toMatchObject({
+      status: 409,
+      body: { code: "ONLY_OWNER" },
     });
-    const c = client();
-    await signIn(c, "old@example.com");
-    // As if this session had signed in with the passkey, three hours ago.
-    await t.db.session.updateMany({
-      data: {
-        signedInWith: "passkey",
-        provedAt: new Date(Date.now() - 3 * 3_600_000),
-        provedWith: "passkey",
-      },
-    });
-    const options = await c.request("GET", "/api/auth/passkey/generate-register-options");
-    expect(options.status).toBe(403);
-    expect(options.body).toMatchObject({ code: "PROOF_REQUIRED" });
-    const enable = await c.request("POST", "/api/auth/two-factor/enable", {
-      password: TEST_PASSWORD,
-    });
-    expect(enable.status).toBe(403);
-    expect(await t.db.twoFactor.count()).toBe(0);
-
-    await t.db.session.updateMany({ data: { provedAt: new Date() } });
-    expect((await c.request("GET", "/api/auth/passkey/generate-register-options")).status).toBe(
-      200,
-    );
-  });
-});
-
-describe("each change takes its own proof (ADR-0011, 9)", () => {
-  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
-  const proveWith = (provedWith: "passkey" | "authenticator", provedAt = new Date()) =>
-    t.db.session.updateMany({ data: { provedWith, provedAt } });
-  const addPasskey = (userId: string) =>
-    t.db.passkey.create({
-      data: {
-        id: Bun.randomUUIDv7(),
-        userId,
-        publicKey: "test-key",
-        credentialID: `test-credential-${userId}`,
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-      },
-    });
-
-  test("replacing the app takes its code, given just now; a passkey can't", async () => {
-    await platformMember(t.db, { email: "rep@example.com", name: "Rep", role: "admin" });
-    const c = client();
-    await enrollAuthenticator(c, "rep@example.com");
-
-    await proveWith("passkey");
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    const musa = browser(api);
+    await enrollAuthenticatorFor(api, musa, "musa@example.com");
+    expect((await musa.request("POST", "/api/me/sign-in/leave")).status).toBe(204);
+    expect((await musa.request("GET", "/api/me")).status).toBe(401);
+    expect(api.auth.accountOf("musa@example.com")).toBeNull();
     expect(
-      (await c.request("POST", "/api/me/authenticator/replace", { password: TEST_PASSWORD }))
-        .status,
-    ).toBe(403);
-    await proveWith("authenticator", minutesAgo(10));
-    expect(
-      (await c.request("POST", "/api/me/authenticator/replace", { password: TEST_PASSWORD }))
-        .status,
-    ).toBe(403);
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({
-      protection: {
-        proof: {
-          replaceAuthenticator: { needed: true, accepts: ["authenticator"] },
-        },
-      },
-    });
-    expect(await t.db.twoFactor.count()).toBe(1);
-
-    await proveWith("authenticator");
-    expect(
-      (await c.request("POST", "/api/me/authenticator/replace", { password: TEST_PASSWORD }))
-        .status,
-    ).toBe(200);
-    expect(await t.db.twoFactor.count()).toBe(0);
-  });
-
-  test("removing the app takes the passkey that stays, and nothing else", async () => {
-    const person = await platformMember(t.db, {
-      email: "drop@example.com",
-      name: "Drop",
-      role: "admin",
-    });
-    const c = client();
-    await enrollAuthenticator(c, "drop@example.com");
-
-    // No passkey to stay: nothing removes the app this way.
-    await proveWith("passkey");
-    const alone = await c.request("POST", "/api/me/authenticator/remove", {});
-    expect(alone.status).toBe(409);
-    expect(alone.body).toMatchObject({ code: "PASSKEY_REQUIRED" });
-
-    await addPasskey(person.id);
-    expect((await c.request("GET", "/api/me/passkeys")).body).toEqual([
-      expect.objectContaining({
-        credentialId: `test-credential-${person.id}`,
-        lastUsedAt: null,
+      await t.db.membership.count({
+        where: { user: { email: "musa@example.com" }, status: "active" },
       }),
-    ]);
-    await proveWith("authenticator");
-    const withApp = await c.request("POST", "/api/me/authenticator/remove", {});
-    expect(withApp.status).toBe(403);
-    expect(withApp.body).toMatchObject({ code: "PROOF_REQUIRED" });
-    expect(await t.db.twoFactor.count()).toBe(1);
-
-    await proveWith("passkey");
-    const removed = await c.request("POST", "/api/me/authenticator/remove", {});
-    expect(removed.status).toBe(200);
-    expect(removed.body).toMatchObject({ protection: { authenticator: false, passkeys: 1 } });
-    expect(await t.db.twoFactor.count()).toBe(0);
-    expect((await t.db.auditLog.findMany()).map((a) => a.action)).toContain("authenticator.remove");
-    // The passkey goes on protecting the sign-in.
-    expect((await c.request("GET", "/api/me")).body).toMatchObject({ active: { access: "full" } });
-  });
-
-  test("a proof with no factor recorded counts for nothing", async () => {
-    await platformMember(t.db, { email: "bare@example.com", name: "Bare", role: "admin" });
-    const c = client();
-    await enrollAuthenticator(c, "bare@example.com");
-    await t.db.session.updateMany({ data: { provedAt: new Date(), provedWith: null } });
-    expect((await c.request("GET", "/api/auth/passkey/generate-register-options")).status).toBe(
-      403,
-    );
+    ).toBe(0);
+    expect(owner.id).toEqual(expect.any(String));
   });
 });

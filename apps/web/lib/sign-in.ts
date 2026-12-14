@@ -1,0 +1,33 @@
+import type { SignInAnswer } from "@hashinet/types";
+import { ApiRequestError, api } from "./api";
+
+/** One step of signing in, through HashiNet's API to auth's sign-in service (ADR-0019). */
+export const signInStep = (path: string, body: unknown = {}) =>
+  api.post<SignInAnswer>(`/api/auth/${path}`, body);
+
+/** At `done`, the browser goes to HashiNet's callback, which starts the session and lands it. */
+export function finish(answer: SignInAnswer): boolean {
+  if (answer.step !== "done" || answer.goTo === null) return false;
+  window.location.assign(answer.goTo);
+  return true;
+}
+
+/** Why the callback sent the browser back to sign-in, in the person's words. */
+export const CALLBACK_PROBLEMS: Record<string, string> = {
+  expired: "That sign-in took too long, or was finished in another tab. Sign in again.",
+  unavailable: "Signing in isn't available right now. Try again in a few minutes.",
+  "no-access":
+    "This account isn't on a HashiNet team any more. Ask whoever invited you to invite you again.",
+  invitation: "That invitation was withdrawn or replaced while you set up. Ask for a new one.",
+};
+
+/** A refused step, in the person's words (the API words each of auth's refusals). */
+export function refusalOf(error: unknown): string {
+  return error instanceof ApiRequestError
+    ? error.message
+    : "HashiNet can't be reached. Check the connection, then try again.";
+}
+
+/** The person took too long, or the attempt was lost: start again rather than retry the step. */
+export const startAgain = (error: unknown) =>
+  error instanceof ApiRequestError && error.code === "FLOW_EXPIRED";

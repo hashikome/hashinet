@@ -11,7 +11,7 @@ import {
   EMAIL_SHARE,
 } from "./email-share.js";
 
-// Sign-in mail (password resets) goes straight to the sender and isn't counted in the share.
+// Sign-in mail (invitations, resets, codes) is auth's to send (ADR-0019) and isn't counted in the share.
 
 /** Which daily limit refused an email: the share, the invitations' part of it, or a business's own. */
 type Limit = "share" | "invitations" | "business";
@@ -59,13 +59,10 @@ export class ProductMail {
    */
   private async take(
     now: Date,
-    also: [key: string, limit: Limit, max: number][] = [],
+    counts: [key: string, limit: Limit, max: number][],
   ): Promise<Limit | null> {
-    const share = this.share;
-    if (share === null) return null;
     // The UTC day, as every product counts, so the shares add up within the account's day.
     const day = new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
-    const counts: [string, Limit, number][] = [["all", "share", share], ...also];
     try {
       await this.db.$transaction(async (tx) => {
         for (const [key, limit, max] of counts) {
@@ -89,8 +86,15 @@ export class ProductMail {
    * is for: held, it goes out only if the recipient is still an active owner there when released. A
    * failure to send is reported, not fatal.
    */
+  /** Today's share, when HashiNet sends through the shared account; null counts nothing. */
+  private takeShare(now: Date): Promise<Limit | null> {
+    return this.share === null
+      ? Promise.resolve(null)
+      : this.take(now, [["all", "share", this.share]]);
+  }
+
   async notify(message: EmailMessage, ownerOf: string | null, now = new Date()): Promise<void> {
-    if ((await this.take(now)) === null) {
+    if ((await this.takeShare(now)) === null) {
       await this.sender.send(message).catch(captureFailure);
       return;
     }
@@ -107,16 +111,17 @@ export class ProductMail {
   }
 
   /**
-   * For an invitation, which someone is waiting on: takes one email from today's share, within the part
-   * invitations may use and the inviting business's own (`businessId` null for HashiNet's team), before
-   * anything is written; or refuses with MailLimitReached, so a refusal leaves nothing behind (no invitation nobody received).
-   * Returns the send that uses it; a failure to send is reported, not fatal, as what was written stays
-   * listed to send again.
+   * For an invitation: one from the day's invitations, and from the inviting business's own
+   * (`businessId` null for HashiNet's team), before anything is sent or written; or MailLimitReached.
+   * Auth sends the email (ADR-0019), so this counts invitations, not HashiNet's share: one business
+   * still never sends more than its few a day, nor HashiNet more than its few.
    */
-  async reserve(
+  async reserveInvitation(
     invitedFor: { businessId: string | null },
     now = new Date(),
-  ): Promise<(message: EmailMessage) => Promise<void>> {
+  ): Promise<void> {
+    // Counted where HashiNet's mail is (production); development and tests count nothing.
+    if (this.share === null) return;
     const refused = await this.take(now, [
       ["invitations", "invitations", DAILY_INVITATION_EMAILS],
       ...(invitedFor.businessId === null
@@ -130,7 +135,6 @@ export class ProductMail {
           ]),
     ]);
     if (refused !== null) throw new MailLimitReached(refused);
-    return (message) => this.sender.send(message).catch(captureFailure);
   }
 
   /** Sends held notices, oldest first, while today has room; the hourly job calls it. */
@@ -143,7 +147,7 @@ export class ProductMail {
       const { count } = await this.db.heldEmail.deleteMany({ where: { id: next.id } });
       if (count === 0) continue;
       if (next.ownerOf !== null && !(await this.stillOwner(next.recipient, next.ownerOf))) continue;
-      if ((await this.take(now)) !== null) {
+      if ((await this.takeShare(now)) !== null) {
         await this.db.heldEmail.create({ data: next });
         return sent;
       }

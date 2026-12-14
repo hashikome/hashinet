@@ -4,7 +4,7 @@
 //
 // bun run router-sim <up|down|reset|status|console|hub|bootstrap|setup|verify|voucher|guest|guest-test> [--router <n>]
 
-import { demo, guest, guestRun, latestResetLink, voucher } from "./guest.ts";
+import { demo, guest, guestRun, voucher } from "./guest.ts";
 import { guestTest } from "./guest-test.ts";
 import { hub, relay, tunnelStatus } from "./hub.ts";
 import { bootstrap, importScript } from "./onboarding.ts";
@@ -38,7 +38,6 @@ const commands: Record<string, () => Promise<void> | void> = {
     console.log(`Router sim ${R.n} is ${qemuPid() === null ? "not running" : "running"}.`),
   console: () => consoleCommand(args.join(" ")),
   demo,
-  link: latestResetLink,
   hub,
   "tunnel-status": tunnelStatus,
   guest,

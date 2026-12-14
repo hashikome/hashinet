@@ -3,26 +3,28 @@ import {
   createParamDecorator,
   type ExecutionContext,
   ForbiddenException,
-  Inject,
   Injectable,
   SetMetadata,
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { fromNodeHeaders } from "better-auth/node";
 import type { Request } from "express";
 import { AuditLog } from "../audit/audit-log.js";
-import { type Auth, BETTER_AUTH } from "../auth/create-auth.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { apiError } from "../http/error-envelope.js";
 import { enrichWideEvent } from "../observability/wide-event.js";
 import { type Action, allows, needsProtectedSession, pausedWhileReadOnly } from "./policy.js";
 import type { Principal } from "./principal.js";
-import { principalFromSession } from "./principal-from-session.js";
+import {
+  personFromSession,
+  principalFromSession,
+  type SignedInPerson,
+} from "./principal-from-session.js";
 
 const PUBLIC = Symbol("public");
 const ACTION = Symbol("action");
 const ACCOUNT = Symbol("account");
+const SIGNED_IN = Symbol("signedIn");
 
 /** Reachable without signing in. Everything else needs a signed-in person with a membership. */
 export const Public = () => SetMetadata(PUBLIC, true);
@@ -30,6 +32,8 @@ export const Public = () => SetMetadata(PUBLIC, true);
 export const Can = (action: Action) => SetMetadata(ACTION, action);
 /** Part of Account and security: reachable by a session that may do nothing else yet. */
 export const AccountRoute = () => SetMetadata(ACCOUNT, true);
+/** Reachable by anyone signed in, with or without a membership yet: accepting an invitation. */
+export const SignedInRoute = () => SetMetadata(SIGNED_IN, true);
 
 /** The action a route takes, as the audit log names a refusal of it. */
 export function routeActionOf(reflector: Reflector, context: ExecutionContext): string {
@@ -38,7 +42,7 @@ export function routeActionOf(reflector: Reflector, context: ExecutionContext): 
   return reflector.getAllAndOverride<Action | undefined>(ACTION, targets) ?? "route";
 }
 
-type PrincipalRequest = Request & { principal?: Principal };
+type PrincipalRequest = Request & { principal?: Principal; person?: SignedInPerson };
 
 const SIGN_IN_REQUIRED = apiError("SIGN_IN_REQUIRED", "Sign in to continue.");
 
@@ -47,6 +51,14 @@ export const CurrentPrincipal = createParamDecorator(
     const principal = context.switchToHttp().getRequest<PrincipalRequest>().principal;
     if (!principal) throw new UnauthorizedException(SIGN_IN_REQUIRED);
     return principal;
+  },
+);
+
+export const CurrentPerson = createParamDecorator(
+  (_: unknown, context: ExecutionContext): SignedInPerson => {
+    const person = context.switchToHttp().getRequest<PrincipalRequest>().person;
+    if (!person) throw new UnauthorizedException(SIGN_IN_REQUIRED);
+    return person;
   },
 );
 
@@ -62,7 +74,6 @@ export class AccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly db: PrismaService,
-    @Inject(BETTER_AUTH) private readonly auth: Auth,
     private readonly audit: AuditLog,
   ) {}
 
@@ -81,11 +92,13 @@ export class AccessGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC, targets) === true) return true;
 
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
-    const principal = await principalFromSession(
-      this.db,
-      this.auth,
-      fromNodeHeaders(request.headers),
-    );
+    if (this.reflector.getAllAndOverride<boolean>(SIGNED_IN, targets) === true) {
+      const person = await personFromSession(this.db, request.headers.cookie ?? null);
+      if (!person) throw new UnauthorizedException(SIGN_IN_REQUIRED);
+      request.person = person;
+      return true;
+    }
+    const principal = await principalFromSession(this.db, request.headers.cookie ?? null);
     if (!principal) throw new UnauthorizedException(SIGN_IN_REQUIRED);
     request.principal = principal;
     enrichWideEvent({ "membership.id": principal.membershipId, "membership.role": principal.role });

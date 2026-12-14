@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { DAILY_PRODUCT_EMAILS } from "../../../src/core/email/email-share.js";
-import { ProductMail } from "../../../src/core/email/product-mail.js";
-import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
+import { SignInUnavailable } from "../../../src/core/auth/sign-in-service.js";
+import {
+  acceptInvitation,
+  browser,
+  type Client,
+  enrollAuthenticatorFor,
+  finishSignIn,
+  invitationTokenFor,
+  signIn,
+  TEST_PASSWORD,
+  useApi,
+} from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
 
@@ -13,19 +22,6 @@ async function staff(role: "admin" | "manager" | "operator", email = `${role}@ex
   const c = browser(api);
   await enrollAuthenticatorFor(api, c, email);
   return { c, membershipId: member.membershipId };
-}
-
-async function tokenFor(to: string, after: number): Promise<string> {
-  for (let i = 0; i < 100; i++) {
-    const found = api.email.sent
-      .slice(after)
-      .reverse()
-      .find((m) => m.to === to && /#token=/.test(m.text));
-    const token = found?.text.match(/#token=([A-Za-z0-9_-]+)/)?.[1];
-    if (token) return token;
-    await Bun.sleep(20);
-  }
-  throw new Error(`no invitation reached ${to}`);
 }
 
 type Team = {
@@ -42,7 +38,6 @@ describe("HashiNet's team", () => {
   test("the admin invites a manager, who accepts with a name and signs in to the platform", async () => {
     const { c } = await staff("admin");
     expect((await team(c)).assignable).toEqual(["manager", "operator"]);
-    const before = api.email.sent.length;
     const issued = await c.request("POST", "/api/team/invitations", {
       email: " Asha@Example.com ",
       role: "manager",
@@ -52,25 +47,17 @@ describe("HashiNet's team", () => {
       { email: "asha@example.com", role: "manager" },
     ]);
 
-    const token = await tokenFor("asha@example.com", before);
+    const token = invitationTokenFor(api, "asha@example.com");
     const guest = browser(api);
     expect(
-      (await guest.request("POST", "/api/invitations/accept/preview", { token })).body,
+      (await guest.request("POST", "/api/auth/invitation/preview", { token })).body,
     ).toMatchObject({ kind: "platform_member", role: "manager", email: "asha@example.com" });
-    const accepted = await guest.request("POST", "/api/invitations/accept/member", {
-      token,
-      person: { name: "Asha Komba" },
-    });
-    expect(accepted.status).toBe(201);
+    const accepted = await acceptInvitation(guest, token, { person: { name: "Asha Komba" } });
+    expect(accepted).toMatchObject({ status: 200, body: { goTo: "/" } });
     // It works once.
-    expect(
-      (
-        await guest.request("POST", "/api/invitations/accept/member", {
-          token,
-          person: { name: "X" },
-        })
-      ).status,
-    ).toBe(404);
+    expect((await acceptInvitation(browser(api), token, { person: { name: "X" } })).status).toBe(
+      404,
+    );
 
     const asha = browser(api);
     await signIn(api, asha, "asha@example.com");
@@ -140,20 +127,30 @@ describe("HashiNet's team", () => {
     expect((await hamisi.request("GET", "/api/me")).status).toBe(401);
     expect((await team(c)).members.map((m) => m.email)).toEqual(["admin@example.com"]);
 
-    const before = api.email.sent.length;
     await c.request("POST", "/api/team/invitations", {
       email: "hamisi@example.com",
       role: "operator",
     });
-    const token = await tokenFor("hamisi@example.com", before);
+    // Hamisi has an account: he signs in, then accepts it.
+    const back = browser(api);
+    await back.request("POST", "/api/auth/start", { invite: "from-the-link" });
+    await back.request("POST", "/api/auth/identify", { email: "hamisi@example.com" });
+    const { totpCode } = await import("../../../src/core/auth/stand-in.js");
+    await back.request("POST", "/api/auth/password", { password: TEST_PASSWORD });
+    const secret = api.auth.accountOf("hamisi@example.com")?.totpSecret ?? "";
+    const signedIn = await finishSignIn(
+      back,
+      await back.request("POST", "/api/auth/totp", { code: totpCode(secret) }),
+    );
+    expect(signedIn).toMatchObject({ status: 200, body: { goTo: "/invite" } });
+    const [waiting] = (await back.request("GET", "/api/invitations/mine")).body as { id: string }[];
     expect(
       (
-        await browser(api).request("POST", "/api/invitations/accept/member", {
-          token,
+        await back.request("POST", `/api/invitations/${waiting?.id}/accept`, {
           person: { name: "Hamisi" },
         })
       ).status,
-    ).toBe(201);
+    ).toBe(200);
     expect((await team(c)).members.find((m) => m.email === "hamisi@example.com")).toMatchObject({
       role: "operator",
     });
@@ -171,7 +168,6 @@ describe("HashiNet's team", () => {
         })
       ).status,
     ).toBe(409);
-    const before = api.email.sent.length;
     const invited = (
       (
         await admin.request("POST", "/api/team/invitations", {
@@ -180,7 +176,7 @@ describe("HashiNet's team", () => {
         })
       ).body as { invitation: { id: string } }
     ).invitation;
-    await tokenFor("new@example.com", before);
+    invitationTokenFor(api, "new@example.com");
     const { c: manager } = await staff("manager");
     expect((await manager.request("DELETE", `/api/team/invitations/${invited.id}`)).status).toBe(
       403,
@@ -221,7 +217,6 @@ describe("a business's team", () => {
       "venue_manager",
       "venue_operator",
     ]);
-    const before = api.email.sent.length;
     const issued = await c.request("POST", "/api/team/invitations", {
       email: "musa@example.com",
       role: "venue_operator",
@@ -230,16 +225,13 @@ describe("a business's team", () => {
     expect(issued.status).toBe(201);
     expect(issued.body).toMatchObject({ invitation: { venueIds: [kijiwe.id] } });
 
-    const token = await tokenFor("musa@example.com", before);
+    const token = invitationTokenFor(api, "musa@example.com");
     const guest = browser(api);
     expect(
-      (await guest.request("POST", "/api/invitations/accept/preview", { token })).body,
+      (await guest.request("POST", "/api/auth/invitation/preview", { token })).body,
     ).toMatchObject({ kind: "business_member", role: "venue_operator" });
-    const accepted = await guest.request("POST", "/api/invitations/accept/member", {
-      token,
-      person: { name: "Musa Lyimo" },
-    });
-    expect(accepted.status).toBe(201);
+    const accepted = await acceptInvitation(guest, token, { person: { name: "Musa Lyimo" } });
+    expect(accepted.status).toBe(200);
 
     const musa = browser(api);
     await signIn(api, musa, "musa@example.com");
@@ -359,25 +351,18 @@ describe("a business's team", () => {
     expect(await venues()).toEqual([]);
   });
 
-  test("past HashiNet's emails for the day, an invitation is refused at once and nothing is written", async () => {
+  test("while auth's sign-in service is down, an invitation is refused and nothing is written", async () => {
     const { c } = await staff("admin");
-    // The test app sends no real mail, so it counts no share; this one counts it, with today used up.
-    await t.db.emailCount.create({
-      data: {
-        day: new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
-        key: "all",
-        sent: DAILY_PRODUCT_EMAILS,
-      },
-    });
-    Object.assign(api.app.get(ProductMail), { share: DAILY_PRODUCT_EMAILS });
+    const invite = api.auth.invite;
+    api.auth.invite = async () => {
+      throw new SignInUnavailable("down");
+    };
     const refused = await c
       .request("POST", "/api/team/invitations", { email: "asha@example.com", role: "manager" })
-      .finally(() => Object.assign(api.app.get(ProductMail), { share: null }));
-    expect(refused.status).toBe(429);
-    expect(refused.body).toMatchObject({
-      code: "EMAIL_LIMIT",
-      message: `HashiNet has sent its ${DAILY_PRODUCT_EMAILS} emails for today. Try again tomorrow.`,
-    });
+      .finally(() => {
+        api.auth.invite = invite;
+      });
+    expect(refused).toMatchObject({ status: 503, body: { code: "SIGN_IN_UNAVAILABLE" } });
     expect(await t.db.invitation.count()).toBe(0);
   });
 });

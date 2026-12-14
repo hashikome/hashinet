@@ -1,66 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import { messageOf } from "@/lib/api";
-import { addPasskey, cancelled, passkeysSupported, signInWithPasskey } from "@/lib/passkeys";
+import { passkeysSupported } from "@/lib/passkeys";
 import { useSession } from "@/lib/session";
-import { Attention, Button, ButtonLink, Head, Panel, useToast } from "../ui/ui";
+import { Attention, Button, ButtonLink, Head, Panel } from "../ui/ui";
 
-/** The two ways to protect a sign-in, as one pair of actions. */
+/** The two ways to protect a sign-in, as one pair of actions: each opens in Settings › Sign-in. */
 function ProtectChoices() {
-  const { refresh } = useSession();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
   return (
     <div className="actions">
       <ButtonLink href="/account/sign-in?flow=authenticator" kind="primary">
         Set up an authenticator app
       </ButtonLink>
       {passkeysSupported() ? (
-        <Button
-          busy={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await addPasskey();
-              await refresh();
-              toast("Passkey added. It signs you in from now on.");
-            } catch (e) {
-              if (!cancelled(e)) toast(messageOf(e));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Add a passkey
-        </Button>
+        <ButtonLink href="/account/sign-in?flow=passkey">Add a passkey</ButtonLink>
       ) : null}
     </div>
   );
 }
 
-/** Signs in again with the passkey the person has, so this session counts as protected. */
+/**
+ * A password-only session can't be lifted in place: signing in again with the passkey (or the
+ * authenticator) the person has makes a session that counts as protected.
+ */
 export function PasskeyAgain() {
-  const { refresh } = useSession();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const { signOut } = useSession();
   return (
-    <Button
-      kind="primary"
-      busy={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await signInWithPasskey();
-          await refresh();
-        } catch (e) {
-          if (!cancelled(e)) toast(messageOf(e));
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      Sign in with your passkey
+    <Button kind="primary" onClick={() => void signOut()}>
+      Sign in again
     </Button>
   );
 }
@@ -71,7 +37,7 @@ export function PasskeyAgain() {
  */
 export function ProtectGate() {
   const { me } = useSession();
-  if (me.protection.passkeys > 0) {
+  if (me.protection.passkeys > 0 || me.protection.authenticator) {
     return (
       <>
         <Head
@@ -80,8 +46,8 @@ export function ProtectGate() {
         />
         <Panel title="One of these, then you can carry on">
           <p className="muted" style={{ marginBottom: 12 }}>
-            You have a passkey, so sign in with it. Or set up an authenticator app, and an email
-            code with its code works too.
+            Your sign-in is protected, so sign in again with your passkey, or your password and the
+            authenticator app.
           </p>
           <div className="actions">
             <PasskeyAgain />

@@ -9,4 +9,5 @@ export * from "./network.ts";
 export * from "./people.ts";
 export * from "./platform.ts";
 export * from "./sales.ts";
+export * from "./sign-in.ts";
 export * from "./venues.ts";

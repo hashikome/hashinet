@@ -70,11 +70,16 @@ describe("the schema on PostgreSQL 18", () => {
 
   test("sign-in emails must be lower-case", async () => {
     await t.db.user.create({
-      data: { id: Bun.randomUUIDv7(), email: "admin@example.com", name: "Admin" },
+      data: { id: Bun.randomUUIDv7(), subject: "1", email: "admin@example.com", name: "Admin" },
     });
     const mixed = await failure(
       t.db.user.create({
-        data: { id: Bun.randomUUIDv7(), email: "Manager@Example.com", name: "Manager" },
+        data: {
+          id: Bun.randomUUIDv7(),
+          subject: "2",
+          email: "Manager@Example.com",
+          name: "Manager",
+        },
       }),
     );
     expect(mixed).toMatch(/users_email_lower/);
@@ -82,7 +87,9 @@ describe("the schema on PostgreSQL 18", () => {
 
   test("a membership goes with its user, and one person has one per scope", async () => {
     const id = Bun.randomUUIDv7();
-    await t.db.user.create({ data: { id, email: "member@example.com", name: "Member" } });
+    await t.db.user.create({
+      data: { id, subject: "3", email: "member@example.com", name: "Member" },
+    });
     await t.db.membership.create({ data: { userId: id, scope: "platform", role: "admin" } });
     await expect(
       (async () =>
@@ -96,7 +103,9 @@ describe("the schema on PostgreSQL 18", () => {
 
   test("a role belongs to its own scope", async () => {
     const id = Bun.randomUUIDv7();
-    await t.db.user.create({ data: { id, email: "scoped@example.com", name: "Scoped" } });
+    await t.db.user.create({
+      data: { id, subject: "4", email: "scoped@example.com", name: "Scoped" },
+    });
     await expect(
       (async () =>
         await t.db.membership.create({ data: { userId: id, scope: "platform", role: "owner" } }))(),

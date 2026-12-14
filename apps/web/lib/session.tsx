@@ -67,7 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await api.post("/api/auth/sign-out").catch(() => undefined);
+    await api.post("/api/auth/sign-out").catch(() => null);
     forgetAll();
     router.replace("/sign-in");
   }, [router, forgetAll]);

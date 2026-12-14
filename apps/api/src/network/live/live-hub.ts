@@ -2,12 +2,10 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import type { LiveMessage } from "@hashinet/types";
 import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from "@nestjs/common";
-import { fromNodeHeaders } from "better-auth/node";
 import { type WebSocket, WebSocketServer } from "ws";
 import { allows } from "../../core/access/policy.js";
 import { principalFromSession } from "../../core/access/principal-from-session.js";
 import { venueScope } from "../../core/access/venue-scope.js";
-import { type Auth, BETTER_AUTH } from "../../core/auth/create-auth.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -30,7 +28,8 @@ interface Reach {
 
 interface Watcher extends Reach {
   socket: WebSocket;
-  headers: Headers;
+  /** The upgrade request's `Cookie` header: the session is read again from it. */
+  cookie: string | null;
 }
 
 /**
@@ -53,7 +52,6 @@ export class LiveHub implements OnModuleInit, OnApplicationShutdown {
 
   constructor(
     private readonly db: PrismaService,
-    @Inject(BETTER_AUTH) private readonly auth: Auth,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -94,7 +92,7 @@ export class LiveHub implements OnModuleInit, OnApplicationShutdown {
   /** Signs every open socket in again; one whose sign-in no longer holds is closed. */
   async revalidate(): Promise<void> {
     for (const watcher of [...this.watchers]) {
-      const reach = await this.authorise(watcher.headers);
+      const reach = await this.authorise(watcher.cookie);
       if (reach === false) {
         this.watchers.delete(watcher);
         watcher.socket.close(4401, "sign-in required");
@@ -108,11 +106,11 @@ export class LiveHub implements OnModuleInit, OnApplicationShutdown {
     const path = new URL(request.url ?? "/", "http://api").pathname;
     if (path !== LIVE_PATH) return reject(socket, 404);
     if (request.headers.origin !== this.config.frontendOrigin) return reject(socket, 403);
-    const headers = fromNodeHeaders(request.headers);
-    const reach = await this.authorise(headers);
+    const cookie = request.headers.cookie ?? null;
+    const reach = await this.authorise(cookie);
     if (reach === false) return reject(socket, 401);
     this.server.handleUpgrade(request, socket, head, (ws) => {
-      const watcher: Watcher = { socket: ws, headers, ...reach };
+      const watcher: Watcher = { socket: ws, cookie, ...reach };
       this.watchers.add(watcher);
       ws.on("close", () => this.watchers.delete(watcher));
       ws.on("error", () => this.watchers.delete(watcher));
@@ -124,8 +122,8 @@ export class LiveHub implements OnModuleInit, OnApplicationShutdown {
    * What the session may receive, or false when it may not connect: the same principal and
    * policy as the HTTP API.
    */
-  private async authorise(headers: Headers): Promise<Reach | false> {
-    const principal = await principalFromSession(this.db, this.auth, headers);
+  private async authorise(cookie: string | null): Promise<Reach | false> {
+    const principal = await principalFromSession(this.db, cookie);
     if (!principal || principal.access === "account") return false;
     const setupLogs = allows(principal.role, "router.check");
     let hotspotVenues = new Set<string>();

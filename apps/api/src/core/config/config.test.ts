@@ -8,7 +8,14 @@ const BASE = {
   DATABASE_URL: "postgresql://hashinet:hashinet@127.0.0.1:5438/hashinet",
   ENCRYPTION_KEY: "ab".repeat(32),
   PIN_KEY: "ef".repeat(32),
-  BETTER_AUTH_SECRET: "cd".repeat(32),
+};
+
+const SIGN_IN = {
+  SIGNIN_URL: "http://auth_auth-signin:8080/",
+  SIGNIN_KEY: "k".repeat(32),
+  OIDC_ISSUER: "https://auth.hashikome.com",
+  OIDC_CLIENT_ID: "1234567890@hashinet",
+  OIDC_CLIENT_SECRET: "s".repeat(32),
 };
 
 describe("loadConfig", () => {
@@ -61,10 +68,11 @@ describe("loadConfig", () => {
     expect(chosen.context.setting("BRIQ_API_KEY")).toBeNull();
   });
 
-  test("production requires email delivery and the trusted proxies", () => {
+  test("production requires email delivery, the trusted proxies and sign-in through auth", () => {
     const production = { ...BASE, NODE_ENV: "production" };
     expect(() => loadConfig(production)).toThrow(/RESEND_API_KEY: required in production/);
     expect(() => loadConfig(production)).toThrow(/TRUSTED_PROXIES: required in production/);
+    expect(() => loadConfig(production)).toThrow(/SIGNIN_KEY: required in production/);
     expect(() => loadConfig({ ...BASE, RESEND_API_KEY: "re_test" })).toThrow(
       /HASHINET_SUPPORT_INBOX: required with RESEND_API_KEY/,
     );
@@ -78,9 +86,33 @@ describe("loadConfig", () => {
       R2_ACCESS_KEY_ID: "key",
       R2_SECRET_ACCESS_KEY: "secret",
       TRUSTED_PROXIES: "10.0.1.0/24, 10.0.2.5",
+      ...SIGN_IN,
     });
-    expect(config.auth.trustedProxies).toEqual(["10.0.1.0/24", "10.0.2.5"]);
+    expect(config.trustedProxies).toEqual(["10.0.1.0/24", "10.0.2.5"]);
     expect(config.email.supportInbox).toBe("support@example.com");
+    expect(config.signIn).toEqual({
+      serviceUrl: "http://auth_auth-signin:8080",
+      key: "k".repeat(32),
+      issuer: "https://auth.hashikome.com",
+      clientId: "1234567890@hashinet",
+      clientSecret: "s".repeat(32),
+    });
+    // The stand-in for auth is for development only.
+    expect(() => loadConfig({ ...production, SIGNIN_STAND_IN: "true" })).toThrow(
+      /SIGNIN_STAND_IN: never in production/,
+    );
+  });
+
+  test("the sign-in settings go together: all five or none", () => {
+    expect(loadConfig(BASE).signIn).toBeNull();
+    expect(() => loadConfig({ ...BASE, SIGNIN_URL: SIGN_IN.SIGNIN_URL })).toThrow(
+      /SIGNIN_KEY: required with the other sign-in settings/,
+    );
+    expect(
+      loadConfig({ ...BASE, ...SIGN_IN, OIDC_ISSUER: "https://auth.hashikome.com/" }).signIn,
+    ).toMatchObject({
+      issuer: "https://auth.hashikome.com",
+    });
   });
 
   test("the tunnel settings go together, and management must be the platform's address", () => {

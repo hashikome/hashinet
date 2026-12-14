@@ -50,9 +50,9 @@ describe("HTTP wide events", () => {
     ]);
 
     from = records.length;
-    await c.request("POST", "/api/auth/request-password-reset", { email: "m@example.com" });
+    await c.request("POST", "/api/auth/reset/request", { email: "m@example.com" });
     expect((await eventsSince(from, 1))[0]).toMatchObject({
-      "http.route": "/api/auth/request-password-reset",
+      "http.route": "/api/auth/reset/request",
       "http.status_code": 200,
     });
 

@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { withdrawPasswordLinks } from "../../../src/core/auth/passwords.js";
 import { DEFAULT_PACKAGES } from "../../../src/platform/bootstrap/bootstrap.js";
 import { onSalePackages } from "../../../src/venues/packages/on-sale.js";
 import {
+  acceptInvitation,
   browser,
   type Client,
   enrollAuthenticatorFor,
-  signInWithPassword,
+  finishSignIn,
+  givePassword,
+  invitationTokenFor,
+  TEST_PASSWORD,
   useApi,
 } from "../api.js";
 import { useTestDatabase } from "../harness.js";
@@ -23,20 +26,6 @@ async function staff(role: "admin" | "manager" | "operator" = "admin"): Promise<
   return c;
 }
 
-/** The token from the newest invitation sent to `to`, waiting briefly: it is sent in the background. */
-async function tokenFor(to: string, after = 0): Promise<string> {
-  for (let i = 0; i < 100; i++) {
-    const found = api.email.sent
-      .slice(after)
-      .reverse()
-      .find((m) => m.to === to && /#token=/.test(m.text));
-    const token = found?.text.match(/#token=([A-Za-z0-9_-]+)/)?.[1];
-    if (token) return token;
-    await Bun.sleep(20);
-  }
-  throw new Error(`no invitation reached ${to}`);
-}
-
 const ACCEPT = {
   person: { name: "Baraka Mollel", phone: "0754 300 118" },
   business: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema, Kigamboni" },
@@ -49,10 +38,12 @@ async function defaults(): Promise<void> {
   });
 }
 
+const preview = (token: string) =>
+  browser(api).request("POST", "/api/auth/invitation/preview", { token });
+
 describe("inviting a business", () => {
-  test("HashiNet's admin invites by email; nothing is created but the invitation", async () => {
+  test("auth invites the address; HashiNet keeps the invitation and nothing else", async () => {
     const c = await staff();
-    const before = api.email.sent.length;
     const issued = await c.request("POST", "/api/invitations/businesses", {
       email: " Baraka@Example.com ",
     });
@@ -65,9 +56,12 @@ describe("inviting a business", () => {
         invitedBy: "admin",
       },
     });
-    const token = await tokenFor("baraka@example.com", before);
+    // Auth sent the link, which names auth's ID for the person; HashiNet keeps that ID.
+    const token = invitationTokenFor(api, "baraka@example.com");
     const row = await t.db.invitation.findFirstOrThrow();
-    expect(row.tokenDigest).not.toBe(token);
+    expect(token.startsWith(`${row.subject}.`)).toBe(true);
+    // No email of HashiNet's own: invitations don't count against its share (ADR-0019).
+    expect(api.email.sent.filter((m) => m.to === "baraka@example.com")).toEqual([]);
     expect(await t.db.business.count()).toBe(0);
     expect(await t.db.user.count({ where: { email: "baraka@example.com" } })).toBe(0);
     expect((await t.db.auditLog.findMany()).map((a) => a.action)).toContain("invitation.issue");
@@ -92,9 +86,8 @@ describe("inviting a business", () => {
 describe("lapsed invitations", () => {
   test("stay listed 30 days to be sent again, then drop out; only a waiting one is accepted", async () => {
     const c = await staff();
-    const before = api.email.sent.length;
     await c.request("POST", "/api/invitations/businesses", { email: "late@example.com" });
-    const token = await tokenFor("late@example.com", before);
+    const token = invitationTokenFor(api, "late@example.com");
     const lapse = (daysAgo: number) =>
       t.db.invitation.updateMany({
         where: { email: "late@example.com" },
@@ -109,8 +102,9 @@ describe("lapsed invitations", () => {
 
     await lapse(2);
     expect(await listed()).toMatchObject([{ state: "lapsed" }]);
-    // A lapsed link is never accepted.
-    const late = await browser(api).request("POST", "/api/invitations/accept/business", {
+    // A lapsed invitation is never accepted, and nothing is spent trying.
+    expect((await preview(token)).status).toBe(404);
+    const late = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
     });
@@ -130,30 +124,38 @@ describe("lapsed invitations", () => {
 });
 
 describe("accepting an invitation to start a business", () => {
-  test("creates the person, business, venue, packages and owner, then the owner signs in", async () => {
+  test("a password set up, then the person, business, venue, packages and owner, signed in", async () => {
     await defaults();
     const c = await staff();
-    const before = api.email.sent.length;
     await c.request("POST", "/api/invitations/businesses", { email: "baraka@example.com" });
-    const token = await tokenFor("baraka@example.com", before);
-    const guest = browser(api);
+    const token = invitationTokenFor(api, "baraka@example.com");
+    const owner = browser(api);
+    expect((await preview(token)).body).toMatchObject({
+      email: "baraka@example.com",
+      kind: "business_owner",
+    });
 
-    const preview = await guest.request("POST", "/api/invitations/accept/preview", { token });
-    expect(preview.body).toMatchObject({ email: "baraka@example.com", kind: "business_owner" });
-
-    const accepted = await guest.request("POST", "/api/invitations/accept/business", {
+    // The answers are kept until the person has a way in; nothing exists before then.
+    const accepted = await owner.request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
     });
-    expect(accepted.status).toBe(201);
-    const { email, signInToken } = accepted.body as { email: string; signInToken: unknown };
-    expect(email).toBe("baraka@example.com");
-    if (typeof signInToken !== "string") throw new Error("no sign-in token");
-    // Accepting signs nobody in.
-    expect((await guest.request("GET", "/api/me")).status).toBe(401);
+    expect(accepted.body).toMatchObject({ step: "set-up", email: "baraka@example.com" });
+    expect(await t.db.business.count()).toBe(0);
+    const signedIn = await finishSignIn(
+      owner,
+      await owner.request("POST", "/api/auth/setup/password", {
+        password: "bahari beach password",
+      }),
+    );
+    expect(signedIn).toMatchObject({ status: 200, body: { goTo: "/" } });
 
     const user = await t.db.user.findUniqueOrThrow({ where: { email: "baraka@example.com" } });
-    expect(user).toMatchObject({ name: "Baraka Mollel", phone: "+255754300118" });
+    expect(user).toMatchObject({
+      name: "Baraka Mollel",
+      phone: "+255754300118",
+      hasPassword: true,
+    });
     const business = await t.db.business.findFirstOrThrow({ include: { venues: true } });
     expect(business).toMatchObject({ name: "Bahari Beach Bar", region: "Dar es Salaam" });
     expect(business.venues).toHaveLength(1);
@@ -192,89 +194,92 @@ describe("accepting an invitation to start a business", () => {
     });
 
     // The same link works once.
-    const again = await guest.request("POST", "/api/invitations/accept/business", {
+    const again = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
     });
     expect(again.status).toBe(404);
     expect(await t.db.business.count()).toBe(1);
 
-    // The link proved the address, so the owner chooses a password with the token the browser was
-    // handed, once, and signs in with it into their own business, getting set up (ADR-0018, 5).
-    const owner = browser(api);
-    const chosen = { token: signInToken, newPassword: "bahari beach password" };
-    expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
-    expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(400);
-    // The token worked once, either way: a password chosen with it ends its passkey sign-in.
-    const late = await browser(api).request("POST", "/api/auth/invitation/sign-in", {
-      token: signInToken,
-    });
-    expect(late.status).toBe(400);
-    expect(
-      (await signInWithPassword(owner, "baraka@example.com", "bahari beach password")).status,
-    ).toBe(200);
-    // A first password is no change to warn about: no "changed" email.
-    await Bun.sleep(100);
-    const toBaraka = api.email.sent.filter((m) => m.to === "baraka@example.com");
-    expect(toBaraka.some((m) => /password was changed/.test(m.subject))).toBe(false);
-    expect((await owner.request("GET", "/api/me")).body).toMatchObject({
+    // A password alone: the owner gets set up, with nothing sellable yet (ADR-0011, 9).
+    const me = await owner.request("GET", "/api/me");
+    expect(me.body).toMatchObject({
       active: { role: "owner", business: { name: "Bahari Beach Bar" }, access: "setup" },
       protection: { required: true, passkeys: 0, setupEndsAt: expect.any(String) },
     });
-    // Getting set up, nothing sellable is offered yet.
-    const capabilities = (
-      (await owner.request("GET", "/api/me")).body as {
-        active: { capabilities: string[] };
-      }
-    ).active.capabilities;
+    const { capabilities } = (me.body as { active: { capabilities: string[] } }).active;
     expect(capabilities).toContain("package.manage");
     expect(capabilities).not.toContain("voucher.print");
   });
 
-  test("a replaced, revoked, expired or unknown link is not found", async () => {
+  test("a passkey as the first way in signs in with it, and HashiNet records it", async () => {
+    await defaults();
     const c = await staff();
-    let before = api.email.sent.length;
+    await c.request("POST", "/api/invitations/businesses", { email: "rehema@example.com" });
+    const owner = browser(api);
+    const token = invitationTokenFor(api, "rehema@example.com");
+    await owner.request("POST", "/api/auth/invitation/accept", { token, ...ACCEPT });
+    const begun = await owner.request("POST", "/api/auth/setup/passkey/begin");
+    expect(begun.body).toMatchObject({
+      step: "set-up",
+      passkey: { challenge: expect.any(String) },
+    });
+    const finished = await owner.request("POST", "/api/auth/setup/passkey/finish", {
+      credential: { id: "rehema-phone", type: "public-key" },
+      name: "Rehema's phone",
+    });
+    expect((await finishSignIn(owner, finished)).status).toBe(200);
+    const user = await t.db.user.findUniqueOrThrow({ where: { email: "rehema@example.com" } });
+    expect(user).toMatchObject({ passkeyCount: 1, hasPassword: false });
+    expect(await t.db.passkey.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
+      name: "Rehema's phone",
+      credentialId: "rehema-phone",
+    });
+    expect(await t.db.session.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
+      signedInWith: "passkey",
+    });
+    expect((await owner.request("GET", "/api/me")).body).toMatchObject({
+      active: { access: "full" },
+    });
+  });
+
+  test("a revoked, expired or unknown link is not found; a replaced code is auth's to refuse", async () => {
+    const c = await staff();
     await c.request("POST", "/api/invitations/businesses", { email: "a@example.com" });
-    const first = await tokenFor("a@example.com", before);
-    before = api.email.sent.length;
+    const first = invitationTokenFor(api, "a@example.com");
     const second = (
       (await c.request("POST", "/api/invitations/businesses", { email: "a@example.com" })).body as {
         invitation: { id: string };
       }
     ).invitation;
-    const replacement = await tokenFor("a@example.com", before);
-    const guest = browser(api);
-    const preview = (token: string) =>
-      guest.request("POST", "/api/invitations/accept/preview", { token });
-    expect((await preview(first)).status).toBe(404);
+    const replacement = invitationTokenFor(api, "a@example.com");
     expect((await preview(replacement)).status).toBe(200);
-
-    before = api.email.sent.length;
-    expect((await c.request("POST", `/api/invitations/${second.id}/resend`)).status).toBe(200);
-    const resent = await tokenFor("a@example.com", before);
-    expect((await preview(replacement)).status).toBe(404);
-    expect((await preview(resent)).status).toBe(200);
+    // The first link's code was replaced: auth refuses it when it is used.
+    const stale = await browser(api).request("POST", "/api/auth/invitation/accept", {
+      token: first,
+      ...ACCEPT,
+    });
+    expect(stale).toMatchObject({ status: 400, body: { code: "WRONG_CODE" } });
 
     expect((await c.request("DELETE", `/api/invitations/${second.id}`)).status).toBe(204);
-    expect((await preview(resent)).status).toBe(404);
+    expect((await preview(replacement)).status).toBe(404);
 
-    before = api.email.sent.length;
     await c.request("POST", "/api/invitations/businesses", { email: "late@example.com" });
-    const late = await tokenFor("late@example.com", before);
+    const late = invitationTokenFor(api, "late@example.com");
     await t.db.invitation.updateMany({
       where: { email: "late@example.com" },
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
     expect((await preview(late)).status).toBe(404);
-    expect((await preview("x".repeat(43))).status).toBe(404);
+    expect((await preview("123.unknown")).status).toBe(404);
+    expect((await preview("not a token")).status).toBe(400);
   });
 
-  test("the owner's mobile number and the places are checked", async () => {
+  test("the owner's mobile number and the places are checked before anything is spent", async () => {
     const c = await staff();
-    const before = api.email.sent.length;
     await c.request("POST", "/api/invitations/businesses", { email: "b@example.com" });
-    const token = await tokenFor("b@example.com", before);
-    const refused = await browser(api).request("POST", "/api/invitations/accept/business", {
+    const token = invitationTokenFor(api, "b@example.com");
+    const refused = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
       person: { name: "B", phone: "12345" },
@@ -284,146 +289,130 @@ describe("accepting an invitation to start a business", () => {
     expect(Object.keys((refused.body as { details: Record<string, string> }).details)).toEqual(
       expect.arrayContaining(["person.phone", "venue.region"]),
     );
-    expect(await t.db.business.count()).toBe(0);
+    // The link still works.
+    expect((await acceptInvitation(browser(api), token, ACCEPT)).status).toBe(200);
   });
 
-  test("someone already on HashiNet keeps one identity and gains a workspace", async () => {
+  test("an invitation revoked while the person sets up their way in signs them in to nothing", async () => {
     const c = await staff();
-    const before = api.email.sent.length;
+    const issued = await c.request("POST", "/api/invitations/businesses", {
+      email: "r@example.com",
+    });
+    const { id } = (issued.body as { invitation: { id: string } }).invitation;
+    const person = browser(api);
+    const token = invitationTokenFor(api, "r@example.com");
+    await person.request("POST", "/api/auth/invitation/accept", { token, ...ACCEPT });
+    expect((await c.request("DELETE", `/api/invitations/${id}`)).status).toBe(204);
+    const done = await person.request("POST", "/api/auth/setup/password", {
+      password: TEST_PASSWORD,
+    });
+    expect(await finishSignIn(person, done)).toMatchObject({
+      status: 403,
+      body: { problem: "invitation" },
+    });
+    expect((await person.request("GET", "/api/me")).status).toBe(401);
+    expect(await t.db.business.count()).toBe(0);
+  });
+});
+
+describe("someone who already has an account", () => {
+  test("signs in by the invitation's link and accepts it there, gaining a workspace", async () => {
+    await defaults();
+    const c = await staff();
     await c.request("POST", "/api/invitations/businesses", { email: "admin@example.com" });
-    const token = await tokenFor("admin@example.com", before);
-    const accepted = await browser(api).request("POST", "/api/invitations/accept/business", {
-      token,
+    // Auth sent a sign-in link with `?invite=`, not a set-up link.
+    expect([...api.auth.sent].reverse().find((m) => m.to === "admin@example.com")?.kind).toBe(
+      "invite-existing",
+    );
+    const admin = browser(api);
+    await admin.request("POST", "/api/auth/start", { invite: "from-the-link" });
+    await admin.request("POST", "/api/auth/identify", { email: "admin@example.com" });
+    const otp = api.auth.accountOf("admin@example.com")?.totpSecret ?? "";
+    await admin.request("POST", "/api/auth/password", { password: TEST_PASSWORD });
+    const { totpCode } = await import("../../../src/core/auth/stand-in.js");
+    const signedIn = await finishSignIn(
+      admin,
+      await admin.request("POST", "/api/auth/totp", { code: totpCode(otp) }),
+    );
+    expect(signedIn).toMatchObject({ status: 200, body: { goTo: "/invite" } });
+
+    const mine = await admin.request("GET", "/api/invitations/mine");
+    expect(mine.body).toMatchObject([{ kind: "business_owner" }]);
+    const [invitation] = mine.body as { id: string }[];
+    const accepted = await admin.request("POST", `/api/invitations/${invitation?.id}/accept`, {
       ...ACCEPT,
       business: { ...ACCEPT.business, name: "Paul's home" },
     });
-    expect(accepted.status).toBe(201);
-    // They already have a password, so they sign in with it: no token to choose another.
-    expect(accepted.body).toMatchObject({ signInToken: null });
+    expect(accepted.status).toBe(200);
     expect(await t.db.user.count({ where: { email: "admin@example.com" } })).toBe(1);
     const memberships = await t.db.membership.findMany({
       where: { user: { email: "admin@example.com" } },
     });
     expect(memberships.map((m) => m.role).sort()).toEqual(["admin", "owner"]);
+    expect(((await admin.request("GET", "/api/invitations/mine")).body as unknown[]).length).toBe(
+      0,
+    );
   });
-});
 
-describe("an invitation's first sign-in, to create a passkey", () => {
-  test("its token signs the browser in once, at the lowest level; a reset link's never does", async () => {
-    await defaults();
-    const c = await staff();
-    const before = api.email.sent.length;
-    await c.request("POST", "/api/invitations/businesses", { email: "baraka@example.com" });
-    const token = await tokenFor("baraka@example.com", before);
-    const accepted = await browser(api).request("POST", "/api/invitations/accept/business", {
-      token,
-      ...ACCEPT,
+  test("someone with only an invitation waiting signs in to accept it, and nothing more", async () => {
+    await businessMember(t.db, { email: "owner@example.com", name: "Owner", role: "owner" });
+    const ownerC = browser(api);
+    await enrollAuthenticatorFor(api, ownerC, "owner@example.com");
+    // Asha had an account and left every team; she is invited back.
+    await platformMember(t.db, { email: "asha@example.com", name: "Asha", role: "operator" });
+    await givePassword(api, "asha@example.com");
+    await t.db.membership.updateMany({
+      where: { user: { email: "asha@example.com" } },
+      data: { status: "removed" },
     });
-    const { signInToken } = accepted.body as { signInToken: unknown };
-    if (typeof signInToken !== "string") throw new Error("no sign-in token");
-
-    // A reset link emailed to the same person is not an invitation: it signs nobody in.
-    const asked = api.email.sent.length;
-    await browser(api).request("POST", "/api/auth/request-password-reset", {
-      email: "baraka@example.com",
+    const invited = await ownerC.request("POST", "/api/team/invitations", {
+      email: "asha@example.com",
+      role: "business_manager",
+      venueIds: [],
     });
-    const reset = await api.email.resetTokenFor("baraka@example.com", asked);
-    const refused = browser(api);
+    expect(invited.status).toBe(201);
+    const asha = browser(api);
+    await asha.request("POST", "/api/auth/start", {});
+    await asha.request("POST", "/api/auth/identify", { email: "asha@example.com" });
+    const signedIn = await finishSignIn(
+      asha,
+      await asha.request("POST", "/api/auth/password", { password: TEST_PASSWORD }),
+    );
+    expect(signedIn).toMatchObject({ status: 200, body: { goTo: "/invite" } });
+    expect((await asha.request("GET", "/api/me")).status).toBe(401);
+    const [invitation] = (await asha.request("GET", "/api/invitations/mine")).body as {
+      id: string;
+    }[];
     expect(
-      (await refused.request("POST", "/api/auth/invitation/sign-in", { token: reset })).status,
-    ).toBe(400);
-    expect((await refused.request("GET", "/api/me")).status).toBe(401);
-
-    // The invitation's token signs in, once, as weakly as a password does, until a passkey proves it.
-    const owner = browser(api);
-    const signedIn = await owner.request("POST", "/api/auth/invitation/sign-in", {
-      token: signInToken,
+      (
+        await asha.request("POST", `/api/invitations/${invitation?.id}/accept`, {
+          person: { name: "Asha" },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await asha.request("GET", "/api/me")).body).toMatchObject({
+      active: { role: "business_manager" },
     });
-    expect(signedIn.status).toBe(200);
-    expect((await owner.request("GET", "/api/me")).status).toBe(200);
-    const user = await t.db.user.findUniqueOrThrow({ where: { email: "baraka@example.com" } });
-    expect(await t.db.session.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
-      signedInWith: "password",
-      provedAt: null,
-    });
-    const again = await browser(api).request("POST", "/api/auth/invitation/sign-in", {
-      token: signInToken,
-    });
-    expect(again.status).toBe(400);
-
-    // A passkey prompt cancelled there leaves the password: the same token still chooses one, which
-    // signs that session out, as every password reset does.
-    const chosen = { token: signInToken, newPassword: "bahari beach password" };
-    expect((await owner.request("POST", "/api/auth/reset-password", chosen)).status).toBe(200);
-    expect((await owner.request("GET", "/api/me")).status).toBe(401);
-  });
-  /** Invites `email` to start a business and accepts it, as a new person would. */
-  async function accepted(c: Client, email: string, business = "Bahari Beach Bar") {
-    const before = api.email.sent.length;
-    await c.request("POST", "/api/invitations/businesses", { email });
-    const token = await tokenFor(email, before);
-    const reply = await browser(api).request("POST", "/api/invitations/accept/business", {
-      token,
-      ...ACCEPT,
-      business: { ...ACCEPT.business, name: business },
-    });
-    expect(reply.status).toBe(201);
-    return (reply.body as { signInToken: string | null }).signInToken;
-  }
-
-  test("a passkey withdraws the person's waiting password link, and no one else's", async () => {
-    await defaults();
-    const c = await staff();
-    const baraka = await accepted(c, "baraka@example.com");
-    const rehema = await accepted(c, "rehema@example.com", "Kona Coffee");
-    if (baraka === null || rehema === null) throw new Error("no sign-in token");
-    const user = await t.db.user.findUniqueOrThrow({ where: { email: "baraka@example.com" } });
-
-    // As the passkey's registration does, for someone with no password.
-    await withdrawPasswordLinks(t.db, user.id);
-    const late = { token: baraka, newPassword: "bahari beach password" };
-    expect((await browser(api).request("POST", "/api/auth/reset-password", late)).status).toBe(400);
-    const other = { token: rehema, newPassword: "kona coffee password" };
-    expect((await browser(api).request("POST", "/api/auth/reset-password", other)).status).toBe(
-      200,
-    );
-
-    // Someone with a password keeps their reset link, and everything else waiting for them.
-    const asked = api.email.sent.length;
-    await browser(api).request("POST", "/api/auth/request-password-reset", {
-      email: "rehema@example.com",
-    });
-    const reset = await api.email.resetTokenFor("rehema@example.com", asked);
-    const rehemaId = (await t.db.user.findUniqueOrThrow({ where: { email: "rehema@example.com" } }))
-      .id;
-    await withdrawPasswordLinks(t.db, rehemaId);
-    const kept = { token: reset, newPassword: "kona coffee password two" };
-    expect((await browser(api).request("POST", "/api/auth/reset-password", kept)).status).toBe(200);
   });
 
-  test("never past an authenticator app: no token for it, and no sign-in with one", async () => {
-    await defaults();
-    const c = await staff();
-    const token = await accepted(c, "baraka@example.com");
-    if (token === null) throw new Error("no sign-in token");
-    // Someone with only the app, no password or passkey (it follows only a password sign-in).
-    await t.db.user.update({
-      where: { email: "baraka@example.com" },
-      data: { twoFactorEnabled: true },
+  test("someone with no team and no invitation gets no session, and auth's is ended", async () => {
+    await platformMember(t.db, { email: "gone@example.com", name: "Gone", role: "operator" });
+    await givePassword(api, "gone@example.com");
+    await t.db.membership.updateMany({
+      where: { user: { email: "gone@example.com" } },
+      data: { status: "removed" },
     });
-    const refused = browser(api);
-    expect((await refused.request("POST", "/api/auth/invitation/sign-in", { token })).status).toBe(
-      400,
-    );
-    expect((await refused.request("GET", "/api/me")).status).toBe(401);
-    // A second invitation hands them no token: they choose a password, then give the app's code.
-    expect(await accepted(c, "baraka@example.com", "Bahari Two")).toBeNull();
-  });
-
-  test("a token is taken from the request body only, never from the address", async () => {
-    const reply = await browser(api).request("POST", "/api/auth/reset-password?token=anything", {
-      newPassword: "a long enough password",
+    const c = browser(api);
+    await c.request("POST", "/api/auth/start", {});
+    await c.request("POST", "/api/auth/identify", { email: "gone@example.com" });
+    const done = await c.request("POST", "/api/auth/password", { password: TEST_PASSWORD });
+    const session = (done.body as { goTo: string }).goTo;
+    expect(session).toContain("/api/auth/callback");
+    expect(await finishSignIn(c, done)).toMatchObject({
+      status: 403,
+      body: { problem: "no-access" },
     });
-    expect(reply.status).toBe(400);
+    expect((await c.request("GET", "/api/me")).status).toBe(401);
+    expect(await t.db.session.count()).toBe(0);
   });
 });

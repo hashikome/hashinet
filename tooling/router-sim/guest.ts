@@ -1,10 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { DEV_PASSWORD, standInSubject } from "../../apps/api/src/core/auth/stand-in.js";
 import type { PrismaClient } from "../../apps/api/src/core/database/client.js";
 import { closeConnection, connectToRouter } from "../../apps/api/src/network/mikrotik/mikrotik.js";
 import { toRows } from "../../apps/api/src/network/provisioning/ros-client.js";
-import { bootstrapPlatform } from "../../apps/api/src/platform/bootstrap/bootstrap.js";
 import { generateCode } from "../../apps/api/src/sales/vouchers/voucher-codes.js";
 import { delegateToHub, ensureSimDatabase, managementUrl, simServices, tunneled } from "./setup.ts";
 import {
@@ -168,7 +168,6 @@ export async function guestRun(): Promise<void> {
  */
 export async function startApi(
   state: SimState,
-  stableAuth = false,
   fakeProviders = true,
 ): Promise<ReturnType<typeof Bun.spawn>> {
   const api = Bun.spawn(["bun", "apps/api/src/entrypoint.ts"], {
@@ -188,10 +187,8 @@ export async function startApi(
       ENCRYPTION_KEY: state.encryptionKey ?? "",
       // Derived like the auth secret, so a PIN given out survives a restart of the demo.
       PIN_KEY: createHash("sha256").update(`pin:${state.encryptionKey}`).digest("hex"),
-      // The demo's sign-ins and authenticators outlive a restart.
-      BETTER_AUTH_SECRET: stableAuth
-        ? createHash("sha256").update(`auth:${state.encryptionKey}`).digest("hex")
-        : randomBytes(32).toString("hex"),
+      // Signing in without auth: the in-memory stand-in (every address, the development password).
+      SIGNIN_STAND_IN: "true",
       ROUTER_MANAGEMENT_URL: managementUrl(state),
       MIKROTIK_CONNECT_TIMEOUT: "30",
       ...(process.env.PORTAL_ORIGIN ? { PORTAL_ORIGIN: process.env.PORTAL_ORIGIN } : {}),
@@ -207,24 +204,6 @@ export async function startApi(
   }
   api.kill();
   throw new Error("The API did not start");
-}
-
-/** A reset link in the API's outbox (there is no real email in development). */
-const RESET_LINK = /\S+\/reset-password#token=\S+/;
-
-/** The latest password-reset link the API wrote to the outbox, to choose a password with. */
-export function latestResetLink(): void {
-  const outbox = join(ROOT, "data", "email");
-  const newest = readdirSync(outbox)
-    .filter((name) => name.endsWith(".txt"))
-    .map((name) => ({ name, time: statSync(join(outbox, name)).mtimeMs }))
-    .sort((a, b) => b.time - a.time)
-    .map(({ name }) => readFileSync(join(outbox, name), "utf8"))
-    .find((text) => RESET_LINK.test(text));
-  console.log(
-    newest?.match(RESET_LINK)?.[0] ??
-      "No link yet: on the sign-in page, choose Use your password, then Forgot your password?",
-  );
 }
 
 /**
@@ -244,7 +223,19 @@ export async function demo(): Promise<void> {
 
   const services = await simServices();
   const email = "admin@example.com";
-  await bootstrapPlatform(services.db, { email, name: "Demo Admin" });
+  // The platform's admin, known to the API's stand-in for auth by the same ID.
+  const admin =
+    (await services.db.user.findUnique({ where: { email } })) ??
+    (await services.db.user.create({
+      data: { subject: standInSubject(email), email, name: "Demo Admin", hasPassword: true },
+    }));
+  if (
+    !(await services.db.membership.findFirst({ where: { userId: admin.id, scope: "platform" } }))
+  ) {
+    await services.db.membership.create({
+      data: { userId: admin.id, scope: "platform", role: "admin" },
+    });
+  }
   const code = await issueVoucher(services.db, services.router.venueId, 60);
 
   // Test runs leave a package each; a guest should see what a venue would really sell.
@@ -266,7 +257,7 @@ export async function demo(): Promise<void> {
   }
 
   // `demo payments` adds the stand-in providers; by default it is what launches: selling at the counter.
-  const api = await startApi(state, true, args[0] === "payments");
+  const api = await startApi(state, args[0] === "payments");
   const web = Bun.spawn(["bun", "run", "--filter", "@hashinet/web", "dev"], {
     cwd: ROOT,
     stdout: "ignore",
@@ -327,8 +318,7 @@ export async function demo(): Promise<void> {
 HashiNet is running. Stop with Ctrl-C.
 
   Admin    http://localhost:3006
-           Sign in as ${email}: Use your password, then Forgot your password? the first time,
-           and open the emailed link from: bun run router-sim link
+           Sign in as ${email} with the password ${DEV_PASSWORD} (the stand-in for auth)
   Guest    http://localhost:3006/join#${fragment}
            A voucher to try: ${code}
 `);

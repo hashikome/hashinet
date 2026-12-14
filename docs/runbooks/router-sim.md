@@ -86,8 +86,10 @@ Accounting-Responses among the accepts.
 ```bash
 bun run router-sim reset && bun run router-sim bootstrap && bun run router-sim setup   # once
 bun run router-sim demo          # starts everything and prints the links
-bun run router-sim link          # the latest emailed reset link, to choose a password
 ```
+
+The demo's API signs people in through the in-memory stand-in for auth (`SIGNIN_STAND_IN`): the
+admin it prints signs in with the development password.
 
 `demo` runs router 1, its guest VM, the API on the sim database and the web on port 3006, in LAN
 mode (router 1 bootstrapped without `--tunnel`). The guest link puts your browser in the guest's place, naming the VM's MAC and IP. Sign-ins

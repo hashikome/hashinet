@@ -1,3 +1,4 @@
+import type { SignInService } from "../../core/auth/sign-in-service.js";
 import type { PrismaClient } from "../../core/database/client.js";
 
 /** The packages every new business starts with (ADR-0011, 10), in the order they are shown. */
@@ -7,46 +8,54 @@ export const DEFAULT_PACKAGES = [
   { name: "1 week", durationMinutes: 10080, deviceLimit: 2, priceTsh: "7000" },
 ] as const;
 
-export interface PlatformAdmin {
-  email: string;
-  name: string;
-}
-
 export interface BootstrapResult {
-  admin: "created" | "exists";
+  admin: "invited" | "exists";
   defaultPackages: "created" | "exist";
 }
 
+/** The bootstrap's own visitor, as the sign-in service's limits count it. */
+const OPERATOR = { ip: "127.0.0.1", agent: "hashinet platform:bootstrap" };
+
 /**
- * What a fresh database needs before anyone can be invited: the platform's admin and the
- * default packages. Safe to repeat: an existing admin or set of defaults is left alone. Nothing
- * else is created; businesses, venues and people come only from invitations (ADR-0011).
- * The admin protects their sign-in from Account and security at first sign-in.
+ * What a fresh database needs before anyone can be invited: the platform's admin and the default
+ * packages. The admin is invited like everyone (ADR-0019): auth's sign-in service emails the link,
+ * and the admin sets up a way in and names themselves on HashiNet's invitation page. Safe to repeat:
+ * with an admin already, nothing is sent; with only an invitation, it is sent again. Nothing else is
+ * created; businesses, venues and people come only from invitations (ADR-0011).
  */
 export async function bootstrapPlatform(
   db: PrismaClient,
-  input: PlatformAdmin,
+  signIn: SignInService,
+  input: { email: string },
 ): Promise<BootstrapResult> {
   const email = input.email.trim().toLowerCase();
-  const name = input.name.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("A valid email is required.");
-  if (name === "") throw new Error("A name is required.");
 
+  const existing = await db.membership.findFirst({
+    where: { scope: "platform", role: "admin", status: "active" },
+  });
+  const sent =
+    existing === null
+      ? await signIn.invite(OPERATOR, { email, team: "HashiNet's team", as: "its admin" })
+      : null;
   return db.$transaction(async (tx) => {
-    const existing = await tx.membership.findFirst({
-      where: { scope: "platform", role: "admin", status: "active" },
-    });
     let admin: BootstrapResult["admin"] = "exists";
-    if (existing === null) {
-      const user =
-        (await tx.user.findUnique({ where: { email } })) ??
-        (await tx.user.create({
-          data: { id: Bun.randomUUIDv7(), email, name, emailVerified: true },
-        }));
-      await tx.membership.create({
-        data: { userId: user.id, scope: "platform", role: "admin" },
+    if (sent !== null) {
+      const now = new Date();
+      await tx.invitation.updateMany({
+        where: { scope: "platform", role: "admin", acceptedAt: null, revokedAt: null },
+        data: { revokedAt: now },
       });
-      admin = "created";
+      await tx.invitation.create({
+        data: {
+          email,
+          scope: "platform",
+          role: "admin",
+          subject: sent.sub,
+          expiresAt: new Date(now.getTime() + sent.expiresIn * 1000),
+        },
+      });
+      admin = "invited";
     }
 
     let defaultPackages: BootstrapResult["defaultPackages"] = "exist";

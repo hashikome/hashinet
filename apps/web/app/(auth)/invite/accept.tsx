@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  type AcceptBusinessInvitation,
-  type AcceptedInvitation,
-  type InvitationPreview,
-  REGIONS,
-  type Region,
-} from "@hashinet/types";
+import { type InvitationPreview, REGIONS, type Region } from "@hashinet/types";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
 import { ChooseSignIn } from "@/components/people/choose-sign-in";
@@ -41,15 +35,27 @@ const STEP_OF: Record<string, number> = {
   "venue.area": 2,
 };
 
+/** One of the signed-in person's invitations still waiting. */
+type Waiting = InvitationPreview & { id: string };
+
 /**
  * Accepting an invitation (prototype `inviteAccept`, `teamJoin`). To start a business: you, the
- * business and its first venue, saved only at the end. To join a team: the name. Then how the person
- * will sign in, a passkey first or a password instead, as the link proved their address (ADR-0018, 5).
- * The token is in the link's fragment and goes to the API in a request body, never in an address.
+ * business and its first venue. To join a team: the name. Then how the person will sign in, a passkey
+ * first or a password instead, set up through auth's sign-in service (ADR-0019); the answers are
+ * applied once they are signed in. The link's token (`?token=`, as auth writes it) is read once, then
+ * taken out of the address, and goes to the API in a request body.
+ *
+ * Someone who already has an account comes here signed in (from auth's sign-in link, or with no team
+ * yet): their invitations waiting are listed to accept, and a business's still asks its three steps.
  */
 export function AcceptInvitation() {
   const [token, setToken] = useState<string | null>(null);
   const [invite, setInvite] = useState<InvitationPreview | null>(null);
+  /** Signed in: the invitations waiting, and the one being accepted. */
+  const [waiting, setWaiting] = useState<Waiting[] | null>(null);
+  const [chosen, setChosen] = useState<Waiting | null>(null);
+  /** The business's steps are done: next, how the owner will sign in. */
+  const [ready, setReady] = useState(false);
   const [gone, setGone] = useState(false);
   const [step, setStep] = useState(0);
   const [v, setV] = useState<Values>({
@@ -65,24 +71,83 @@ export function AcceptInvitation() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<AcceptedInvitation | null>(null);
 
   // Read once: the token then leaves the address bar, so it isn't kept in history or shared by
   // mistake (and React may run this effect twice in development).
-  const read = useRef<string | null | undefined>(undefined);
+  const read = useRef<string | null | false>(false);
   useEffect(() => {
-    if (read.current === undefined) {
-      read.current = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    if (read.current === false) {
+      read.current = new URLSearchParams(window.location.search).get("token");
       window.history.replaceState(null, "", window.location.pathname);
     }
     const found = read.current;
-    if (!found) return setGone(true);
+    if (!found) {
+      // No link: someone signed in, with invitations waiting; signed out, sign-in comes first.
+      api
+        .get<Waiting[]>("/api/invitations/mine")
+        .then(setWaiting)
+        .catch((err) => {
+          if (err instanceof ApiRequestError && err.status === 401) {
+            window.location.assign("/sign-in?next=%2Finvite");
+          } else setGone(true);
+        });
+      return;
+    }
     setToken(found);
     api
-      .post<InvitationPreview>("/api/invitations/accept/preview", { token: found })
+      .post<InvitationPreview>("/api/auth/invitation/preview", { token: found })
       .then(setInvite)
       .catch(() => setGone(true));
   }, []);
+
+  /** The answers to send, from what was typed. */
+  const businessAnswers = () => ({
+    person: { name: v.name, phone: v.phone },
+    business: { name: v.business, region: v.businessRegion as Region, area: v.businessArea },
+    venue: {
+      name: v.venue,
+      region: (v.same ? v.businessRegion : v.venueRegion) as Region,
+      area: v.same ? v.businessArea : v.venueArea,
+    },
+  });
+
+  /** A refusal of the answers opens the step that holds the first field refused. */
+  function refused(err: unknown) {
+    if (err instanceof ApiRequestError && err.details) {
+      const found = Object.fromEntries(
+        Object.entries(err.details).map(([k, m]) => [k, `This ${m}.`]),
+      );
+      setErrors(found);
+      setReady(false);
+      setStep(Math.min(...Object.keys(found).map((k) => STEP_OF[k] ?? step)));
+    } else if (err instanceof ApiRequestError && err.status === 404) {
+      setGone(true);
+    } else setErrors({ form: messageOf(err) });
+  }
+
+  /** Hands the link and the answers to the API, which asks auth to accept the invitation. */
+  async function acceptLink(answers: object): Promise<boolean> {
+    try {
+      await api.post("/api/auth/invitation/accept", { token, ...answers });
+      return true;
+    } catch (err) {
+      refused(err);
+      return false;
+    }
+  }
+
+  /** Signed in: accepts one invitation waiting, then opens HashiNet. */
+  async function acceptWaiting(id: string, answers: object) {
+    setBusy(true);
+    try {
+      await api.post(`/api/invitations/${id}/accept`, answers);
+      window.location.assign("/");
+    } catch (err) {
+      refused(err);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const set = (key: keyof Values) => (e: { target: { value: string } }) =>
     setV((now) => ({ ...now, [key]: e.target.value }));
@@ -122,36 +187,8 @@ export function AcceptInvitation() {
       if (step === 1 && !v.venue) setV((now) => ({ ...now, venue: now.business }));
       return setStep(step + 1);
     }
-    if (!token) return;
-    setBusy(true);
-    try {
-      const body: AcceptBusinessInvitation = {
-        token,
-        person: { name: v.name, phone: v.phone },
-        business: { name: v.business, region: v.businessRegion as Region, area: v.businessArea },
-        venue: {
-          name: v.venue,
-          region: (v.same ? v.businessRegion : v.venueRegion) as Region,
-          area: v.same ? v.businessArea : v.venueArea,
-        },
-      };
-      // The business exists now: whatever happens next, the owner goes on from the sign-in page,
-      // never by accepting twice.
-      setCreated(await api.post<AcceptedInvitation>("/api/invitations/accept/business", body));
-    } catch (err) {
-      if (err instanceof ApiRequestError && err.details) {
-        const found = Object.fromEntries(
-          Object.entries(err.details).map(([k, m]) => [k, `This ${m}.`]),
-        );
-        setErrors(found);
-        const first = Math.min(...Object.keys(found).map((k) => STEP_OF[k] ?? step));
-        setStep(first);
-      } else if (err instanceof ApiRequestError && err.status === 404) {
-        setGone(true);
-      } else setErrors({ form: messageOf(err) });
-    } finally {
-      setBusy(false);
-    }
+    if (chosen) return acceptWaiting(chosen.id, businessAnswers());
+    setReady(true);
   }
 
   if (gone) {
@@ -168,29 +205,65 @@ export function AcceptInvitation() {
       </AuthFrame>
     );
   }
+  if (waiting !== null && chosen === null) {
+    return (
+      <AuthFrame>
+        <h1>Your invitations</h1>
+        {waiting.length === 0 ? (
+          <>
+            <p className="lead">
+              There&apos;s no invitation waiting for you. Ask whoever invited you to send it again.
+            </p>
+            <a className="btn primary big" href="/">
+              Open HashiNet
+            </a>
+          </>
+        ) : (
+          <ul className="invites">
+            {waiting.map((w) => {
+              const role = w.role === null ? "" : ROLE_NAME[w.role].toLowerCase();
+              const team =
+                w.kind === "platform_member" ? "HashiNet" : (w.businessName ?? "a business");
+              return (
+                <li key={w.id}>
+                  <p className="lead">
+                    {w.kind === "business_owner"
+                      ? "HashiNet invited you to run a business on HashiNet."
+                      : `${team}'s team, as ${/^[aeio]/.test(role) ? "an" : "a"} ${role}.`}
+                  </p>
+                  <button
+                    className="btn primary big"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      if (w.kind !== "business_owner") return void acceptWaiting(w.id, {});
+                      setChosen(w);
+                      setInvite(w);
+                    }}
+                  >
+                    {w.kind === "business_owner" ? "Set up the business" : `Join ${team}'s team`}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {errors.form ? (
+          <p className="danger" role="alert">
+            {errors.form}
+          </p>
+        ) : null}
+      </AuthFrame>
+    );
+  }
   if (!invite) return <AuthFrame>{null}</AuthFrame>;
 
   const member = invite.kind === "platform_member" || invite.kind === "business_member";
   const team =
     invite.kind === "platform_member" ? "HashiNet" : (invite.businessName ?? "the business");
-  // Someone already on HashiNet signs in as they always do: no passkey offered, no password asked.
-  if (created && created.signInToken === null) {
-    return (
-      <AuthFrame>
-        <h1>Sign in to carry on</h1>
-        <p className="lead">
-          {member ? `You're on ${team}'s team.` : `${v.business} is created.`} Sign in as{" "}
-          <b>{created.email}</b>, with your passkey or your password.
-        </p>
-        <a className="btn primary big" href="/sign-in">
-          Sign in
-        </a>
-      </AuthFrame>
-    );
-  }
 
   // Joining a team, HashiNet's or a business's, is one screen: the name, then how to sign in.
-  if (member) {
+  if (member && token) {
     const role = invite.role === null ? "" : ROLE_NAME[invite.role].toLowerCase();
     return (
       <AuthFrame>
@@ -204,26 +277,13 @@ export function AcceptInvitation() {
           }
           email={invite.email}
           submitWords="Join the team"
-          token={async () => {
-            if (created) return created.signInToken;
+          accept={async () => {
             if (!v.name.trim()) {
               setErrors({ "person.name": "Your name is required." });
               return false;
             }
-            if (!token) return false;
             setErrors({});
-            try {
-              const accepted = await api.post<AcceptedInvitation>(
-                "/api/invitations/accept/member",
-                { token, person: { name: v.name } },
-              );
-              setCreated(accepted);
-              return accepted.signInToken;
-            } catch (err) {
-              if (err instanceof ApiRequestError && err.status === 404) setGone(true);
-              else setErrors({ "person.name": messageOf(err) });
-              return false;
-            }
+            return acceptLink({ person: { name: v.name } });
           }}
         >
           <div className="field">
@@ -233,7 +293,6 @@ export function AcceptInvitation() {
               className="input"
               autoComplete="name"
               value={v.name}
-              disabled={created !== null}
               onChange={(e) => setV((now) => ({ ...now, name: e.target.value }))}
               aria-invalid={errors["person.name"] ? true : undefined}
               aria-describedby={errors["person.name"] ? "inv-n-note" : undefined}
@@ -252,21 +311,22 @@ export function AcceptInvitation() {
     );
   }
 
-  // A business's invitation ends, once the business exists, with how its owner will sign in.
-  if (created) {
-    const signInToken = created.signInToken;
+  // A business's invitation ends, once its steps are done, with how its owner will sign in; the
+  // business is created when they are signed in.
+  if (ready && token) {
     return (
       <AuthFrame>
         <ChooseSignIn
           title="Choose how you'll sign in"
           lead={
             <>
-              {v.business} is created. You&apos;ll sign in as <b>{created.email}</b>.
+              Last step: {v.business} is created once you&apos;re signed in, as{" "}
+              <b>{invite.email}</b>.
             </>
           }
-          email={created.email}
-          submitWords="Save and sign in"
-          token={async () => signInToken}
+          email={invite.email}
+          submitWords="Create business and sign in"
+          accept={() => acceptLink(businessAnswers())}
         >
           {null}
         </ChooseSignIn>
@@ -448,7 +508,7 @@ export function AcceptInvitation() {
         ) : null}
         <div className="inv-nav">
           <button className="btn primary" type="submit" disabled={busy}>
-            {step === STEPS.length - 1 ? "Create business" : "Continue"}
+            {step === STEPS.length - 1 && chosen ? "Create business" : "Continue"}
           </button>
         </div>
       </form>

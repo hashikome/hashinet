@@ -1,29 +1,18 @@
-import {
-  type AcceptedInvitation,
-  type InvitationPreview,
-  type InvitationRecord,
-  REGIONS,
-} from "@hashinet/types";
-import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { type InvitationPreview, type InvitationRecord, REGIONS } from "@hashinet/types";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
-import { type Auth, BETTER_AUTH } from "../../core/auth/create-auth.js";
-import { firstSignInToken } from "../../core/auth/passwords.js";
-import type { AppConfig } from "../../core/config/config.js";
-import { APP_CONFIG } from "../../core/config/config.module.js";
+import type { Visitor } from "../../core/auth/sign-in-service.js";
+import type { PrismaClient } from "../../core/database/client.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
-import type { EmailMessage } from "../../core/email/email-sender.js";
-import { letterheadOf } from "../../core/email/layout.js";
-import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { oneLine } from "../../core/http/validation.js";
+import { oneLine, parseInput } from "../../core/http/validation.js";
 import { normalizeTzPhone } from "../../core/phone.js";
 import { copyToBusiness, copyToVenue } from "../../guest/portal/copy-down.js";
 import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing-settings.js";
 import { OnboardingService } from "../../platform/onboarding/onboarding.service.js";
-import { businessInvitationEmail } from "./invitation-emails.js";
-import { digestOf, INVITATION_HOURS, newInvitationToken } from "./invitation-token.js";
+import { InvitationSender } from "./invitation-sender.js";
 
 const line = (max: number) => oneLine(max).min(1, "is required");
 
@@ -34,13 +23,16 @@ export const inviteBusinessInput = z.object({
 
 const place = { region: z.enum(REGIONS), area: line(160) };
 
-export const acceptMemberInput = z.object({
-  token: z.string().min(20).max(100),
+/** An invitation link's token, as auth wrote it: `<auth's ID for the person>.<code>`. */
+export const linkToken = z.string().regex(/^\d{1,32}\.[^\s.]{1,64}$/, "isn't a link HashiNet sent");
+
+const acceptMemberInput = z.object({
+  token: linkToken,
   person: z.object({ name: line(160) }),
 });
 
 export const acceptBusinessInput = z.object({
-  token: z.string().min(20).max(100),
+  token: linkToken,
   person: z.object({
     name: line(160),
     phone: z
@@ -55,26 +47,38 @@ export const acceptBusinessInput = z.object({
 /** A new business's packages start at this speed; the owner changes it per package. */
 const STARTING_DOWNLOAD_MBPS = 10;
 
-const invitationGone = () =>
+export const invitationGone = () =>
   new NotFoundException(
     apiError("INVITATION_NOT_FOUND", "This invitation has expired, been used, or was replaced."),
   );
 
+/** What accepting an invitation applies once the person is signed in. */
+export type AcceptAnswers =
+  | { kind: "member"; person: { name: string } }
+  | {
+      kind: "business";
+      person: { name: string; phone: string };
+      business: z.infer<typeof acceptBusinessInput>["business"];
+      venue: z.infer<typeof acceptBusinessInput>["venue"];
+    };
+
+type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
+
 /**
- * Invitations are the only way in (ADR-0011): issuing one creates nothing but the invitation,
- * its token's digest, the email and the audit row; accepting creates the person, the business,
- * its first venue, its packages and the owner's membership, in one transaction.
+ * Invitations are the only way in (ADR-0011). Issuing one asks auth to invite the address
+ * (`InvitationSender`, which emails the link) and records the invitation with auth's ID for the
+ * person and the audit row. Accepting comes after the person has a way in and is signed in
+ * (ADR-0019): it creates their membership, or the business, its first venue, its packages and the
+ * owner's membership, in the sign-in's transaction.
  */
 @Injectable()
 export class InvitationsService {
   constructor(
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly mail: ProductMail,
+    private readonly sender: InvitationSender,
     private readonly onboarding: OnboardingService,
     private readonly billing: BillingSettings,
-    @Inject(BETTER_AUTH) private readonly auth: Auth,
   ) {}
 
   /** The invitations to start a business still listed (waiting, or lately lapsed), newest first. */
@@ -88,9 +92,16 @@ export class InvitationsService {
   }
 
   /** Invites someone to start a business. A listed invitation to the same email is replaced. */
-  async inviteBusiness(staff: Principal, email: string): Promise<InvitationRecord> {
-    const send = await this.mail.reserve({ businessId: null });
-    const { token, digest } = newInvitationToken();
+  async inviteBusiness(
+    staff: Principal,
+    visitor: Visitor,
+    email: string,
+  ): Promise<InvitationRecord> {
+    const sent = await this.sender.send(visitor, email, {
+      team: null,
+      role: "owner",
+      businessId: null,
+    });
     const row = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
         where: { ...listed(), email, scope: "business", role: "owner", businessId: null },
@@ -101,9 +112,9 @@ export class InvitationsService {
           email,
           scope: "business",
           role: "owner",
-          tokenDigest: digest,
+          subject: sent.subject,
           invitedById: staff.membershipId,
-          expiresAt: new Date(Date.now() + INVITATION_HOURS * 3600_000),
+          expiresAt: sent.expiresAt,
         },
       });
       await this.audit.record(
@@ -118,28 +129,27 @@ export class InvitationsService {
       );
       return created;
     });
-    await this.send(send, email, token);
     const [record] = (await this.listedBusinesses()).filter((r) => r.id === row.id);
     if (!record) throw invitationGone();
     return record;
   }
 
-  /** Sends a pending invitation again, with a new link; the old link stops working. */
-  async resend(staff: Principal, id: string): Promise<InvitationRecord> {
+  /** Sends a pending invitation again, with a new link and 72 hours. */
+  async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
     // Waiting, or lapsed in the last 30 days: sending it again gives it a new link and 72 hours.
     const current = await this.db.invitation.findFirst({
       where: { id, ...listed(), ...NEW_BUSINESS },
     });
     if (!current) throw invitationGone();
-    const send = await this.mail.reserve({ businessId: null });
-    const { token, digest } = newInvitationToken();
+    const sent = await this.sender.send(visitor, current.email, {
+      team: null,
+      role: "owner",
+      businessId: null,
+    });
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
         where: { id },
-        data: {
-          tokenDigest: digest,
-          expiresAt: new Date(Date.now() + INVITATION_HOURS * 3600_000),
-        },
+        data: { subject: sent.subject, expiresAt: sent.expiresAt },
       });
       await this.audit.record(
         staff,
@@ -152,7 +162,6 @@ export class InvitationsService {
         tx,
       );
     });
-    await this.send(send, current.email, token);
     const [record] = (await this.listedBusinesses()).filter((r) => r.id === id);
     if (!record) throw invitationGone();
     return record;
@@ -178,237 +187,235 @@ export class InvitationsService {
     });
   }
 
+  /**
+   * The newest pending invitation whose link this is, by auth's ID for the person in the link's
+   * token; null when there is none. The code in the token is auth's to check, when it is accepted.
+   */
+  async ofLink(token: string) {
+    const subject = token.slice(0, token.indexOf("."));
+    return this.db.invitation.findFirst({
+      where: { subject, ...pending() },
+      include: { business: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
   /** What the invitation page shows first: whom it is for, as what, and until when. Nothing else. */
   async preview(token: string): Promise<InvitationPreview> {
-    const row = await this.db.invitation.findFirst({
-      where: { tokenDigest: digestOf(token), ...pending() },
-      include: { business: { select: { name: true } } },
-    });
+    const row = await this.ofLink(token);
     if (!row) throw invitationGone();
-    const expiresAt = row.expiresAt.toISOString();
-    if (row.scope === "platform") {
-      return {
-        email: row.email,
-        kind: "platform_member",
-        role: row.role,
-        businessName: null,
-        expiresAt,
-      };
-    }
-    if (row.business !== null) {
-      return {
-        email: row.email,
-        kind: "business_member",
-        role: row.role,
-        businessName: row.business.name,
-        expiresAt,
-      };
-    }
-    if (row.role !== "owner") throw invitationGone();
-    return { email: row.email, kind: "business_owner", role: null, businessName: null, expiresAt };
+    return previewOf(row);
   }
 
-  /**
-   * Accepts an invitation to a team, HashiNet's or a business's, in one transaction: the token is
-   * claimed first; the person is found or created, and their membership in that workspace made or
-   * given back, with the invitation's venues for a venue role (those the business still has). It
-   * never signs anyone in; someone with no password yet is handed a token to choose one.
-   */
-  async acceptMember(input: z.infer<typeof acceptMemberInput>): Promise<AcceptedInvitation> {
-    const accepted = await this.db.$transaction(async (tx) => {
-      const now = new Date();
-      const digest = digestOf(input.token);
-      const claimed = await tx.invitation.updateMany({
-        where: {
-          tokenDigest: digest,
-          ...pending(now),
-          OR: [{ scope: "platform" }, { scope: "business", businessId: { not: null } }],
-        },
-        data: { acceptedAt: now },
-      });
-      if (claimed.count === 0) throw invitationGone();
-      const invitation = await tx.invitation.findUniqueOrThrow({ where: { tokenDigest: digest } });
-      const user =
-        (await tx.user.findUnique({ where: { email: invitation.email } })) ??
-        (await tx.user.create({
-          data: {
-            id: Bun.randomUUIDv7(),
-            email: invitation.email,
-            name: input.person.name,
-            emailVerified: true,
-          },
-        }));
-      const where = {
-        userId: user.id,
-        scope: invitation.scope,
-        businessId: invitation.businessId,
-      };
-      // One membership per person in a workspace: someone removed earlier is given it back.
-      const existing = await tx.membership.findFirst({ where });
-      const membership = existing
-        ? await tx.membership.update({
-            where: { id: existing.id },
-            data: { role: invitation.role, status: "active" },
-          })
-        : await tx.membership.create({ data: { ...where, role: invitation.role } });
-      const venues =
-        invitation.businessId === null
-          ? []
-          : await tx.venue.findMany({
-              where: { id: { in: invitation.venueIds }, businessId: invitation.businessId },
-              select: { id: true },
-            });
-      await tx.membershipVenue.deleteMany({ where: { membershipId: membership.id } });
-      await tx.membershipVenue.createMany({
-        data: venues.map((v) => ({ membershipId: membership.id, venueId: v.id })),
-      });
-      await this.audit.record(
-        { membershipId: membership.id, userId: user.id, sessionId: null, signedInWith: null },
-        {
-          action: "invitation.accept",
-          businessId: invitation.businessId,
-          venueId: null,
-          target: { type: "invitation", id: invitation.id },
-          change: { before: {}, after: { role: invitation.role, venues: venues.length } },
-        },
-        tx,
-      );
-      return { email: invitation.email, businessId: invitation.businessId, userId: user.id };
+  /** The signed-in person's invitations still pending, newest first, as the invitation page shows them. */
+  async pendingFor(person: { userId: string }): Promise<(InvitationPreview & { id: string })[]> {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: person.userId } });
+    const rows = await this.db.invitation.findMany({
+      where: { OR: [{ subject: user.subject }, { email: user.email }], ...pending() },
+      include: { business: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
     });
-    return this.withSignInToken(accepted);
-  }
-
-  /**
-   * Accepts an invitation to start a business, in one transaction: the token is claimed first,
-   * so two acceptances of one link never both create a business. It never signs anyone in; someone
-   * with no password yet is handed a token to choose one.
-   */
-  async acceptBusiness(input: z.infer<typeof acceptBusinessInput>): Promise<AcceptedInvitation> {
-    const { terms } = await this.billing.get();
-    const accepted = await this.db.$transaction(async (tx) => {
-      const now = new Date();
-      const digest = digestOf(input.token);
-      const claimed = await tx.invitation.updateMany({
-        where: {
-          tokenDigest: digest,
-          ...pending(now),
-          scope: "business",
-          role: "owner",
-          businessId: null,
-        },
-        data: { acceptedAt: now },
-      });
-      if (claimed.count === 0) throw invitationGone();
-      const invitation = await tx.invitation.findUniqueOrThrow({ where: { tokenDigest: digest } });
-
-      const existing = await tx.user.findUnique({ where: { email: invitation.email } });
-      const user = existing
-        ? await tx.user.update({
-            where: { id: existing.id },
-            data: { phone: existing.phone ?? input.person.phone },
-          })
-        : await tx.user.create({
-            data: {
-              id: Bun.randomUUIDv7(),
-              email: invitation.email,
-              name: input.person.name,
-              phone: input.person.phone,
-              emailVerified: true,
-            },
-          });
-
-      const business = await tx.business.create({
-        data: {
-          name: input.business.name,
-          region: input.business.region,
-          area: input.business.area,
-          // Its own copy of the fee terms as they stand (ADR-0013, 3).
-          ...feeTermsColumns(terms),
-          venues: { create: { ...input.venue } },
-        },
-        include: { venues: true },
-      });
-      const venue = business.venues[0];
-      if (!venue) throw new ConflictException(apiError("CONFLICT", "The venue was not created."));
-      // Its portal starts as the platform's new businesses do, and its first venue's from it.
-      await copyToBusiness(tx, business.id);
-      await copyToVenue(tx, venue.id, business.id);
-      await this.onboarding.begin(venue.id, tx);
-
-      // A new business starts with the platform's default packages, sold at every venue
-      // (ADR-0011, 10); a later change to the defaults never reaches it.
-      const defaults = await tx.platformDefaultPackage.findMany({ orderBy: { position: "asc" } });
-      for (const d of defaults) {
-        await tx.package.create({
-          data: {
-            businessId: business.id,
-            name: d.name,
-            durationMinutes: d.durationMinutes,
-            deviceLimit: d.deviceLimit,
-            priceTsh: d.priceTsh,
-            downloadSpeedMbps: STARTING_DOWNLOAD_MBPS,
-          },
-        });
+    return rows.flatMap((row) => {
+      try {
+        return [{ id: row.id, ...previewOf(row) }];
+      } catch {
+        return [];
       }
-
-      const membership = await tx.membership.create({
-        data: { userId: user.id, scope: "business", businessId: business.id, role: "owner" },
-      });
-      // Accepting comes before any session: the person signs in next.
-      const actor = {
-        membershipId: membership.id,
-        userId: user.id,
-        sessionId: null,
-        signedInWith: null,
-      };
-      await this.audit.record(
-        actor,
-        {
-          action: "invitation.accept",
-          businessId: business.id,
-          venueId: null,
-          target: { type: "invitation", id: invitation.id },
-        },
-        tx,
-      );
-      await this.audit.record(
-        actor,
-        {
-          action: "business.create",
-          businessId: business.id,
-          venueId: null,
-          target: { type: "business", id: business.id },
-          change: { before: {}, after: { venues: 1, packages: defaults.length } },
-        },
-        tx,
-      );
-      return { email: invitation.email, businessId: business.id, userId: user.id };
     });
-    return this.withSignInToken(accepted);
   }
 
-  /** The answer to an acceptance: after it commits, a first sign-in token for whoever is new. */
-  private async withSignInToken(accepted: {
-    email: string;
-    businessId: string | null;
-    userId: string;
-  }): Promise<AcceptedInvitation> {
+  /** What an invitation asks for before it is accepted, checked for its kind. */
+  answersFor(
+    invitation: { scope: string; role: string; businessId: string | null },
+    body: unknown,
+  ): AcceptAnswers {
+    if (
+      invitation.scope === "business" &&
+      invitation.role === "owner" &&
+      invitation.businessId === null
+    ) {
+      const input = parseInput(acceptBusinessInput.omit({ token: true }), body);
+      return { kind: "business", ...input };
+    }
+    return { kind: "member", ...parseInput(acceptMemberInput.omit({ token: true }), body) };
+  }
+
+  /**
+   * Accepts an invitation for someone signed in, in the given transaction: the invitation is claimed
+   * first, so it is accepted once. A member's invitation makes or gives back their membership in that
+   * workspace, with the invitation's venues for a venue role (those the business still has); one to
+   * start a business creates it, its first venue, its packages and the owner's membership.
+   */
+  async accept(
+    tx: Tx,
+    invitationId: string,
+    user: { id: string; email: string; subject: string },
+    answers: AcceptAnswers,
+  ): Promise<{ businessId: string | null }> {
+    const now = new Date();
+    const claimed = await tx.invitation.updateMany({
+      where: {
+        id: invitationId,
+        OR: [{ subject: user.subject }, { email: user.email }],
+        ...pending(now),
+      },
+      data: { acceptedAt: now },
+    });
+    if (claimed.count === 0) throw invitationGone();
+    const invitation = await tx.invitation.findUniqueOrThrow({ where: { id: invitationId } });
+    const startsBusiness =
+      invitation.scope === "business" &&
+      invitation.role === "owner" &&
+      invitation.businessId === null;
+    if (startsBusiness !== (answers.kind === "business")) throw invitationGone();
+    if (answers.kind === "business") {
+      return this.startBusiness(tx, invitation.id, user, answers);
+    }
+    if (invitation.scope === "business" && invitation.businessId === null) throw invitationGone();
+    const where = { userId: user.id, scope: invitation.scope, businessId: invitation.businessId };
+    // One membership per person in a workspace: someone removed earlier is given it back.
+    const existing = await tx.membership.findFirst({ where });
+    const membership = existing
+      ? await tx.membership.update({
+          where: { id: existing.id },
+          data: { role: invitation.role, status: "active" },
+        })
+      : await tx.membership.create({ data: { ...where, role: invitation.role } });
+    const venues =
+      invitation.businessId === null
+        ? []
+        : await tx.venue.findMany({
+            where: { id: { in: invitation.venueIds }, businessId: invitation.businessId },
+            select: { id: true },
+          });
+    await tx.membershipVenue.deleteMany({ where: { membershipId: membership.id } });
+    await tx.membershipVenue.createMany({
+      data: venues.map((v) => ({ membershipId: membership.id, venueId: v.id })),
+    });
+    await this.audit.record(
+      { membershipId: membership.id, userId: user.id, sessionId: null, signedInWith: null },
+      {
+        action: "invitation.accept",
+        businessId: invitation.businessId,
+        venueId: null,
+        target: { type: "invitation", id: invitation.id },
+        change: { before: {}, after: { role: invitation.role, venues: venues.length } },
+      },
+      tx,
+    );
+    return { businessId: invitation.businessId };
+  }
+
+  /** The new business, its first venue, its packages and its owner's membership. */
+  private async startBusiness(
+    tx: Tx,
+    invitationId: string,
+    user: { id: string },
+    answers: Extract<AcceptAnswers, { kind: "business" }>,
+  ): Promise<{ businessId: string }> {
+    const { terms } = await this.billing.get();
+    const existing = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
+    if (existing.phone === null) {
+      await tx.user.update({ where: { id: user.id }, data: { phone: answers.person.phone } });
+    }
+    const business = await tx.business.create({
+      data: {
+        name: answers.business.name,
+        region: answers.business.region,
+        area: answers.business.area,
+        // Its own copy of the fee terms as they stand (ADR-0013, 3).
+        ...feeTermsColumns(terms),
+        venues: { create: { ...answers.venue } },
+      },
+      include: { venues: true },
+    });
+    const venue = business.venues[0];
+    if (!venue) throw new ConflictException(apiError("CONFLICT", "The venue was not created."));
+    // Its portal starts as the platform's new businesses do, and its first venue's from it.
+    await copyToBusiness(tx, business.id);
+    await copyToVenue(tx, venue.id, business.id);
+    await this.onboarding.begin(venue.id, tx);
+
+    // A new business starts with the platform's default packages, sold at every venue
+    // (ADR-0011, 10); a later change to the defaults never reaches it.
+    const defaults = await tx.platformDefaultPackage.findMany({ orderBy: { position: "asc" } });
+    for (const d of defaults) {
+      await tx.package.create({
+        data: {
+          businessId: business.id,
+          name: d.name,
+          durationMinutes: d.durationMinutes,
+          deviceLimit: d.deviceLimit,
+          priceTsh: d.priceTsh,
+          downloadSpeedMbps: STARTING_DOWNLOAD_MBPS,
+        },
+      });
+    }
+
+    const membership = await tx.membership.create({
+      data: { userId: user.id, scope: "business", businessId: business.id, role: "owner" },
+    });
+    const actor = {
+      membershipId: membership.id,
+      userId: user.id,
+      sessionId: null,
+      signedInWith: null,
+    };
+    await this.audit.record(
+      actor,
+      {
+        action: "invitation.accept",
+        businessId: business.id,
+        venueId: null,
+        target: { type: "invitation", id: invitationId },
+      },
+      tx,
+    );
+    await this.audit.record(
+      actor,
+      {
+        action: "business.create",
+        businessId: business.id,
+        venueId: null,
+        target: { type: "business", id: business.id },
+        change: { before: {}, after: { venues: 1, packages: defaults.length } },
+      },
+      tx,
+    );
+    return { businessId: business.id };
+  }
+}
+
+/** The invitation page's view of one invitation. */
+function previewOf(row: {
+  email: string;
+  scope: "platform" | "business";
+  role: InvitationRecord["role"];
+  businessId: string | null;
+  business: { name: string } | null;
+  expiresAt: Date;
+}): InvitationPreview {
+  const expiresAt = row.expiresAt.toISOString();
+  if (row.scope === "platform") {
     return {
-      email: accepted.email,
-      businessId: accepted.businessId,
-      signInToken: await firstSignInToken(this.auth, accepted.userId),
+      email: row.email,
+      kind: "platform_member",
+      role: row.role,
+      businessName: null,
+      expiresAt,
     };
   }
-
-  /** Sends the invitation with the email reserved from today's share before it was written. */
-  private async send(
-    send: (message: EmailMessage) => Promise<void>,
-    email: string,
-    token: string,
-  ): Promise<void> {
-    const link = `${this.config.frontendOrigin}/invite#token=${token}`;
-    await send(businessInvitationEmail(email, link, letterheadOf(this.config)));
+  if (row.business !== null) {
+    return {
+      email: row.email,
+      kind: "business_member",
+      role: row.role,
+      businessName: row.business.name,
+      expiresAt,
+    };
   }
+  if (row.role !== "owner") throw invitationGone();
+  return { email: row.email, kind: "business_owner", role: null, businessName: null, expiresAt };
 }
 
 /** An invitation to start a business: the only kind these routes resend or revoke. */
@@ -440,7 +447,7 @@ export function invitationRecordOf(row: {
 }
 
 /** An invitation that can still be accepted. */
-function pending(now = new Date()) {
+export function pending(now = new Date()) {
   return { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } };
 }
 

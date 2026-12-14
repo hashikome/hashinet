@@ -1,7 +1,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { AnalyticsModule } from "./analytics/analytics.module.js";
 import { AuditModule } from "./core/audit/audit.module.js";
-import { AuthModule } from "./core/auth/auth.module.js";
+import { authModule, type SignInOutside } from "./core/auth/auth.module.js";
 import type { AppConfig } from "./core/config/config.js";
 import { configModule } from "./core/config/config.module.js";
 import { DatabaseModule } from "./core/database/database.module.js";
@@ -15,6 +15,7 @@ import { RadiusModule } from "./network/radius/radius.module.js";
 import { RoutersModule } from "./network/routers/routers.module.js";
 import { AccountModule } from "./people/account/account.module.js";
 import { InvitationsModule } from "./people/invitations/invitations.module.js";
+import { SignInModule } from "./people/sign-in/sign-in.module.js";
 import { TeamModule } from "./people/team/team.module.js";
 import { BillingModule } from "./platform/billing/billing.module.js";
 import { BusinessesModule } from "./platform/businesses/businesses.module.js";
@@ -33,7 +34,11 @@ import { VenuesModule } from "./venues/venues/venues.module.js";
 @Module({})
 class AppModule {}
 
-export function appModule(config: AppConfig, email: EmailSender | null): DynamicModule {
+export function appModule(
+  config: AppConfig,
+  email: EmailSender | null,
+  signIn: SignInOutside | null,
+): DynamicModule {
   return {
     module: AppModule,
     imports: [
@@ -43,7 +48,8 @@ export function appModule(config: AppConfig, email: EmailSender | null): Dynamic
       MobileMoneyModule,
       SmsModule,
       AuditModule,
-      AuthModule,
+      authModule(signIn),
+      SignInModule,
       AccountModule,
       InvitationsModule,
       BusinessesModule,

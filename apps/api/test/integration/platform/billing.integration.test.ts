@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { BillingSettingsResponse } from "@hashinet/types";
-import { browser, type Client, enrollAuthenticatorFor, useApi } from "../api.js";
+import {
+  acceptInvitation,
+  browser,
+  type Client,
+  enrollAuthenticatorFor,
+  invitationTokenFor,
+  useApi,
+} from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
 
@@ -13,17 +20,6 @@ async function staff(role: "admin" | "manager" | "operator"): Promise<Client> {
   const c = browser(api);
   await enrollAuthenticatorFor(api, c, email);
   return c;
-}
-
-/** The token from the newest invitation sent to `to`; it is sent in the background. */
-async function tokenFor(to: string): Promise<string> {
-  for (let i = 0; i < 100; i++) {
-    const found = [...api.email.sent].reverse().find((m) => m.to === to && /#token=/.test(m.text));
-    const token = found?.text.match(/#token=([A-Za-z0-9_-]+)/)?.[1];
-    if (token) return token;
-    await Bun.sleep(20);
-  }
-  throw new Error(`no invitation reached ${to}`);
 }
 
 const SETTINGS = {
@@ -101,13 +97,16 @@ describe("fees", () => {
     const admin = await staff("admin");
     await admin.request("PUT", "/api/billing/settings", SETTINGS);
     await admin.request("POST", "/api/invitations/businesses", { email: "baraka@example.com" });
-    const accepted = await browser(api).request("POST", "/api/invitations/accept/business", {
-      token: await tokenFor("baraka@example.com"),
-      person: { name: "Baraka Mollel", phone: "0754 300 118" },
-      business: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema" },
-      venue: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema" },
-    });
-    expect(accepted.status).toBe(201);
+    const accepted = await acceptInvitation(
+      browser(api),
+      invitationTokenFor(api, "baraka@example.com"),
+      {
+        person: { name: "Baraka Mollel", phone: "0754 300 118" },
+        business: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema" },
+        venue: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema" },
+      },
+    );
+    expect(accepted.status).toBe(200);
 
     const added = await t.db.business.findFirstOrThrow({ where: { name: "Bahari Beach Bar" } });
     expect(added).toMatchObject({

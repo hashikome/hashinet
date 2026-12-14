@@ -21,19 +21,15 @@ export function httpWideEvents(): RequestHandler {
 
 function routeOf(request: Request): string {
   const pattern: unknown = request.route?.path;
-  if (typeof pattern === "string") return `${request.baseUrl}${pattern}`;
-  const path = request.path;
-  // The sign-in routes are a fixed list (auth-http.ts), so their paths carry no values.
-  return path.startsWith("/api/auth/") ? path : "unmatched";
+  return typeof pattern === "string" ? `${request.baseUrl}${pattern}` : "unmatched";
 }
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 /**
  * Refuses a cookie-carrying write from any origin but the web's. Session cookies go with a
- * cross-site form post that needs no preflight, so CORS alone does not stop one; Better Auth
- * checks its own routes, and this checks the rest. Requests without cookies (routers, the
- * portal's own calls) are not affected.
+ * cross-site form post that needs no preflight, so CORS alone does not stop one. Requests without
+ * cookies (routers, the portal's own calls) are not affected.
  */
 export function requireTrustedOrigin(origins: readonly string[]): RequestHandler {
   const trusted = new Set(origins);
@@ -42,7 +38,6 @@ export function requireTrustedOrigin(origins: readonly string[]): RequestHandler
     if (
       UNSAFE.has(request.method) &&
       typeof request.headers.cookie === "string" &&
-      !request.path.startsWith("/api/auth/") &&
       (origin === null || !trusted.has(origin))
     ) {
       response.status(403).json(apiError("ORIGIN_NOT_ALLOWED", "This request is not allowed."));

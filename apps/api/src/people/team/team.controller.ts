@@ -1,7 +1,9 @@
 import type { InvitationRecord, TeamList } from "@hashinet/types";
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req } from "@nestjs/common";
+import type { Request } from "express";
 import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
+import { visitorOf } from "../../core/auth/sessions.js";
 import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
 import { changeRoleInput, inviteMemberInput, TeamService } from "./team.service.js";
@@ -21,9 +23,11 @@ export class TeamController {
   @Can("team.manage")
   async invite(
     @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
     @Body() body: unknown,
   ): Promise<{ invitation: InvitationRecord }> {
-    return { invitation: await this.team.invite(staff, parseInput(inviteMemberInput, body)) };
+    const input = parseInput(inviteMemberInput, body);
+    return { invitation: await this.team.invite(staff, visitorOf(request), input) };
   }
 
   @Post("invitations/:id/resend")
@@ -31,9 +35,10 @@ export class TeamController {
   @Can("team.manage")
   async resend(
     @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
     @Param("id", idParam()) id: string,
   ): Promise<{ invitation: InvitationRecord }> {
-    return { invitation: await this.team.resend(staff, id) };
+    return { invitation: await this.team.resend(staff, visitorOf(request), id) };
   }
 
   @Delete("invitations/:id")

@@ -5,7 +5,7 @@ export type Timestamp = string;
 /** Decimal amount in whole or fractional TSH, serialised as a string. */
 export type DecimalString = string;
 
-/** Every error the API answers with (Better Auth's `/api/auth` routes keep their own shape). */
+/** Every error the API answers with. */
 export interface ApiError {
   /** Stable and machine-readable, such as `VALIDATION_FAILED` or `NOT_FOUND`. */
   code: string;
@@ -20,8 +20,14 @@ export const AUDIT_ACTIONS = [
   "membership.role",
   "membership.remove",
   "profile.update",
+  "authenticator.add",
   "authenticator.remove",
-  "authenticator.replace",
+  "passkey.add",
+  "passkey.remove",
+  "password.set",
+  "account.name",
+  "account.email",
+  "account.leave",
   "venue.create",
   "venue.update",
   "venue.delete",
@@ -99,7 +105,7 @@ export type DeniedAction = `${string}.denied`;
  */
 export const AUDIT_KINDS = {
   signin: ["auth.", "session."],
-  security: ["authenticator.", "passkey."],
+  security: ["authenticator.", "passkey.", "password.", "account."],
   people: ["membership.", "invitation.", "team.", "profile."],
   sales: ["voucher.", "sale.", "payment", "billing.", "customer."],
   packages: ["package."],

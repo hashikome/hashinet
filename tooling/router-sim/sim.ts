@@ -205,14 +205,14 @@ export async function simBusinessId(db: PrismaClient): Promise<string> {
           user: {
             create: {
               id: Bun.randomUUIDv7(),
+              subject: "8000000000000000001",
               email: "sim-owner@example.com",
               name: "Sim owner",
-              emailVerified: true,
             },
           },
         },
       })
     ).userId;
-  await db.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+  await db.user.update({ where: { id: userId }, data: { hasAuthenticator: true } });
   return business.id;
 }
