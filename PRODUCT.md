@@ -198,11 +198,12 @@ several venues sees all of them with a venue switcher; a business sees nothing o
 are invited by email, only to roles below the inviter's own: HashiNet's staff from its Team page, a
 business's members from its People page. A business manages its people's memberships (invites,
 roles, removal), never their accounts; every account across the platform is auth's console
-(ADR-0018, 10). Sensitive actions,
+(ADR-0019, 10). Sensitive actions,
 invitations and role changes are audited. HashiNet sends at most 10 of its own emails a day (its share
 of the email account the sign-in service also uses). Invitations may use 6 of them, and one business 3,
 so billing notices always have room; past a limit an invitation is refused, to send again tomorrow, and
-billing notices past the 10 wait for the next day; password resets are never held.
+billing notices past the 10 wait for the next day. The sign-in emails themselves (resets, codes) are
+auth's, never held.
 
 Everything that needs someone is an issue in its workspace's Issues: a router that stopped serving,
 a venue's package, a venue's setup. Someone claims it (or acting first does), releases it, or hands
@@ -314,6 +315,6 @@ Active plan: [build in slices](docs/exec-plans/active/build-in-slices.md).
 HashiNet is in development and built in slices from the approved prototype
 (`prototypes/hearth-design/`), each a complete journey accepted live before the next
 ([build-in-slices](docs/exec-plans/active/build-in-slices.md)): HashiNet's team and onboarding a
-business, then the counter. `hashinet.hashikome.com` runs the build; it has no customers yet. Routers
+business, then the counter. `hashinet.app` runs the build; it has no customers yet. Routers
 are tested on a virtual MikroTik router and virtual phones (`bun run router-sim`); a physical router
 has yet to pass the same tests.

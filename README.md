@@ -11,7 +11,7 @@ disabling access and tracking MAC addresses by hand, sometimes late at night.
 
 > **Status:** in development. The plan is
 > [docs/exec-plans/active/build-in-slices.md](docs/exec-plans/active/build-in-slices.md).
-> The API, the dashboard and the captive portal work together, deployed at `hashinet.hashikome.com`;
+> The API, the dashboard and the captive portal work together, deployed at `hashinet.app`;
 > selling at the counter is the launch workflow, and self-service mobile money and SMS are held
 > until their providers are set up ([PRODUCT.md](PRODUCT.md#5-delivery)).
 

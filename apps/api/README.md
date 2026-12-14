@@ -20,7 +20,9 @@ From the repository root (`bun run verify` runs everything CI runs), or here:
 | `bun run db:seed` | Seeds the prototype's people, businesses and venues (example.com) |
 | `bun run platform:bootstrap --email … --name …` | Makes HashiNet's first admin and the default packages; everyone else arrives by invitation |
 
-Copy the root `.env.example` to `apps/api/.env` and set `ENCRYPTION_KEY` and `BETTER_AUTH_SECRET`.
+Copy the root `.env.example` to `apps/api/.env` and set `ENCRYPTION_KEY`. Sign-in uses the stand-in
+for auth's sign-in service (`SIGNIN_STAND_IN=true`, every address's password `hashinet2026`), or a
+local auth through `SIGNIN_URL`, `SIGNIN_KEY` and `OIDC_*`.
 `ENCRYPTION_KEY` seals router credentials at rest: changing it makes them unreadable.
 
 ## Layout
@@ -28,7 +30,7 @@ Copy the root `.env.example` to `apps/api/.env` and set `ENCRYPTION_KEY` and `BE
 ```
 src/
   entrypoint.ts, main.ts, app.module.ts   telemetry, then the Nest application and its middleware
-  core/       what every area uses, importing none: config, database, auth (Better Auth), http,
+  core/       what every area uses, importing none: config, database, auth (auth's sign-in service), http,
               observability, jobs, crypto, email, health, net, access (the one policy), audit,
               time, records
   people/     account, team, invitations

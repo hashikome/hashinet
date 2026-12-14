@@ -14,7 +14,7 @@ export type SignInMethod = "password" | "authenticator" | "passkey";
 
 /** Who is calling and as what: the session's active membership. Authorization reads only this. */
 export interface Principal {
-  /** The Better Auth session this request belongs to. */
+  /** HashiNet's session this request belongs to. */
   sessionId: string;
   /** How that session signed in; null for one that predates recording it. */
   signedInWith: SignInMethod | null;

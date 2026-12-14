@@ -127,24 +127,3 @@ export interface TeamList {
   /** The roles the reader may invite, give or take away. */
   assignable: MembershipRole[];
 }
-
-/** Accepting an invitation to start a business: three steps, saved only at the last. */
-export interface AcceptBusinessInvitation {
-  token: string;
-  person: { name: string; phone: string };
-  business: { name: string; region: Region; area: string };
-  venue: { name: string; region: Region; area: string };
-}
-
-/** After accepting, the person signs in with a code like everyone; nothing signs them in here. */
-export interface AcceptedInvitation {
-  email: string;
-  /** The new business, for an owner; null for HashiNet's team. */
-  businessId: string | null;
-  /**
-   * For someone new: a one-time token for their first sign-in, spent once, either way: choosing a
-   * password (`POST /api/auth/reset-password`) or a session to create a passkey in
-   * (`POST /api/auth/invitation/sign-in`) (ADR-0018, 5). Null for someone who already signs in.
-   */
-  signInToken: string | null;
-}

@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Sign-in moves to auth's sign-in service, at `hashinet.app`
+  ([ADR-0019](docs/engineering-decisions/0019-sign-in-through-auths-sign-in-service.md), replacing
+  ADR-0018), starting fresh: no people, credentials or sessions are carried over, and production's data
+  is cleaned at the release.
+  - HashiNet's own screens, one API route per step of auth's: an email, then a passkey, or a password
+    then the authenticator app's code for whoever has one; a forgotten password by an emailed link,
+    whose page shows the address it resets before the form. HashiNet's session starts from the OIDC
+    code exchange, bound to the browser that began the sign-in; sign-out ends auth's side too.
+  - Settings › Sign-in and security changes passkeys, the password, the authenticator, the name and
+    the email through auth, within 10 minutes of a passkey, authenticator or invitation sign-in, or
+    after Confirm it's you (the session plus a passkey or the authenticator, or the password then an
+    emailed code). Removing or replacing a way in ends the person's other sessions.
+  - Invitations are sent by auth, naming the business, the role and who invited them (HashiNet's own
+    team names HashiNet); withdrawing one ends its link at auth too. An invitation ends with Create a
+    passkey or Use a password instead; someone already signed in accepts from their account.
+  - Leave HashiNet deletes the person's account, unless they are a business's only owner or the
+    platform's only admin.
+  - Better Auth is removed: its tables (dropped by the migration, which refuses to run while anyone is
+    in `users`), its emails, its reset limits and its packages. Sign-in emails come from auth's mailer,
+    from HashiNet's sender on notify.hashikome.com.
+  - `hashinet.hashikome.com` redirects to `hashinet.app`; development signs in through a stand-in for
+    the service (`SIGNIN_STAND_IN`), refused in production.
+
 - The walkthrough's design findings, built from the prototype:
   - The platform's business picker in the menu ("All businesses", then each): Issues, Venues, Routers,
     Payments, Analytics and the Audit log follow it as the team moves between pages, and lists drop the
@@ -582,4 +605,4 @@
   accounts use `example.com`. The API refuses to start without `ENCRYPTION_KEY`.
 - Decided: email through Resend, BullMQ on Redis for queues, and sign-in from the shared
   Hashikome identity service; on 29 October replaced by sign-in with Better Auth inside HashiFi
-  (ADR-0007, since replaced by [ADR-0018](docs/engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md)).
+  (ADR-0007, since replaced by ADR-0018, then [ADR-0019](docs/engineering-decisions/0019-sign-in-through-auths-sign-in-service.md)).

@@ -2,7 +2,7 @@
 
 Time-bound, device-limited WiFi access sold as vouchers through a captive portal, for a home
 and for venues with their own MikroTik routers. A cloud backend configures the routers,
-issues vouchers and tracks sessions. Public repository (FSL-1.1-ALv2). A first build runs at `hashinet.hashikome.com`, proving
+issues vouchers and tracks sessions. Public repository (FSL-1.1-ALv2). A first build runs at `hashinet.app` (`hashinet.hashikome.com` redirects there), proving
 the release path; businesses, venues and their roles are still prototypes. Renamed from HashiFi on
 11 November 2026 ([ADR-0016](docs/engineering-decisions/0016-the-product-is-hashinet.md)).
 
@@ -64,10 +64,12 @@ access, sign-in, invitations) and [redesign-admin](docs/exec-plans/active/redesi
   (ADR-0002); no `console.log` in application code once M4 lands.
 - Email through Resend. Queues, where needed, are BullMQ on Redis with PostgreSQL
   authoritative.
-- Sign-in is Better Auth inside HashiNet: a passkey, or a password then the authenticator app for whoever
-  has one; email only resets a password ([ADR-0018](docs/engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md));
-  platform staff, owners and managers protect their sign-in with a passkey or the authenticator (ADR-0011). Its tables hold identity and sessions; `memberships` hold
-  each person's role per scope and their venues. Read authorization only from the session's active
+- Sign-in goes through auth's sign-in service, in HashiNet's own screens: a passkey, or a password then
+  the authenticator app for whoever has one
+  ([ADR-0019](docs/engineering-decisions/0019-sign-in-through-auths-sign-in-service.md)); HashiNet's
+  session starts from the OIDC code exchange, and a change to the ways in takes Confirm it's you. Platform
+  staff, owners and managers protect their sign-in with a passkey or the authenticator (ADR-0011). Auth
+  holds identity; `memberships` hold each person's role per scope and their venues. Read authorization only from the session's active
   membership, through the one policy in `apps/api/src/core/access/`.
 - Conventional Commits: `feat(api): ...`, `fix(web): ...`, `docs: ...`, `chore: ...`.
 

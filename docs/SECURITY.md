@@ -2,38 +2,40 @@
 
 ## Access and authorization
 
-Everyone signs in with their email and a passkey, or a password, through Better Auth
-([ADR-0018](engineering-decisions/0018-sign-in-with-a-passkey-or-a-password.md)). There is no
-sign-up: `bun run platform:bootstrap` creates the platform's first admin, who sets a password with
-Forgot your password, and an invitation is the only other way in
-([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)); accepting one hands the
-browser that accepted it, for someone new, one one-time token that either signs it in to create a
-passkey (`POST /api/auth/invitation/sign-in`, a session as weak as a password's until the passkey
-proves it) or sets the first password; never for someone with a password, a passkey or an
-authenticator app, and no reset link's token signs in. Tokens are taken from request bodies only.
-Passwords are 12 to 128 characters, hashed with scrypt; a wrong password and an unknown address get
-the same answer. Password sign-ins are limited to five a minute per client address (resolved
-through `TRUSTED_PROXIES`), and repeated tries are slowed by a rate limit at the infrastructure level
-in front of HashiNet, without locking the account. A reset link goes only to someone with an active
-membership, at most five per person per fifteen minutes, and every caller gets the same answer; it
-lives in the link's fragment, works once for an hour, is stored hashed, and setting the password
-signs the person out everywhere. Every change of password is emailed to the person. Only the Better
-Auth routes HashiNet uses are reachable; sign-up, sign-in links and codes are not.
+Everyone signs in through auth's sign-in service, in HashiNet's own screens, with their email and a
+passkey, or a password then the authenticator app for whoever has one
+([ADR-0019](engineering-decisions/0019-sign-in-through-auths-sign-in-service.md)). Auth holds the
+passwords, authenticator secrets and passkeys, its limits and lockout, and the sign-in emails; HashiNet
+stores none of them. There is no sign-up: `bun run platform:bootstrap` invites the platform's first
+admin through auth, and an invitation is the only other way in
+([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)). No step says whether an
+address has an account.
+
+The API relays each step to the service with HashiNet's key, on HashiNet's own network to it, naming
+the visitor's address (resolved through `TRUSTED_PROXIES`) for auth's limits. A sign-in attempt is a row
+named by an HttpOnly cookie (`hashinet_sign_in`, path `/api/auth`, 15 minutes) holding the service's
+flow, the PKCE verifier and the state, so the browser holds nothing that finishes a sign-in elsewhere.
+The callback takes the attempt by its state only in the browser whose cookie began it, exchanges the
+code at Zitadel with the client secret and the verifier, and verifies the ID token against Zitadel's
+keys. Someone with no active membership and no invitation waiting gets no session, and auth's is ended.
+HashiNet's session cookie (`hashinet_session`, 7 days, renewed as used) is stored only as its SHA-256;
+the session keeps auth's session, to end it at sign-out, and the refresh token, encrypted. A reset
+ends every session the person had. Tokens from links (a reset's, an invitation's) are taken from
+request bodies only, never from an address; the public invitation preview counts misses, 10 per
+address in 15 minutes.
 
 Protection (ADR-0011, 9): HashiNet's team, owners and managers must protect their sign-in with an
 authenticator app or a passkey; a passkey counts only with user verification. Protection is judged
 by the session: one that signed in with a password alone reaches only Account and security (an
 owner or manager may get set up for their first 7 days, without anything sellable). Once someone
-has an authenticator it is asked for at every password sign-in, a reset included, and no device is
-trusted to skip it. Turning it on and replacing it also ask for the password of someone who has
-one. There are no recovery codes: a lost phone means a passkey, and a second factor is replaced only
-by another second factor, never by email. HashiNet has no support tools for accounts: resetting a
-sign-in is auth's console's, once HashiNet moves onto auth (ADR-0018, 10). Changing protection, and adding to protection someone already
-has, need proof, and the session records when and with which factor (`sessions.proved_at`, `proved_with`). Each change accepts only
-some factors (`apps/api/src/core/auth/proof.ts`, ADR-0011 §9): removing a passkey or adding a factor takes
-any, for 2 hours; replacing the authenticator takes its current code, and removing it takes the
-passkey that stays, each given in the last 5 minutes. Registering a factor proves nothing, except a
-person's first protection.
+has an authenticator it is asked for at every password sign-in, a reset included. Changing the ways
+in takes a session that signed in with a passkey, the authenticator or an invitation within the last
+10 minutes, or Confirm it's you, which starts from an ID token refreshed just then (a refused refresh
+signs the person out): the session plus a passkey or the authenticator, or with neither, the password
+then an emailed code. Turning the authenticator off takes a passkey. A change that removes or replaces
+a way in ends the person's other sessions. There are no recovery codes: a lost phone means a passkey,
+and a second factor is replaced only by another second factor or by auth's support, never by email
+(ADR-0019, 10). HashiNet has no support tools for accounts.
 
 Every route requires a session unless it is declared public; the API's access policy
 (`apps/api/src/core/access/policy.ts`) decides what each role may do, from the session's active
@@ -95,7 +97,7 @@ Reviewed 30 October 2026. Everything else requires a staff session.
 | Endpoint | Why public | What protects it |
 | --- | --- | --- |
 | `GET /api/health`, `/api/health/ready` | The platform's checks | Says nothing but up or down |
-| `/api/auth/*` (the routes HashiNet uses) | Signing in | ADR-0018: rate limits, one answer, the rest refused |
+| `/api/auth/*` | Signing in, through auth's sign-in service | ADR-0019: auth's limits by the visitor's address, one answer for every address, the attempt bound to its browser's cookie, link tokens in bodies only |
 | `POST /api/guest/context` | The portal page | Registered router; read-only wording and prices |
 | `POST /api/guest/redeem` | Taking a voucher into use | Attempt limits, a lock on the voucher, its venue, blocked devices, the router seeing the device; the answer carries the switch PIN, so `no-store` |
 | `POST /api/internal/radius` | The tunnel service relays the routers' RADIUS | Reachable through Traefik; the tunnel-peers bearer secret, then the router's own RADIUS secret on the packet |

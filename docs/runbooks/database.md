@@ -36,9 +36,10 @@ before each test (`apps/api/test/integration/harness.ts`). Create the database o
 
 ## Rules the schema enforces
 
-- Sign-in identity is Better Auth's (`users`, `sessions`, `accounts`, `verifications`,
-  `two_factors`, `passkeys`, `rate_limits`); what a person may do is their `memberships`, one per
-  scope (ADR-0011), and a session acts as one of them. Guest devices are `devices`, one per MAC
+- Sign-in identity is auth's (ADR-0019): `users` keep auth's ID for each person (`subject`) and a
+  snapshot of their ways in, `passkeys` the names and dates of theirs, `sessions` HashiNet's own
+  sessions (each token stored as its SHA-256), and `sign_in_attempts` the sign-ins under way; what a
+  person may do is their `memberships`, one per scope (ADR-0011), and a session acts as one of them. Guest devices are `devices`, one per MAC
   address, not people.
 - Voucher codes and prefixes are upper-case and emails lower-case (`CHECK` constraints):
   RouterOS compares hotspot usernames case-sensitively, so input is normalised before lookup.

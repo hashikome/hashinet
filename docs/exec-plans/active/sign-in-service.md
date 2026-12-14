@@ -43,7 +43,8 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   `reset/check` which address its link is for and shows it before the form (a wrong link says so
   first; the address also lets a password manager save the new password under it).
 - [x] (2026-12-14) Remove Better Auth: its tables (the migration, which refuses to run while anyone is in
-  `users`), its code, emails and reset budget, and its packages. ADR-0018 goes when this merges.
+  `users`), its code, emails and reset budget, and its packages. ADR-0018 removed; ADR-0019 carries its
+  lasting rules (7 to 10), and the docs describe the service.
 - [x] (2026-12-14) auth built what HashiNet asked (Paul confirmed): `invitations` answers `sub` and takes
   `team`, `as` and `inviter` (cut to 120, 60 and 80 here); `invitations/revoke` ends a withdrawn
   invitation's link (and a never-set-up account it made). HashiNet sends all three and revokes when it
@@ -55,6 +56,10 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   and after production is cleaned each router is set up again with the new address (Paul, 14 December
   2026). Routers reach the API only through the tunnel (`wg.hashikome.com`, unproxied), and its
   RADIUS relay calls the API through Traefik by `PUBLIC_HOST`, so neither depends on the old name.
+- [x] (2026-12-14) Finish-work: code review fixed in 7b90c0a (a wrong password or code is the person's
+  refusal, not "unavailable"; the callback's relink lookup failing redirects; Confirm it's you keeps the
+  rotated refresh token; the account dialog's authenticator dead ends; "Lost your phone? Use a passkey"
+  starts a new attempt).
 - [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the
   business or venue name, the last payment's amount and date, the paying number's last digits.
 - [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's

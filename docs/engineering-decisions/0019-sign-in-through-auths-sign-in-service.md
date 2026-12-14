@@ -1,14 +1,14 @@
 # ADR-0019: Sign-in through auth's sign-in service, at hashinet.app
 
 Status: accepted, 13 and 14 December 2026, by the owner (relayed by the workspace session on 13 December;
-the domain and the fresh start in this session on 14 December). To be implemented by
-[the sign-in-service ExecPlan](../exec-plans/active/sign-in-service.md); until it lands, sign-in is
-[ADR-0018](0018-sign-in-with-a-passkey-or-a-password.md)'s, which this record then replaces and removes.
+the domain and the fresh start on 14 December). Replaces ADR-0018 (sign-in with a passkey or a password on
+Better Auth inside HashiNet), whose methods and rules it keeps (7 to 10 below). Built by
+[the sign-in-service ExecPlan](../exec-plans/active/sign-in-service.md), released with it.
 
 ## Context
 
-HashiNet signs people in with Better Auth inside its own API (ADR-0018): a passkey, or a password then the
-authenticator app, with email only to reset a password. Every Hashikome product now signs people in the
+HashiNet signed people in with Better Auth inside its own API (ADR-0018): a passkey, or a password then
+the authenticator app, with email only to reset a password. Every Hashikome product now signs people in the
 same way through one service in auth's stack, `auth-signin`, in front of Zitadel (workspace
 `plans/shared-identity/tasks/sign-in-service.md`, the contract). Each product keeps its own screens and
 brand; the service holds the steps around Zitadel's checks and sends the sign-in emails in the product's
@@ -47,13 +47,36 @@ HashiNet has one real person signing in, its owner (14 December 2026): nothing n
 6. **Fresh start:** no people, credentials or sessions are carried over. Better Auth, its tables, its
    emails and HashiNet's password-reset limits are removed in the same change (pre-deployment policy:
    no shim). Production data is wiped only with the owner's explicit go at cutover.
+7. **The ways in** (kept from ADR-0018, and the service's): no self-registration, a person arrives by
+   invitation; after the email, the same choice for every address, so no step says whether an account
+   exists or has a passkey: **a passkey**, which signs in on its own, or **a password**, then the
+   authenticator app's code for anyone who has one. No sign-in by an emailed code or link, no SMS, no
+   third-party sign-in. Email resets a password (a link, never a code; the second factor is still asked
+   after it), confirms an address, and confirms it's someone signed in with a password alone.
+8. **An invitation ends with how the person will sign in:** a passkey first, or a password instead. Auth
+   sends the invitation, naming the business, the role and who invited them (HashiNet's own team names no
+   business); HashiNet keeps the invitation and its answers, and applies them at the callback.
+9. **Protection** is ADR-0011's (9): a role that must protect its sign-in acts only from a session that
+   used a passkey or the authenticator. A change to the ways in takes a session that proved them within
+   10 minutes, or Confirm it's you (4).
+10. **Getting back in is what auth supports; no recovery codes:** codes must be kept somewhere and found
+    years later, which few people manage, and Zitadel offers none. Everything short of losing every second
+    factor is the person's own, in the app: a forgotten password by the emailed link; a lost passkey or
+    authenticator replaced with the other one. For anyone whose sign-in needs a second factor, a second
+    factor is replaced only by another or by auth's support, never by email, or the inbox alone would open
+    the account. Support is the platform's, in auth's console, never a product's.
 
 ## Consequences
 
+- Identity and authorization stay apart: auth holds who a person is and how they sign in; HashiNet's
+  `users` keep auth's `sub`, the person's name and email, and a snapshot of their ways in (whether they
+  have a password and an authenticator, how many passkeys) for the access policy; memberships keep what
+  HashiNet decides.
 - HashiNet stores no passwords, authenticator secrets or passkeys; auth does. It keeps each session's refresh
   token, encrypted, to confirm it's you before a change.
-- Sign-in emails (address confirmation, resets, invitations' accounts) come from auth's mailer in
-  HashiNet's look; they don't count against HashiNet's own daily email share.
+- Sign-in emails (invitations, address confirmation, resets, Confirm it's you codes) come from auth's
+  mailer in HashiNet's look, from HashiNet's `EMAIL_FROM` on notify.hashikome.com with replies to its
+  support inbox; they don't count against HashiNet's own daily email share.
 - HashiNet depends on auth's service being up to sign anyone in; a signed-in session keeps working
   without it until it expires.
 - Auth's support checks for a lost authenticator ask facts HashiNet holds (the venue or organization's

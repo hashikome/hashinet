@@ -18,7 +18,7 @@ command by hand.
 
 ## Confirm
 
-- `https://hashinet.hashikome.com/api/health/ready` answers 200, and `/join` loads.
+- `https://hashinet.app/api/health/ready` answers 200, and `/join` loads.
 - The runtime role has no rights on `_prisma_migrations`.
 - An admin signs in; each router page shows its router serving after its setup.
 

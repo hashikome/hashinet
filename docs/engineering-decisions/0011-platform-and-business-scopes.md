@@ -4,8 +4,8 @@ Status: accepted, 3 November 2026; sign-in protection by role settled on 4 Novem
 top role named admin on 11 November 2026; the 2-hour proof widened to adding a factor on 13 November
 2026; operators' handed-only reach and exclusive moves on 13 November 2026; proof by the factor each change
 accepts on 27 November 2026; a password in place of the email code, and no recovery codes, on
-7 December 2026 (ADR-0018).
-Replaces the admin and manager roles of the earlier ADR-0007; sign-in itself is ADR-0018's.
+7 December 2026; changes confirmed through auth's sign-in service on 14 December 2026 (ADR-0019).
+Replaces the admin and manager roles of the earlier ADR-0007; sign-in itself is ADR-0019's.
 
 ## Context
 
@@ -84,9 +84,9 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
    person rather than a second identity.
 8. **Authorization comes only from the active membership**, decided in one policy in the API: may
    this role take this action in this scope. The web shows what the API returns and never infers access from
-   what it renders (ADR-0003). Better Auth keeps identity and sessions (ADR-0018); memberships hold
-   what HashiFi decides.
-9. **Sign-in protection** (ADR-0018). Every platform role, and business owners and managers, protect
+   what it renders (ADR-0003). Auth keeps identity (ADR-0019) and HashiNet its sessions; memberships
+   hold what HashiNet decides.
+9. **Sign-in protection** (ADR-0019). Every platform role, and business owners and managers, protect
    their sign-in with an authenticator app or a passkey, whichever membership is active: once the
    authenticator is on, their password is always followed by its code, and a passkey signs in on its
    own. Both are set up from Account and security, not during sign-in (7 November 2026). Only a session
@@ -94,24 +94,23 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
    security, so a stolen password, or an email account taken over to reset it, can do no harm. Until a person has one: platform
    staff reach only Account and security; a business's owner or manager can get set up for 7 days
    (onboarding, packages, portal, team), but no venue starts serving and nothing is sold, and after
-   the 7 days only Account and security opens. There are no recovery codes (ADR-0018).
-   Changing protection first asks the person to confirm it's them, so an unlocked device or a stolen
-   session can't move the second factor elsewhere. The session records when it proved itself and with
-   which factor, and each change accepts only some factors (`apps/api/src/core/auth/proof.ts`):
-   - removing a passkey, and adding a passkey or an authenticator for someone already protected: a
-     passkey or a code from the authenticator, for 2 hours, as a sudo mode does;
-   - replacing the authenticator: a code from the current one, given in the last 5 minutes; a
-     passkey alone could swap the app for one an intruder holds;
-   - removing the authenticator, for someone who lost it: the passkey that stays, given in the last
-     5 minutes. Without a passkey, HashiNet's support removes it (ADR-0018, 10).
-   Registering a factor is never a confirmation, except a person's first protection. A new passkey
-   can be tried at once: the device is asked for that passkey alone, and the API marks a passkey used
-   when it signs in or confirms a change.
+   the 7 days only Account and security opens. There are no recovery codes (ADR-0019, 10).
+   Changing the ways in first asks the person to confirm it's them, so an unlocked device or a stolen
+   session can't move the second factor elsewhere: a session that signed in with a passkey, the
+   authenticator or an invitation may change them for 10 minutes; otherwise Confirm it's you, through
+   auth's sign-in service (ADR-0019, 4), with the session plus a passkey or the authenticator, or, with
+   neither, the password then an emailed code. Auth decides what each change takes:
+   - replacing the authenticator: a code from the current one; a passkey alone could swap the app for
+     one an intruder holds;
+   - removing the authenticator, for someone who lost it: a passkey. Without a passkey, auth's support
+     removes it (ADR-0019, 10).
+   A first protection set up from a password session counts as that session's protection. A change
+   that removes or replaces a way in ends the person's other sessions.
    A passkey counts only with user verification (the device unlock: fingerprint, face, PIN, or a
    password manager's unlock): it is requested as required when a passkey is created and when it signs
-   in, and the API rejects any assertion without the user-verified flag (7 November 2026). Business operators sign in
+   in, and any assertion without the user-verified flag is rejected (7 November 2026). Business operators sign in
    with the password alone unless they turn the authenticator on. Anyone may add passkeys. Losing
-   the phone means a passkey, or support's sign-in reset (ADR-0018, 10).
+   the phone means a passkey, or support's sign-in reset (ADR-0019, 10).
 10. **Default packages.** A new business starts with the platform's default packages, which the
     platform admin and managers edit (7 November 2026; a change reaches only businesses added after it): 1 hour for TSh 500, 1 day for TSh 1,500 and 1 week for TSh 7,000. A
     business can change them, add its own, or export them as a CSV file; there is no import, since a

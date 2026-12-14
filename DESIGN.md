@@ -355,7 +355,7 @@ colour. The order: the logo; the day the email is about, over its headline; a le
 linked name (an invoice's number, to Billing) over one line of detail; at most one action, full width
 on a phone; then, above a rule, who it was sent to and why, a note where needed, "Need help? Email
 support" (a mail link to the support inbox, since HashiNet has no public support page), and the
-sign-off: the logo, `https://hashinet.hashikome.com` and the company's copyright line. One-time links
+sign-off: the logo, `https://hashinet.app` and the company's copyright line. One-time links
 (invitations) sit behind the action; Billing is a link on its word. HashiNet's team's own message to an
 owner is quoted, apart from HashiNet's words. Sent from a named sender, never `no-reply`, with replies
 to the support inbox.

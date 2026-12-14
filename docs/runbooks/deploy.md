@@ -6,7 +6,8 @@ is also built into images and released; a docs push releases nothing, so nothing
 A manual run (`workflow_dispatch`) always releases. To make releases manual only, replace `push`
 with `workflow_dispatch` in `.github/workflows/release.yml`.
 
-Production is `hashinet.hashikome.com`, on Hashikome's shared platform. Traefik sends `/api/`, `/ws/`,
+Production is `hashinet.app` (`PUBLIC_HOST`), on Hashikome's shared platform;
+`hashinet.hashikome.com` redirects there, path kept, at Cloudflare. Traefik sends `/api/`, `/ws/`,
 `/webhooks/` and `/portal/hotspot-files/` to `hashinet-api`, and the rest to `hashinet-web`. Where
 it runs and how the platform is operated are kept privately by the platform, not in this repository.
 
@@ -29,16 +30,24 @@ it runs and how the platform is operated are kept privately by the platform, not
   input.
 - A database and roles on the shared PostgreSQL (a migrator and a runtime role), allocated by the
   platform.
-- DNS: `hashinet.hashikome.com` proxied, and the routers' WireGuard endpoint DNS-only, since
-  Cloudflare's proxy does not carry WireGuard.
+- DNS: `hashinet.app` proxied, and the routers' WireGuard endpoint (`wg.hashikome.com`) DNS-only,
+  since Cloudflare's proxy does not carry WireGuard.
+- Sign-in through auth's sign-in service
+  ([ADR-0019](../engineering-decisions/0019-sign-in-through-auths-sign-in-service.md)): the API joins
+  auth's `auth-signin-hashinet` network and calls `SIGNIN_URL` with HashiNet's key
+  (`SIGNIN_KEY_SECRET`), and exchanges sign-in codes with Zitadel (`OIDC_ISSUER`) as its OIDC
+  application (`OIDC_CLIENT_ID`, `SIGNIN_CLIENT_SECRET`). Auth creates the project, the application and
+  the key.
 - Email through Resend, with HashiNet's own Docker secret, from `EMAIL_FROM` (`HashiNet
   <hashinet@notify.hashikome.com>`, a named sender on the verified domain) with replies to
-  `HASHINET_SUPPORT_INBOX` (`support@shikometechnology.com`); both are required inputs.
+  `HASHINET_SUPPORT_INBOX` (`support@shikometechnology.com`); both are required inputs. Sign-in emails
+  (invitations, resets, codes) come from auth's mailer, from the same sender and reply address.
 - Monitors on `/api/health` and `/join`.
 
 The platform's first admin and the default packages are created with
-`bun run platform:bootstrap --email <email> --name <name>` in the API image; it changes nothing on a
-second run.
+`bun run platform:bootstrap --email <email> --name <name>` in the API image: it invites the admin
+through auth's sign-in service, and the admin sets up a passkey or a password from the emailed link. It
+changes nothing on a second run.
 
 Mobile money and SMS need nothing here until their providers exist: add a provider's settings
 (`SNIPPE_*`, `BRIQ_*`) and choose it with `PAYMENTS_PROVIDER` or `SMS_PROVIDER`
@@ -57,7 +66,7 @@ adding or deleting a router needs no shell. On the tunnel it relays the routers'
 (those paths and nothing else) and their RADIUS logins and session reports to `/api/internal/radius`
 ([ADR-0015](../engineering-decisions/0015-voucher-online-limit-through-radius.md)). All three calls
 go to Traefik on the same host, never out through Cloudflare: TLS and the route still name
-`hashinet.hashikome.com`, so the certificate is checked, and a router's login is answered inside the
+`PUBLIC_HOST`, so the certificate is checked, and a router's login is answered inside the
 3 seconds it waits.
 
 The host's firewall is the platform's, not this repository's. When the tunnel connects but routers
