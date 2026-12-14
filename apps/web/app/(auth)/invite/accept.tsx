@@ -303,6 +303,11 @@ export function AcceptInvitation() {
             ) : null}
           </div>
         </ChooseSignIn>
+        {errors.form ? (
+          <p className="danger" role="alert">
+            {errors.form}
+          </p>
+        ) : null}
         <p className="auth-terms auth-rule">
           Not you, or not expecting this? Ignore it: nothing changes unless you join.
         </p>
@@ -324,6 +329,11 @@ export function AcceptInvitation() {
         >
           {null}
         </ChooseSignIn>
+        {errors.form ? (
+          <p className="danger" role="alert">
+            {errors.form}
+          </p>
+        ) : null}
         <p className="auth-terms auth-rule">
           A passkey uses your device&apos;s fingerprint, face or screen lock, so there&apos;s
           nothing to remember.

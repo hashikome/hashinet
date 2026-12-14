@@ -396,6 +396,8 @@ export class SignInStandIn implements SignInService, Oidc {
       this.send({ to: i.email, kind: "invite-existing", value: `invite:${account.sub}` });
       return { sent: true as const, existing: true, expiresIn: 72 * 3600, sub: account.sub };
     }
+    // An invited account has no way in until its person sets one up, even in `open` mode.
+    account.password = null;
     account.invite = randomBytes(8).toString("hex");
     this.send({ to: i.email, kind: "invite", value: `${account.sub}.${account.invite}` });
     return { sent: true as const, existing: false, expiresIn: 72 * 3600, sub: account.sub };
