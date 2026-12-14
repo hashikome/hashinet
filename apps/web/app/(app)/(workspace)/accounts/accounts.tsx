@@ -23,6 +23,12 @@ const waysIn = (a: AccountRecord) =>
     .join(", ")
     .replace(/^./, (c) => c.toUpperCase()) || "Not set up yet";
 
+/** "expires in 3 days", "expires within a day": how long an invitation's link still works. */
+function expiresIn(at: string): string {
+  const days = Math.ceil((new Date(at).getTime() - Date.now()) / 86_400_000);
+  return days <= 1 ? "expires within a day" : `expires in ${days} days`;
+}
+
 /** Where someone works, in a row's line: HashiNet's team first, then each business. */
 const placesOf = (a: AccountRecord) =>
   [...(a.team ? ["HashiNet's team"] : []), ...a.businesses.map((b) => b.business)].join(", ");
@@ -129,7 +135,8 @@ function AccountRow({
   open: boolean;
   onSignOut: (a: AccountRecord) => void;
 }) {
-  const last = a.lastActiveAt ? `last active ${when(a.lastActiveAt)}` : "not signed in yet";
+  // Someone is listed only after their first sign-in; an empty time is one from before it was kept.
+  const last = a.lastActiveAt ? `last active ${when(a.lastActiveAt)}` : "no sign-in recorded";
   const details = `account-${a.id}`;
   return (
     <li className={`acct-row${open ? " open" : ""}`}>
@@ -154,11 +161,7 @@ function AccountRow({
       {open ? (
         <div className="acct-open" id={details}>
           <p className="acct-tags">
-            {a.lastActiveAt ? (
-              <Pill kind="ok">Active</Pill>
-            ) : (
-              <Pill kind="wait">Not signed in yet</Pill>
-            )}
+            <Pill kind="ok">Active</Pill>
             {a.team ? <span className="acct-tag">{ROLE_NAME[a.team]}</span> : null}
             {a.businesses.map((b) => (
               <span className="acct-tag" key={b.businessId}>
@@ -173,7 +176,7 @@ function AccountRow({
                 <Fact label="Name">{a.name}</Fact>
                 <Fact label="Email">{a.email}</Fact>
                 <Fact label="Last active">
-                  {a.lastActiveAt ? when(a.lastActiveAt) : "Not signed in yet"}
+                  {a.lastActiveAt ? when(a.lastActiveAt) : "No sign-in recorded"}
                 </Fact>
               </dl>
             </section>
@@ -244,8 +247,7 @@ function InvitationRow({ i }: { i: AccountInvitation }) {
         <span>
           <b>{i.email}</b>
           <span className="sub">
-            Invited {to} · {i.state === "waiting" ? `expires ${when(i.expiresAt)}` : "lapsed"} ·{" "}
-            {where}
+            Invited {to} · {i.state === "waiting" ? expiresIn(i.expiresAt) : "lapsed"} · {where}
           </span>
         </span>
       </div>
