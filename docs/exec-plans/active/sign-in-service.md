@@ -64,8 +64,9 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   (auth 2a4f06ec1, in the release that takes HashiNet live). Two live accounts can't share an address
   (Zitadel's usernames are unique). To try against the real auth: replacing the authenticator sends
   the current code twice (Confirm it's you, then the switch).
-- [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the
-  business or venue name, the last payment's amount and date, the paying number's last digits.
+- [x] (2026-12-15) Dropped: platform staff's account view showing what auth's support checks for a lost
+  authenticator. Prototyped on Accounts, then the owner: "do we really need it here now that I look at
+  it? I think it's in the way". Support confirms a caller its own way (a call back to the number on file).
 - [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's
   `deploy/dev`, branch `hashinet-signin` 1626cf1ea), in a browser with a virtual authenticator: the
   platform admin invited by `platform:bootstrap` and accepted from auth's email; a password sign-in kept
