@@ -51,7 +51,14 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   `deploy/release.json`, and `PUBLIC_HOST` hashinet.app (infra).
 - [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the
   business or venue name, the last payment's amount and date, the paying number's last digits.
-- [ ] Rehearsed locally against a local auth (Zitadel and `auth-signin`).
+- [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's
+  `deploy/dev`, branch `hashinet-signin` 1626cf1ea), in a browser with a virtual authenticator: the
+  platform admin invited by `platform:bootstrap` and accepted from auth's email; a password sign-in kept
+  to Account and security; a passkey added after Confirm it's you (password, then auth's emailed code);
+  a passkey sign-in; a manager invited ("Rehearsal Admin invited you to HashiNet's team on HashiNet, as
+  a manager.") who joined with a passkey; the authenticator set up, the official name changed, and a
+  password-then-authenticator sign-in. Auth's own tests cover `not-yours`; HashiNet answers it as
+  unavailable (integration test).
 - [ ] Released at `hashinet.app`; production data wiped on Paul's explicit go; Paul re-enrols; accepted
   live.
 
