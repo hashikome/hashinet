@@ -257,6 +257,7 @@ export class SignIn {
               })
             : [];
         if (ended.length > 0) await tx.session.deleteMany({ where: { userId: user.id } });
+        await tx.user.update({ where: { id: user.id }, data: { lastSignedInAt: now } });
         const started = await startSession(tx, {
           userId: user.id,
           signedInWith,

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Platform › Accounts, for HashiNet's admin and managers: everyone who signs in, searchable, each
+  opening in place with where they work, how they sign in (as auth last said) and when they were last
+  active; a search also shows a waiting invitation to that address. One action, Sign out of HashiNet,
+  ends their HashiNet sessions (never one's own or someone at or above), audited. Changing an account
+  is auth's console's.
 - A 6-digit code takes a paste or a password manager's fill, spaces and all ("064 522"), in every
   code entry.
 - HashiNet's emails start with their headline: no dateline over it (HashiNet sends no summary, the one

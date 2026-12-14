@@ -173,6 +173,8 @@ model User {
   hasPassword      Boolean  @default(false) @map("has_password")
   hasAuthenticator Boolean  @default(false) @map("has_authenticator")
   passkeyCount     Int      @default(0) @map("passkey_count")
+  /// When they last signed in to HashiNet; Accounts reads it with their sessions' renewals.
+  lastSignedInAt   DateTime? @map("last_signed_in_at") @db.Timestamptz(3)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

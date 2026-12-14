@@ -28,6 +28,7 @@ export const AUDIT_ACTIONS = [
   "account.name",
   "account.email",
   "account.leave",
+  "account.sign_out",
   "venue.create",
   "venue.update",
   "venue.delete",

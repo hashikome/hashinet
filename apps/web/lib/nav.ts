@@ -94,6 +94,7 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
         icon: "platform",
         links: [
           { href: "/team", label: "Team" },
+          ...(can("account.read") ? [{ href: "/accounts", label: "Accounts" }] : []),
           ...(can("audit.read") ? [{ href: "/audit", label: "Audit log" }] : []),
         ],
       },

@@ -628,20 +628,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   Steps (a) to (j) under Plan Of Work. Implemented, reviewed (code, security, simplify) and proved on
   two simulated routers (28 November 2026); waiting on the owner's go to push, then the release items
   and real phones.
-- [ ] Sign-in with a passkey or a password (ADR-0018), from the prototype approved on 7 December 2026.
-  - [x] (2026-12-07) Implemented on `sign-in-password`: Better Auth's email-and-password sign-in in
-    place of email codes, resets by emailed link, the "password changed" email, invitations ending
-    with Create a passkey or Use a password instead (workspace shared sign-in pattern, invite-only),
-    Account and security's Password row, the password asked before the
-    authenticator changes. Migration `20261207100000_password_sign_in`. Tests: sign-in and invitation
-    integration; 239/239; walked at 390px (sign-in, wrong password, forgot, reset, account, change,
-    authenticator setup).
-  - [x] (2026-12-07) finish-work: code and security reviews, their findings fixed (no invitation
-    sign-in past an authenticator app, tokens from request bodies only, the passkey's withdrawal of
-    password links tested, ADR-0004 in Account and security's flow); design checked at 1440 and 390,
-    light and dark. 243/243. No lockout: an infrastructure rate limit slows guessing (owner).
-  - [ ] Released, and accepted live: production's first admin sets a password with Forgot your
-    password, or signs in with their passkey; an invitation ends with a passkey on a real phone.
+- [x] (2026-12-14) Sign-in through auth's sign-in service (ADR-0019, replacing ADR-0018's Better Auth
+  build): released in dce3c37 at hashinet.app, production started fresh; the plan is
+  `sign-in-service.md`.
 - [ ] No recovery codes; getting back in is what auth (Zitadel) supports (owner, 7 December 2026,
   workspace `plans/shared-identity/README.md`). Released in hashinet-09a341d: recovery codes gone
   from the API, the database and the web; replacing the authenticator takes its current code; a lost
@@ -656,7 +645,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     accepted and revoked ones drop out; the one invitations table is never deleted from;
   - the menu's Platform group moves below Services;
   - Accounts, view-only with Sign out of HashiNet, opening in place, and finding a waiting
-    invitation by email: built when HashiNet moves onto auth, reading auth's API.
+    invitation by email. [x] (2026-12-14) Built on the local branch `accounts` from HashiNet's own
+    records (memberships, the ways in auth last reported, the last sign-in); the design's link to
+    "what HashiNet's team did to this account" waits for the Audit log's filters in its address.
 - [ ] The Audit log's shared interface (owner, 7 December 2026, as ntumie's; prototype AMENDMENTS 26),
   scope unchanged (ADR-0012):
   - every refusal written as its event's `.denied` (at the access guard and the services' own

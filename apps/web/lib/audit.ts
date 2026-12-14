@@ -14,6 +14,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "account.name": "Changed their name",
   "account.email": "Changed their email",
   "account.leave": "Left HashiNet",
+  "account.sign_out": "Signed someone out of HashiNet",
   "venue.create": "Added a venue",
   "venue.update": "Changed a venue",
   "venue.delete": "Removed a venue",

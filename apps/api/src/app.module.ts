@@ -14,6 +14,7 @@ import { GuestModule } from "./guest/sign-in/guest.module.js";
 import { RadiusModule } from "./network/radius/radius.module.js";
 import { RoutersModule } from "./network/routers/routers.module.js";
 import { AccountModule } from "./people/account/account.module.js";
+import { AccountsModule } from "./people/accounts/accounts.module.js";
 import { InvitationsModule } from "./people/invitations/invitations.module.js";
 import { SignInModule } from "./people/sign-in/sign-in.module.js";
 import { TeamModule } from "./people/team/team.module.js";
@@ -56,6 +57,7 @@ export function appModule(
       IssuesModule,
       OnboardingModule,
       TeamModule,
+      AccountsModule,
       RoutersModule,
       RadiusModule,
       VenuesModule,

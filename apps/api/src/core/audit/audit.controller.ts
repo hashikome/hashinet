@@ -145,7 +145,7 @@ export class AuditController {
       rows.flatMap((r) =>
         r.targetType === type && r.targetId !== null && UUID.test(r.targetId) ? [r.targetId] : [],
       );
-    const [venues, routers, packages, businesses, members, invoices, notes, billPayments] =
+    const [venues, routers, packages, businesses, members, invoices, notes, billPayments, users] =
       await Promise.all([
         this.db.venue.findMany({
           where: { id: { in: ids("venue") } },
@@ -184,8 +184,14 @@ export class AuditController {
             allocations: { select: { invoice: { select: { number: true } } } },
           },
         }),
+        // Someone signed out of HashiNet from Accounts: named, in no business.
+        this.db.user.findMany({
+          where: { id: { in: ids("user") } },
+          select: { id: true, name: true },
+        }),
       ]);
     return new Map([
+      ...users.map((u) => [`user:${u.id}`, { name: u.name, businessId: null }] as const),
       ...venues.map((v) => [`venue:${v.id}`, { name: v.name, businessId: v.businessId }] as const),
       ...routers.map(
         (r) => [`router:${r.id}`, { name: r.name, businessId: r.venue.businessId }] as const,

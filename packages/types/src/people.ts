@@ -127,3 +127,51 @@ export interface TeamList {
   /** The roles the reader may invite, give or take away. */
   assignable: MembershipRole[];
 }
+
+/** Where an account works: a business, with its role and, for a venue role, its venues. */
+export interface AccountSeat {
+  businessId: string;
+  business: string;
+  role: MembershipRole;
+  /** The venues' names for a venue role; null for a role over the whole business. */
+  venues: string[] | null;
+}
+
+/**
+ * One account that signs in to HashiNet, as HashiNet's admin and managers see it on Accounts: where
+ * it works and how it signs in, read-only (changing the account is auth's console's).
+ */
+export interface AccountRecord {
+  id: string;
+  name: string;
+  email: string;
+  /** Its last sign-in or use of a session; null for one that hasn't signed in since it was recorded. */
+  lastActiveAt: Timestamp | null;
+  /** Its role on HashiNet's team; null for someone only in businesses. */
+  team: MembershipRole | null;
+  businesses: AccountSeat[];
+  /** Its ways in, as auth last said. */
+  password: boolean;
+  passkeys: number;
+  authenticator: boolean;
+  /** Whether the reader may sign it out of HashiNet: never themselves or someone at or above them. */
+  mayBeSignedOut: boolean;
+}
+
+/** A waiting or lapsed invitation to the address searched for, so support sees it on its way. */
+export interface AccountInvitation {
+  id: string;
+  email: string;
+  scope: MembershipScope;
+  role: MembershipRole;
+  /** The business it's to; null for HashiNet's team or a new business. */
+  business: string | null;
+  state: "waiting" | "lapsed";
+  expiresAt: Timestamp;
+}
+
+export interface AccountList {
+  accounts: AccountRecord[];
+  /** Only for a search: invitations to a matching address that has no account yet. */
+  invitations: AccountInvitation[];
+}

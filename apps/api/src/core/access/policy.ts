@@ -93,6 +93,10 @@ const POLICY = {
   // The platform's Overview: how every business serves, for the admin and managers; operators start
   // at the issues handed to them.
   "platform.overview": PLATFORM_STAFF,
+  // Accounts: everyone who signs in, and signing someone out of HashiNet, for the admin and managers;
+  // changing an account is auth's console's.
+  "account.read": PLATFORM_STAFF,
+  "account.sign_out": PLATFORM_STAFF,
   // A business's own profile, its name, address and logo (ADR-0009, 1): those who reach the whole
   // business read it; its owner alone changes it.
   "business.profile.read": WHOLE_BUSINESS,

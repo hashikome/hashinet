@@ -4745,6 +4745,104 @@ body {
   }
 }
 
+/* Accounts (accounts/accounts.tsx, prototype `accounts`): one row a person, opening in place. */
+.acct-rows .acct-row {
+  display: block;
+  padding: 0;
+}
+.acct-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+a.acct-head:hover b {
+  text-decoration: underline;
+}
+.acct-head > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.acct-head .sub {
+  display: block;
+}
+.acct-head > svg {
+  flex: none;
+  color: var(--muted-fg);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.acct-row.open .acct-head > svg {
+  transform: rotate(-90deg);
+}
+.acct-head:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--r-s);
+}
+.acct-open {
+  padding: 0 0 16px 44px;
+}
+.acct-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+.acct-tag {
+  font-size: 13px;
+  color: var(--muted-fg);
+}
+.acct-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.acct-open h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.acct-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0;
+}
+.acct-facts div {
+  display: contents;
+}
+.acct-facts dd div {
+  display: block;
+}
+.acct-facts dt {
+  color: var(--muted-fg);
+}
+.acct-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.acct-actions {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.acct-actions .actions {
+  margin-bottom: 8px;
+}
+@media (max-width: 800px) {
+  .acct-cols {
+    grid-template-columns: 1fr;
+  }
+  .acct-open {
+    padding-left: 0;
+  }
+}
+
 /* The Audit log (audit/audit-log.tsx), the same in every product: one row of filters on the page
    ground, days as headings, one sentence a row, details in place. */
 .panel:has(> .au-filters) {
