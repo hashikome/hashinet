@@ -674,14 +674,12 @@ function Change({
           sign-in.
         </p>
         {failure}
-        {actions(
-          "Turn off",
-          () =>
-            run(async () => {
-              await api.delete(`${SETTINGS}/authenticator`);
-              await onDone(told("Authenticator app turned off"));
-            }),
-          true,
+        {/* Neutral, never red: it can be turned on again (design taste, 14 December 2026). */}
+        {actions("Turn off", () =>
+          run(async () => {
+            await api.delete(`${SETTINGS}/authenticator`);
+            await onDone(told("Authenticator app turned off"));
+          }),
         )}
       </>
     );

@@ -6,7 +6,10 @@ import {
   type SignInService,
   type Visitor,
 } from "../../core/auth/sign-in-service.js";
+import { PrismaService } from "../../core/database/prisma.service.js";
 import { ProductMail } from "../../core/email/product-mail.js";
+import { captureFailure } from "../../core/observability/telemetry.js";
+import { pending } from "./pending.js";
 
 /** The role as the invitation email says it, after "as". */
 const AS: Record<MembershipRole, string> = {
@@ -36,13 +39,25 @@ export class InvitationSender {
   constructor(
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
     private readonly mail: ProductMail,
+    private readonly db: PrismaService,
   ) {}
+
+  /**
+   * After HashiNet withdrew an invitation: auth's link ends too, unless another of HashiNet's
+   * invitations to the address still waits on it (auth holds one link per address). HashiNet's own
+   * refusal already stands, so a failure here is reported, not answered.
+   */
+  async withdraw(visitor: Visitor, email: string): Promise<void> {
+    const waiting = await this.db.invitation.count({ where: { email, ...pending() } });
+    if (waiting > 0) return;
+    await this.service.revokeInvitation(visitor, email).catch(captureFailure);
+  }
 
   /** Sends an invitation for `businessId`'s team (null for HashiNet's own, or a new business). */
   async send(
     visitor: Visitor,
     email: string,
-    to: { team: string | null; role: MembershipRole; businessId: string | null },
+    to: { team: string | null; role: MembershipRole; businessId: string | null; inviter: string },
   ): Promise<Sent> {
     await this.mail.reserveInvitation({ businessId: to.businessId });
     try {
@@ -50,6 +65,7 @@ export class InvitationSender {
         email,
         team: to.team ?? "HashiNet",
         as: to.team === null && to.role === "owner" ? "the owner of a new business" : AS[to.role],
+        inviter: to.inviter,
       });
       return { subject: sent.sub, expiresAt: new Date(Date.now() + sent.expiresIn * 1000) };
     } catch (error) {

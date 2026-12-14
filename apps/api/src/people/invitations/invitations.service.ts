@@ -20,6 +20,7 @@ import { copyToBusiness, copyToVenue } from "../../guest/portal/copy-down.js";
 import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing-settings.js";
 import { OnboardingService } from "../../platform/onboarding/onboarding.service.js";
 import { InvitationSender } from "./invitation-sender.js";
+import { pending } from "./pending.js";
 
 const line = (max: number) => oneLine(max).min(1, "is required");
 
@@ -112,6 +113,7 @@ export class InvitationsService {
       team: null,
       role: "owner",
       businessId: null,
+      inviter: staff.name,
     });
     const row = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
@@ -156,6 +158,7 @@ export class InvitationsService {
       team: null,
       role: "owner",
       businessId: null,
+      inviter: staff.name,
     });
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
@@ -178,7 +181,8 @@ export class InvitationsService {
     return record;
   }
 
-  async revoke(staff: Principal, id: string): Promise<void> {
+  async revoke(staff: Principal, visitor: Visitor, id: string): Promise<void> {
+    const row = await this.db.invitation.findUnique({ where: { id }, select: { email: true } });
     await this.db.$transaction(async (tx) => {
       const revoked = await tx.invitation.updateMany({
         where: { id, ...listed(), ...NEW_BUSINESS },
@@ -196,6 +200,7 @@ export class InvitationsService {
         tx,
       );
     });
+    if (row !== null) await this.sender.withdraw(visitor, row.email);
   }
 
   /**
@@ -472,11 +477,6 @@ export function invitationRecordOf(row: {
     expiresAt: row.expiresAt.toISOString(),
     state: row.expiresAt.getTime() > Date.now() ? "waiting" : "lapsed",
   };
-}
-
-/** An invitation that can still be accepted. */
-export function pending(now = new Date()) {
-  return { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } };
 }
 
 /** How long a lapsed invitation stays listed, to be sent again (owner, 7 December 2026). */

@@ -138,6 +138,7 @@ export class TeamService {
       team: await this.teamName(staff),
       role: input.role,
       businessId: staff.businessId,
+      inviter: staff.name,
     });
     const id = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
@@ -178,6 +179,7 @@ export class TeamService {
       team: await this.teamName(staff),
       role: current.role,
       businessId: staff.businessId,
+      inviter: staff.name,
     });
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
@@ -198,8 +200,8 @@ export class TeamService {
     return this.pendingInvitation(staff, id);
   }
 
-  async revoke(staff: Principal, id: string): Promise<void> {
-    await this.ownInvitation(staff, id);
+  async revoke(staff: Principal, visitor: Visitor, id: string): Promise<void> {
+    const current = await this.ownInvitation(staff, id);
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({ where: { id }, data: { revokedAt: new Date() } });
       await this.audit.record(
@@ -213,6 +215,7 @@ export class TeamService {
         tx,
       );
     });
+    await this.sender.withdraw(visitor, current.email);
   }
 
   /** Gives someone below the reader another role below the reader's, with its venues. */

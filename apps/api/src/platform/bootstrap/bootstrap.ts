@@ -36,7 +36,12 @@ export async function bootstrapPlatform(
   });
   const sent =
     existing === null
-      ? await signIn.invite(OPERATOR, { email, team: "HashiNet's team", as: "its admin" })
+      ? await signIn.invite(OPERATOR, {
+          email,
+          team: "HashiNet's team",
+          as: "its admin",
+          inviter: null,
+        })
       : null;
   return db.$transaction(async (tx) => {
     let admin: BootstrapResult["admin"] = "exists";

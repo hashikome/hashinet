@@ -33,8 +33,8 @@ import {
   InvitationsService,
   invitationGone,
   linkToken,
-  pending,
 } from "../invitations/invitations.service.js";
+import { pending } from "../invitations/pending.js";
 
 /** How long a sign-in's own flow may change the sign-in, as the service keeps it (ADR-0019, 4). */
 const CHANGES_MINUTES = 10;

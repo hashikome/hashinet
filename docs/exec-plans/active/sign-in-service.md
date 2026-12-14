@@ -42,9 +42,11 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   a sign-in with it, and an invitation accepted from its link at 390 wide.
 - [x] (2026-12-14) Remove Better Auth: its tables (the migration, which refuses to run while anyone is in
   `users`), its code, emails and reset budget, and its packages. ADR-0018 goes when this merges.
-- [ ] Waiting on auth: `invitations` to return the person's `sub` (HashiNet keys the invitation page on
-  it) and to accept `team` and `as` for the email's words (Paul, 14 December 2026); asked of the
-  workspace session on 14 December. HashiNet already sends both.
+- [x] (2026-12-14) auth built what HashiNet asked (Paul confirmed): `invitations` answers `sub` and takes
+  `team`, `as` and `inviter` (cut to 120, 60 and 80 here); `invitations/revoke` ends a withdrawn
+  invitation's link (and a never-set-up account it made). HashiNet sends all three and revokes when it
+  withdraws the last invitation waiting for an address. On auth's branch `hashinet-signin` (0ca2aa222),
+  not released; contract workspace d3d47a9.
 - [ ] Release inputs at go-live: `SIGNIN_KEY_SECRET`, `SIGNIN_CLIENT_SECRET`, `OIDC_CLIENT_ID` in
   `deploy/release.json`, and `PUBLIC_HOST` hashinet.app (infra).
 - [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the

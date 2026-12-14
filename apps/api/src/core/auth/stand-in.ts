@@ -387,7 +387,22 @@ export class SignInStandIn implements SignInService, Oidc {
     return this.advance(handle, flow);
   }
 
-  async invite(_v: Visitor, i: { email: string; team: string; as: string }) {
+  /** The words of the last invitation sent to each address, for tests to read. */
+  readonly invited = new Map<string, { team: string; as: string; inviter: string | null }>();
+
+  async revokeInvitation(_v: Visitor, email: string) {
+    const account = this.accounts.get(email) ?? null;
+    if (account === null) return;
+    account.invite = null;
+    // An account the invitation made, never set up, goes with it (auth bc698c727).
+    if (account.password === null && account.passkeys.length === 0) this.accounts.delete(email);
+  }
+
+  async invite(
+    _v: Visitor,
+    i: { email: string; team: string; as: string; inviter: string | null },
+  ) {
+    this.invited.set(i.email, { team: i.team, as: i.as, inviter: i.inviter });
     const known = this.accounts.get(i.email) ?? null;
     const hasWay = known !== null && (known.password !== null || known.passkeys.length > 0);
     const account = this.account(i.email, true);

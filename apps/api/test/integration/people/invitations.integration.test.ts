@@ -315,10 +315,9 @@ describe("accepting an invitation to start a business", () => {
     const done = await person.request("POST", "/api/auth/setup/password", {
       password: TEST_PASSWORD,
     });
-    expect(await finishSignIn(person, done)).toMatchObject({
-      status: 403,
-      body: { problem: "invitation" },
-    });
+    // Withdrawn, auth's never-set-up account goes too, so the set-up is refused; had it finished
+    // first, HashiNet's callback would find no invitation to apply.
+    expect(done).toMatchObject({ status: 410, body: { code: "FLOW_EXPIRED" } });
     expect((await person.request("GET", "/api/me")).status).toBe(401);
     expect(await t.db.business.count()).toBe(0);
   });

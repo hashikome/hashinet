@@ -44,8 +44,12 @@ export class TeamController {
   @Delete("invitations/:id")
   @HttpCode(204)
   @Can("team.manage")
-  async revoke(@CurrentPrincipal() staff: Principal, @Param("id", idParam()) id: string) {
-    await this.team.revoke(staff, id);
+  async revoke(
+    @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
+    @Param("id", idParam()) id: string,
+  ) {
+    await this.team.revoke(staff, visitorOf(request), id);
   }
 
   @Put(":membershipId")

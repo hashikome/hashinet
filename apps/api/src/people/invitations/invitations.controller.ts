@@ -86,8 +86,9 @@ export class InvitationsController {
   @Can("business.invite")
   async revoke(
     @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
     @Param("id", idParam()) id: string,
   ): Promise<void> {
-    await this.invitations.revoke(staff, id);
+    await this.invitations.revoke(staff, visitorOf(request), id);
   }
 }

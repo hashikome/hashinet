@@ -366,3 +366,28 @@ describe("a business's team", () => {
     expect(await t.db.invitation.count()).toBe(0);
   });
 });
+
+describe("withdrawing an invitation", () => {
+  test("names the inviter to auth, and ends auth's link unless another invitation waits on it", async () => {
+    const { c } = await staff("admin");
+    const issued = await c.request("POST", "/api/team/invitations", {
+      email: "asha@example.com",
+      role: "manager",
+    });
+    expect(api.auth.invited.get("asha@example.com")).toEqual({
+      team: "HashiNet's team",
+      as: "a manager",
+      inviter: "admin",
+    });
+    const token = invitationTokenFor(api, "asha@example.com");
+    const { id } = (issued.body as { invitation: { id: string } }).invitation;
+    expect((await c.request("DELETE", `/api/team/invitations/${id}`)).status).toBe(204);
+    // HashiNet's invitation is gone, and so is auth's link.
+    expect(api.auth.accountOf("asha@example.com")).toBeNull();
+    const late = await browser(api).request("POST", "/api/auth/invitation/accept", {
+      token,
+      person: { name: "Asha" },
+    });
+    expect(late.status).toBe(404);
+  });
+});
