@@ -1,9 +1,9 @@
 import type { AppConfig } from "../config/config.js";
-import { BUSINESS_TIME_ZONE } from "../time/business-day.js";
 import type { EmailMessage } from "./email-sender.js";
 
 /**
- * Every email's one form (workspace templates/email.md): the logo, a dateline and headline, the body,
+ * Every email's one form (workspace templates/email.md): the logo and the headline (HashiNet sends no
+ * summary, the one email a dateline goes over), the body,
  * at most one action, then the footer and the sign-off. Drawn twice from the same body, as HTML and as
  * its plain-text twin, saying the same in the same order. The HTML sets no colours but the logo's and
  * the action's, so the reader's light or dark theme shows through.
@@ -40,8 +40,6 @@ export interface EmailBody {
   subject: string;
   /** The inbox's preview line, after the subject. */
   preview: string;
-  /** The day the email is about, over the headline. */
-  dateline: string | null;
   title: string;
   lead: Paragraph | null;
   items: readonly EmailItem[];
@@ -58,7 +56,6 @@ export interface EmailBody {
 
 /** What most bodies leave out. */
 export const BLANK = {
-  dateline: null,
   lead: null,
   items: [],
   paragraphs: [],
@@ -74,25 +71,6 @@ const MIDNIGHT = "#0D1B2A";
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 /** The logo, served by the web as an image: mail apps don't draw SVG. */
 const LOGO_PATH = "/email/logo.png";
-
-/** "Tuesday 1 December 2026": the business day an email is about, over its headline. */
-export function datelineOf(instant: Date): string {
-  const part = partsOf(instant, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  return `${part.weekday} ${part.day} ${part.month} ${part.year}`;
-}
-
-function partsOf(instant: Date, options: Intl.DateTimeFormatOptions): Record<string, string> {
-  return Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: BUSINESS_TIME_ZONE, ...options })
-      .formatToParts(instant)
-      .map((p) => [p.type, p.value]),
-  );
-}
 
 const ownerLine = () =>
   `© ${new Date().getUTCFullYear()} Shikome Technology Limited, Dar es Salaam, Tanzania.`;
@@ -127,7 +105,6 @@ function emailText(to: string, b: EmailBody, { site, support }: Letterhead): str
       )
       .join("");
   const out = ["HashiNet", ""];
-  if (b.dateline !== null) out.push(b.dateline);
   out.push(b.title, "");
   if (b.lead !== null) out.push(words(b.lead), "");
   for (const i of b.items) {
@@ -165,11 +142,8 @@ function emailHtml(to: string, b: EmailBody, { site, support }: Letterhead): str
     `<td style="padding:0 ${Math.round(px / 3)}px 0 0;vertical-align:middle"><img src="${e(site + LOGO_PATH)}" width="${px}" height="${px}" alt="" style="display:block;border:0;border-radius:${Math.round(px / 4.5)}px"></td>` +
     `<td style="vertical-align:middle;font-size:${Math.round(px * 0.68)}px;line-height:${px}px;font-weight:600;letter-spacing:-0.01em">HashiNet</td></tr></table>`;
   const out = [brand(24)];
-  if (b.dateline !== null) {
-    out.push(`<p style="margin:32px 0 0;font-size:15px;line-height:22px">${e(b.dateline)}</p>`);
-  }
   out.push(
-    `<h1 style="margin:${b.dateline === null ? "32px" : "4px"} 0 0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.01em">${e(b.title)}</h1>`,
+    `<h1 style="margin:32px 0 0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.01em">${e(b.title)}</h1>`,
   );
   if (b.lead !== null) out.push(`<p style="margin:16px 0 0">${inline(b.lead)}</p>`);
   for (const i of b.items) {

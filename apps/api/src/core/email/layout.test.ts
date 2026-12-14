@@ -11,7 +11,6 @@ const body: EmailBody = {
   ...BLANK,
   subject: "Selling is paused at <Zuhura & Co>",
   preview: "Pay and selling comes back.",
-  dateline: "Tuesday 15 December 2026",
   title: "Selling is paused at <Zuhura & Co>",
   lead: ["The bill is overdue."],
   items: [
@@ -24,6 +23,14 @@ const body: EmailBody = {
 
 describe("composeEmail", () => {
   const mail = composeEmail("owner@example.com", body, LETTERHEAD);
+
+  test("the headline comes straight after the brand: no dateline over it", () => {
+    expect(mail.text.split("\n").slice(0, 3)).toEqual([
+      "HashiNet",
+      "",
+      "Selling is paused at <Zuhura & Co>",
+    ]);
+  });
 
   test("escapes what a business named, in the HTML", () => {
     expect(mail.html).toContain("Selling is paused at &lt;Zuhura &amp; Co&gt;");
@@ -54,7 +61,6 @@ describe("composeEmail", () => {
 
   test("the plain text says the same as the HTML, in the same order", () => {
     const order = [
-      "Tuesday 15 December 2026",
       "The bill is overdue.",
       "INV-2026-12-0004",
       "Your invoices are on",

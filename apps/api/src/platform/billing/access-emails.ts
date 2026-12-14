@@ -1,13 +1,7 @@
 import type { ServiceAccess, ServiceAccessReason } from "@hashinet/types";
 import { sellingStopped } from "../../core/access/service-pause.js";
 import type { EmailMessage } from "../../core/email/email-sender.js";
-import {
-  BLANK,
-  composeEmail,
-  datelineOf,
-  type EmailBody,
-  type Letterhead,
-} from "../../core/email/layout.js";
+import { BLANK, composeEmail, type EmailBody, type Letterhead } from "../../core/email/layout.js";
 import type { AccessByBills } from "./access-rule.js";
 import { BILLING, longDay, ownerReason, tsh } from "./invoice-emails.js";
 
@@ -58,14 +52,10 @@ const ON_BILLING = ["Your invoices are on ", { words: "Billing", link: BILLING }
 function serviceEmail(
   to: string,
   business: string,
-  body: Omit<EmailBody, "dateline" | "reason">,
+  body: Omit<EmailBody, "reason">,
   letterhead: Letterhead,
 ): EmailMessage {
-  return composeEmail(
-    to,
-    { ...body, dateline: datelineOf(new Date()), reason: ownerReason(business) },
-    letterhead,
-  );
+  return composeEmail(to, { ...body, reason: ownerReason(business) }, letterhead);
 }
 
 /**

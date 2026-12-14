@@ -1,12 +1,6 @@
 import type { CreditNoteRecord, InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
-import {
-  BLANK,
-  composeEmail,
-  datelineOf,
-  type EmailItem,
-  type Letterhead,
-} from "../../core/email/layout.js";
+import { BLANK, composeEmail, type EmailItem, type Letterhead } from "../../core/email/layout.js";
 import { addDays } from "../../core/time/business-day.js";
 
 const MONTHS = [
@@ -75,7 +69,6 @@ export function invoiceEmail(
       ...BLANK,
       subject: `Invoice ${invoice.number}: ${what}`,
       preview: `${tsh(invoice.totalTsh)}, ${due}.`,
-      dateline: datelineOf(new Date()),
       title: what,
       lead: [`${invoice.businessName}'s invoice is ready.`],
       items: [invoiceItem(invoice, `${tsh(invoice.totalTsh)} · ${due}`)],
@@ -100,7 +93,6 @@ export function voidEmail(
       ...BLANK,
       subject: `Invoice ${invoice.number} is void`,
       preview: "Nothing is owed on it.",
-      dateline: datelineOf(new Date()),
       title: `Invoice ${invoice.number} is void`,
       lead: [`Nothing is owed on it. ${reason}`],
       items: [invoiceItem(invoice, `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · void`)],
@@ -124,7 +116,6 @@ export function creditNoteEmail(
       ...BLANK,
       subject: `Credit note ${note.number}: ${tsh(note.amountTsh)} off invoice ${invoice.number}`,
       preview: `${invoice.businessName} owes ${tsh(note.amountTsh)} less.`,
-      dateline: datelineOf(new Date(note.issuedAt)),
       title: `${tsh(note.amountTsh)} off your ${invoiceSubject(invoice)}`,
       lead: [
         `HashiNet issued credit note ${note.number}, taking ${tsh(note.amountTsh)} off invoice ${invoice.number}. ${note.reason}`,
@@ -164,7 +155,6 @@ export function reminderEmail(
       ...BLANK,
       subject: `${name} owes HashiNet ${tsh(total)}`,
       preview: owed.map((i) => i.number).join(", "),
-      dateline: datelineOf(new Date()),
       title: `${name} owes HashiNet ${tsh(total)}`,
       lead: [overdue > 0 ? `${count(overdue)} overdue.` : `${count(owed.length)} due.`],
       items: owed.map((i) =>

@@ -336,7 +336,6 @@ export function OtpBoxes({
           className="otp-input"
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={6}
           pattern="[0-9]*"
           spellCheck={false}
           aria-invalid={error ? true : undefined}
@@ -344,7 +343,14 @@ export function OtpBoxes({
           value={digits}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
+          // No maxLength: a code pasted or filled as "064 522" would be cut before its last digit.
           onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
+            if (pasted === "") return;
+            e.preventDefault();
+            onChange(pasted.slice(0, 6));
+          }}
         />
         {Array.from({ length: 6 }, (_, i) => (
           <span

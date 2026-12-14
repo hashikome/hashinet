@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A 6-digit code takes a paste or a password manager's fill, spaces and all ("064 522"), in every
+  code entry.
+- HashiNet's emails start with their headline: no dateline over it (HashiNet sends no summary, the one
+  email a dateline belongs on).
 - Sign-in moves to auth's sign-in service, at `hashinet.app`
   ([ADR-0019](docs/engineering-decisions/0019-sign-in-through-auths-sign-in-service.md), replacing
   ADR-0018), starting fresh: no people, credentials or sessions are carried over, and production's data
