@@ -181,8 +181,12 @@ say what to do in plain terms; the bonfire stays in the welcome and the brand, n
 
 Spacing is a 4px base: one 24px gap between panels, 24px panel padding, 32px control height, 45px table rows, a
 16rem menu. The menu and the page sit together in one centred frame, 104rem at most, which leaves up
-to 1280px for the page; settings and Account keep their own narrower column inside it. The menu is
-never pinned to the window's edge, and the page is never centred apart from it. Motion is feedback only (press, hover, focus, a menu opening), about 150ms, and
+to 1280px for the page. A page takes the width its content needs (`lib/page-width.ts`): one column of
+things (a form, a short table, a list of rows, an issue's steps, Account and security) sits centred in
+the page at 64rem; things side by side (a record's card beside its chart and tables) and many-column
+tables take the page's full width. A table's columns share its width, and a row's actions stay on one
+line at its right. The menu is never pinned to the window's edge, and the page is never centred apart
+from it. Motion is feedback only (press, hover, focus, a menu opening), about 150ms, and
 respects `prefers-reduced-motion`.
 
 ## Elevation & Depth

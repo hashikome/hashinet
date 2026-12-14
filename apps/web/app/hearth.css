@@ -383,6 +383,12 @@ ul {
   min-width: 0;
   width: 100%;
 }
+/* A page of one column of things sits centred at one measure (lib/page-width.ts); the rest take the
+   content column's width. Phones are their own width either way. */
+.canvas.centred {
+  max-width: 64rem;
+  margin-inline: auto;
+}
 
 .head {
   display: flex;
@@ -3494,14 +3500,12 @@ fieldset.field {
     line-height: 28px;
   }
 }
+/* A table's columns share its width; a row's actions stay on one line at its right. */
 td.act {
   text-align: right;
+  white-space: nowrap;
 }
 @media (min-width: 901px) {
-  table.few th:first-child,
-  table.few td:first-child {
-    width: 100%;
-  }
   table.few th:not(:first-child),
   table.few td:not(:first-child) {
     white-space: nowrap;
@@ -4141,13 +4145,8 @@ td .btn.paused {
   }
 }
 
-/* Account and security: a page at a settings width (about 720px, as settings design systems cap
-   forms), so a part never stretches across a wide screen. A change to how you sign in opens as a
+/* Account and security is a centred page (lib/page-width.ts). A change to how you sign in opens as a
    dialog over the page, of the usual width, with controls at one height. */
-.acct-page .canvas > :not(.dialog-wrap) {
-  width: 100%;
-  max-width: 56rem;
-}
 /* A dialog with steps (StepDialog): each step fits its own content (walkthrough finding 6), at one
    width and one top edge, so moving on never moves it sideways; "Step n of N" above its title, clear of
    the × in the corner. */

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Pages take the width their content needs: one column of things (an issue, Packages, Fees, Accounts, the
+  Audit log, Settings, the team, Account and security) sits centred at 64rem; records with a side card and
+  many-column lists stay full width. A short table's columns share the row instead of the first taking it
+  all, and a row's actions stay on one line.
 - Accounts links each person to the Audit log narrowed to them ("What HashiNet's team did to this
   account"): what was done to their account or their roles, for HashiNet's team only.
 - Platform › Accounts, for HashiNet's admin and managers: everyone who signs in, searchable, each

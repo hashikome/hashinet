@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import { homeOf, type NavEntry, navOf, ROLE_NAME } from "@/lib/nav";
+import { centredPage } from "@/lib/page-width";
 import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 import { SellProvider, useSell } from "../sales/sell";
@@ -366,7 +367,7 @@ export function Shell({
             </button>
             <Brand me={me} space={space} size={24} />
           </div>
-          <main className="canvas" id="main">
+          <main className={`canvas${centredPage(path) ? " centred" : ""}`} id="main">
             {children}
           </main>
         </div>

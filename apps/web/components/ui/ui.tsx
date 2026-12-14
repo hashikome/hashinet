@@ -220,8 +220,8 @@ export interface Row {
 }
 
 /**
- * A table that stacks on a phone: each cell carries its column's name. With four columns or fewer the
- * subject takes the spare width; a name and one value stay one line on a phone.
+ * A table that stacks on a phone: each cell carries its column's name. Its columns share the row's
+ * width; a name and one value stay one line on a phone.
  */
 export function Table({
   cols,
