@@ -59,7 +59,11 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
 - [x] (2026-12-14) Finish-work: code review fixed in 7b90c0a (a wrong password or code is the person's
   refusal, not "unavailable"; the callback's relink lookup failing redirects; Confirm it's you keeps the
   rotated refresh token; the account dialog's authenticator dead ends; "Lost your phone? Use a passkey"
-  starts a new attempt).
+  starts a new attempt). Security review: auth's `person` answered not-recognised for any Zitadel
+  error, and HashiNet relinks an old account on that answer; auth answers it only for Zitadel's 404
+  (auth 2a4f06ec1, in the release that takes HashiNet live). Two live accounts can't share an address
+  (Zitadel's usernames are unique). To try against the real auth: replacing the authenticator sends
+  the current code twice (Confirm it's you, then the switch).
 - [ ] Platform staff's account view shows what auth's support checks for a lost authenticator: the
   business or venue name, the last payment's amount and date, the paying number's last digits.
 - [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's
