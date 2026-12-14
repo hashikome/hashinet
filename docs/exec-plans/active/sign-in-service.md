@@ -53,8 +53,8 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
 - [ ] Release inputs at go-live: `SIGNIN_KEY_SECRET`, `SIGNIN_CLIENT_SECRET`, `OIDC_CLIENT_ID` in
   `deploy/release.json`, and `PUBLIC_HOST` hashinet.app. HashiNet serves hashinet.app alone:
   hashinet.hashikome.com 301s to it at Cloudflare (infra, path kept, applied with HashiNet's release),
-  and after production is cleaned each router is set up again with the new address (Paul, 14 December
-  2026). Routers reach the API only through the tunnel (`wg.hashikome.com`, unproxied), and its
+  and there are no routers or guests yet: the first router is set up on hashinet.app when it arrives
+  (Paul, 14 December 2026). Routers reach the API only through the tunnel (`wg.hashikome.com`, unproxied), and its
   RADIUS relay calls the API through Traefik by `PUBLIC_HOST`, so neither depends on the old name.
 - [x] (2026-12-14) Finish-work: code review fixed in 7b90c0a (a wrong password or code is the person's
   refusal, not "unavailable"; the callback's relink lookup failing redirects; Confirm it's you keeps the
