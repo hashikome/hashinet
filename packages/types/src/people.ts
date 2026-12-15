@@ -1,4 +1,4 @@
-import type { Region, Timestamp } from "./core.ts";
+import type { Timestamp } from "./core.ts";
 import type { AccessLevel, SellingPause } from "./platform.ts";
 
 /** One of the person's memberships, for the account menu's workspaces. */
