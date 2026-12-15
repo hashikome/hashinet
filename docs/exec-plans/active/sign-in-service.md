@@ -155,7 +155,8 @@ The shape HashiNet builds (14 December 2026):
    closed error, in HashiNet's words.
 3. **At `done`** the browser opens `callbackUrl` (`/api/auth/callback`): the API checks `state`, exchanges
    the code at Zitadel's token endpoint (client ID, client secret, PKCE), verifies the ID token (signature
-   by Zitadel's keys, issuer, audience, expiry), and finds or creates the person by `sub`. An invitation's
+   by Zitadel's keys, issuer, audience, expiry), reads the email and name from Zitadel's userinfo, and
+   finds or creates the person by `sub`. An invitation's
    answers are applied then, in one transaction (the membership, or the new business). A person with no
    active membership and no pending invitation gets no session, and the service's session is ended.
 4. **HashiNet's session** is a row with a hashed random token in an HttpOnly cookie; it keeps how it signed

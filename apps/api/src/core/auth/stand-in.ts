@@ -647,7 +647,13 @@ export class SignInStandIn implements SignInService, Oidc {
     const account = this.bySub(issued.sub) ?? refuse("not-recognised");
     const refreshToken = randomBytes(16).toString("hex");
     this.refreshTokens.set(refreshToken, account.sub);
-    return { sub: account.sub, email: account.email, name: "", refreshToken };
+    const name = [account.givenName, account.familyName].join(" ").trim();
+    return {
+      sub: account.sub,
+      email: account.email,
+      name: name === "" ? null : name,
+      refreshToken,
+    };
   }
 
   async refresh(refreshToken: string) {

@@ -50,4 +50,22 @@ describe("HttpSignInService answers", () => {
       expect(failed).toBeInstanceOf(SignInUnavailable);
     }
   });
+
+  test("a person without an email is unavailable, never an empty address", async () => {
+    const person = {
+      givenName: "Asha",
+      familyName: "Mushi",
+      email: "asha@example.com",
+      passkeys: 1,
+      password: true,
+      totp: false,
+    };
+    expect(await answering(200, person).person(visitor, "1")).toEqual(person);
+    for (const email of ["", null]) {
+      const failed = await answering(200, { ...person, email })
+        .person(visitor, "1")
+        .catch((e: unknown) => e);
+      expect(failed).toBeInstanceOf(SignInUnavailable);
+    }
+  });
 });

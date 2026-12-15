@@ -17,7 +17,9 @@ named by an HttpOnly cookie (`hashinet_sign_in`, path `/api/auth`, 15 minutes) h
 flow, the PKCE verifier and the state, so the browser holds nothing that finishes a sign-in elsewhere.
 The callback takes the attempt by its state only in the browser whose cookie began it, exchanges the
 code at Zitadel with the client secret and the verifier, and verifies the ID token against Zitadel's
-keys. Someone with no active membership and no invitation waiting gets no session, and auth's is ended.
+keys. The token names the account alone: its email and name are read from Zitadel's userinfo with the
+access token, and the sign-in stops if that fails, names another account or has no verified email.
+Someone with no active membership and no invitation waiting gets no session, and auth's is ended.
 HashiNet's session cookie (`hashinet_session`, 7 days, renewed as used) is stored only as its SHA-256;
 the session keeps auth's session, to end it at sign-out, and the refresh token, encrypted. A reset
 ends every session the person had. Tokens from links (a reset's, an invitation's) are taken from

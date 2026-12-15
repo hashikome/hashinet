@@ -34,6 +34,10 @@ HashiNet has one real person signing in, its owner (14 December 2026): nothing n
    security) stay HashiNet's, in its brand; the service answers with steps and closed error codes.
 2. **HashiNet keeps its own session.** At `done` the API exchanges the OIDC code for tokens, reads the
    person's `sub`, and starts HashiNet's session, as today; `sign-out` ends the service's side too.
+   Each fact has one source, with no fallback (owner, 15 December 2026): the ID token says which account
+   signed in; its email, verified, and its name come from the standard userinfo endpoint; the service's
+   `person` gives the ways in, which OpenID Connect has no standard claim for, and answers for an account
+   after sign-in, when there is no access token. A missing answer stops the sign-in.
 3. **Memberships stay HashiNet's** (ADR-0011): who a person is comes from auth (`sub`, name, email); what
    they may do in HashiNet (scope, role, venues) is still the membership's, read through the one access
    policy. Zitadel holds one HashiNet project role that only says the person may use HashiNet.

@@ -123,9 +123,10 @@ export class SignIn {
 
   /**
    * The callback: the attempt `state` names, taken once and only in the browser that began it; the
-   * code exchanged for a verified ID token; the person found or made by `sub`, with what auth says of
-   * their ways in; an invitation applied; and HashiNet's session. Someone with no membership and no
-   * invitation waiting gets no session, and auth's is ended.
+   * code exchanged for who signed in (the account, its email and name); the person found or made by
+   * `sub`, with what auth's sign-in service says of their ways in; an invitation applied; and
+   * HashiNet's session. Someone with no membership and no invitation waiting gets no session, and
+   * auth's is ended.
    */
   async finish(request: Request, code: string, state: string): Promise<Finished> {
     const attempt = await this.attempts.take(state);
@@ -148,7 +149,7 @@ export class SignIn {
       captureFailure(error);
       return { kind: "refused", problem: "unavailable" };
     }
-    const email = (ways.email || signedIn.email).toLowerCase();
+    const email = signedIn.email.toLowerCase();
     // Someone HashiNet knows by this address under another ID of auth's is the same person only
     // when that account is gone (they left, and were invited back). While it lives, the address is
     // stale here: it moves to what auth says of that account, and this sign-in is someone new.
@@ -208,11 +209,7 @@ export class SignIn {
           : await tx.user.create({
               data: {
                 subject: signedIn.sub,
-                name:
-                  answers?.person.name ||
-                  [ways.givenName, ways.familyName].join(" ").trim() ||
-                  signedIn.name ||
-                  email.slice(0, email.indexOf("@")),
+                name: answers?.person.name || signedIn.name || email.slice(0, email.indexOf("@")),
                 phone: answers?.person.phone ?? null,
                 ...facts,
               },

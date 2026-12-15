@@ -79,7 +79,8 @@ export type Methods = z.infer<typeof methods>;
 const person = z.object({
   givenName: z.string(),
   familyName: z.string(),
-  email: z.string(),
+  // Every account has one; an answer without it is refused, never stored or worked around.
+  email: z.string().min(1),
   passkeys: z.number().int(),
   password: z.boolean(),
   totp: z.boolean(),

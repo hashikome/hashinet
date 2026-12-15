@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- At sign-in a person's email and name come from auth's userinfo endpoint, the standard OpenID Connect way,
+  with no fallback: the sign-in stops if it fails, names another account or has no verified email. Auth's
+  `person` gives their ways in, and an answer of its without an email is refused, never stored.
 - Pages take the width their content needs: one column of things (an issue, Packages, Fees, Accounts, the
   Audit log, Settings, the team, Account and security) sits centred at 64rem; records with a side card and
   many-column lists stay full width. A short table's columns share the row instead of the first taking it

@@ -111,7 +111,7 @@ export class SignInSettings {
     await this.db.user.update({
       where: { id: principal.userId },
       data: {
-        email: person.email.toLowerCase() || session.user.email,
+        email: person.email.toLowerCase(),
         hasPassword: person.password,
         hasAuthenticator: person.totp,
         passkeyCount: person.passkeys,
@@ -220,7 +220,7 @@ export class SignInSettings {
         await tx.user.update({
           where: { id: principal.userId },
           data: {
-            email: person.email.toLowerCase() || session.user.email,
+            email: person.email.toLowerCase(),
             hasPassword: person.password,
             hasAuthenticator: person.totp,
             passkeyCount: person.passkeys,
