@@ -94,8 +94,8 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   listed, waits for the person once they are signed in, and can be sent again.
 - Two devices setting up from one link: once one finishes, the other is told there is an account (auth
   5934b1d19).
-- Five tries on a replaced link also lock its replacement for that visitor for 15 minutes, as auth counts
-  them by address. Raised with auth.
+- Tries on a replaced link locked its replacement too, as auth counted them by address; it counts them by link
+  since auth a75a9d550.
 
 - Better Auth stores `saltHex:keyHex` (scrypt N=2^14, r=16, p=1, 64-byte key, the password NFKC-normalised)
   and feeds scrypt the salt as its 32-character hex text, not the 16 bytes it encodes. Zitadel's `scrypt`
