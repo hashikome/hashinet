@@ -92,8 +92,10 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   invited whom. Auth limits tries on a dead link: after a few, the page says to wait.
 - Auth holds one link per new address: a second team's invitation ends the first's link. The first stays
   listed, waits for the person once they are signed in, and can be sent again.
-- A set-up left open on a second device after the first finished is refused as ended, not as used; auth's
-  contract allows either.
+- Two devices setting up from one link: once one finishes, the other is told there is an account (auth
+  5934b1d19).
+- Five tries on a replaced link also lock its replacement for that visitor for 15 minutes, as auth counts
+  them by address. Raised with auth.
 
 - Better Auth stores `saltHex:keyHex` (scrypt N=2^14, r=16, p=1, 64-byte key, the password NFKC-normalised)
   and feeds scrypt the salt as its 32-character hex text, not the 16 bytes it encodes. Zitadel's `scrypt`
