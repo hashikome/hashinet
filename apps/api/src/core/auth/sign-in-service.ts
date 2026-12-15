@@ -50,6 +50,13 @@ const step = z.object({
 });
 export type Step = z.infer<typeof step>;
 
+/** The set-up an invitation's link opens: for whom, and which invitation, once auth has checked it. */
+const acceptedInvitation = step.extend({
+  email: z.string().min(1),
+  invitation: z.string().min(1),
+});
+export type AcceptedInvitation = z.infer<typeof acceptedInvitation>;
+
 const empty = z.object({});
 /** Exactly `{}`, read as null: told apart from a step in the answers that may be either. */
 const nothing = z.strictObject({}).transform(() => null);
@@ -62,8 +69,8 @@ const invited = z.object({
   sent: z.literal(true),
   existing: z.boolean().default(false),
   expiresIn: z.number(),
-  /** The person's ID in auth, which the emailed link carries. */
-  sub: z.string().nullable().default(null),
+  /** Auth's ID for the invitation, which `accept` answers for its link. */
+  invitation: z.string().min(1),
 });
 const resetAsked = z.object({ expiresIn: z.number() });
 const resetChecked = z.object({ email: z.string() });
@@ -97,6 +104,12 @@ export interface Authorize {
   state: string;
 }
 
+/** The person's own names, for the account an invitation's set-up makes. */
+export interface Names {
+  givenName: string;
+  familyName: string;
+}
+
 /** A passkey ceremony's answer from the browser, passed through as it came. */
 export type Credential = Record<string, unknown>;
 
@@ -125,16 +138,28 @@ export interface SignInService {
   ): Promise<z.infer<typeof invited>>;
   /** Ends an address's invitation at auth: its link answers expired from then on. */
   revokeInvitation(v: Visitor, email: string): Promise<void>;
-  accept(v: Visitor, authorize: Authorize, token: string): Promise<Step>;
+  /**
+   * Opens an invitation's link, as often as it is opened: nothing is made or used up until a way in
+   * is set up.
+   */
+  accept(v: Visitor, authorize: Authorize, token: string): Promise<AcceptedInvitation>;
   confirmStart(v: Visitor, idToken: string): Promise<Step>;
   methods(v: Visitor, flow: string): Promise<Methods>;
   person(v: Visitor, sub: string): Promise<Person>;
   setName(v: Visitor, flow: string, givenName: string, familyName: string): Promise<void>;
   emailChange(v: Visitor, flow: string, newEmail: string): Promise<z.infer<typeof sentEmail>>;
   emailChangeConfirm(v: Visitor, flow: string, code: string): Promise<{ email: string }>;
-  /** A set-up flow's first way in answers the next step; a Settings flow's answers nothing. */
-  setupPassword(v: Visitor, flow: string, password: string): Promise<Step | null>;
-  setupPasskeyBegin(v: Visitor, flow: string): Promise<Step>;
+  /**
+   * A set-up flow's first way in answers the next step, and makes the account with `names`; a
+   * Settings flow's answers nothing, and gives none.
+   */
+  setupPassword(
+    v: Visitor,
+    flow: string,
+    password: string,
+    names: Names | null,
+  ): Promise<Step | null>;
+  setupPasskeyBegin(v: Visitor, flow: string, names: Names | null): Promise<Step>;
   setupPasskeyFinish(
     v: Visitor,
     flow: string,
@@ -267,7 +292,7 @@ export class HttpSignInService implements SignInService {
     await this.call("invitations/revoke", v, { email }, empty);
   }
   accept(v: Visitor, authorize: Authorize, token: string) {
-    return this.call("invitations/accept", v, { authorize, token }, step);
+    return this.call("invitations/accept", v, { authorize, token }, acceptedInvitation);
   }
   confirmStart(v: Visitor, idToken: string) {
     return this.call("confirm/start", v, { idToken }, step);
@@ -287,11 +312,11 @@ export class HttpSignInService implements SignInService {
   emailChangeConfirm(v: Visitor, flow: string, code: string) {
     return this.call("email/change/confirm", v, { flow, code }, emailChanged);
   }
-  async setupPassword(v: Visitor, flow: string, password: string) {
-    return this.call("setup/password", v, { flow, password }, step.or(nothing));
+  setupPassword(v: Visitor, flow: string, password: string, names: Names | null) {
+    return this.call("setup/password", v, { flow, password, ...names }, step.or(nothing));
   }
-  setupPasskeyBegin(v: Visitor, flow: string) {
-    return this.call("setup/passkey/begin", v, { flow }, step);
+  setupPasskeyBegin(v: Visitor, flow: string, names: Names | null) {
+    return this.call("setup/passkey/begin", v, { flow, ...names }, step);
   }
   setupPasskeyFinish(v: Visitor, flow: string, credential: Credential, name: string) {
     return this.call("setup/passkey/finish", v, { flow, credential, name }, step.or(passkeyAdded));

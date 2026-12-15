@@ -51,6 +51,24 @@ describe("HttpSignInService answers", () => {
     }
   });
 
+  test("an opened invitation names its address and ID, or is unavailable", async () => {
+    const authorize = {
+      client_id: "hashinet",
+      redirect_uri: "https://hashinet.test/cb",
+      scope: "openid",
+      code_challenge: "c",
+      state: "s",
+    };
+    const opened = { flow: "f", next: "set-up", email: "asha@example.com", inviter: "Neema" };
+    const accept = (body: unknown) => answering(200, body).accept(visitor, authorize, "link");
+    expect(await accept({ ...opened, invitation: "ab12" })).toMatchObject({
+      email: "asha@example.com",
+      invitation: "ab12",
+    });
+    const failed = await accept(opened).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(SignInUnavailable);
+  });
+
   test("a person without an email is unavailable, never an empty address", async () => {
     const person = {
       givenName: "Asha",

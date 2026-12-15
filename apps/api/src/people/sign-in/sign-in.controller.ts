@@ -20,7 +20,6 @@ import { APP_CONFIG } from "../../core/config/config.module.js";
 import { parseInput } from "../../core/http/validation.js";
 import type { SignInAttempt } from "../../generated/prisma/client.js";
 import type { SignInPurpose } from "../../generated/prisma/enums.js";
-import { linkToken } from "../invitations/invitations.service.js";
 import { SignIn } from "./sign-in.service.js";
 
 const email = z.string().trim().toLowerCase().max(255).pipe(z.email("must be an email address"));
@@ -44,8 +43,10 @@ const newPasskeyInput = z.object({
   name: z.string().trim().max(120).default("Passkey"),
 });
 const resetRequestInput = z.object({ email });
-const resetCompleteInput = z.object({ token: linkToken, password: secret(1024) });
-const linkInput = z.object({ token: linkToken });
+/** A reset link's token, as auth writes it: `<auth's ID for the person>.<code>`. */
+const resetToken = z.string().regex(/^\d{1,32}\.[^\s.]{1,64}$/, "isn't a link HashiNet sent");
+const resetCompleteInput = z.object({ token: resetToken, password: secret(1024) });
+const resetLinkInput = z.object({ token: resetToken });
 
 /**
  * Signing in through auth's sign-in service (ADR-0019), one route per step. The web's screens call
@@ -66,12 +67,8 @@ export class SignInController {
   }
 
   /** Begins an attempt; its cookie names it for the steps that follow. */
-  private async begin(
-    response: Response,
-    purpose: SignInPurpose,
-    extra: Parameters<SignIn["begin"]>[1],
-  ) {
-    const begun = await this.signIn.begin(purpose, extra);
+  private async begin(response: Response, purpose: SignInPurpose, next: string | null) {
+    const begun = await this.signIn.begin(purpose, next);
     setCookie(
       response,
       this.secure,
@@ -107,12 +104,12 @@ export class SignInController {
     @Body() body: unknown,
   ): Promise<SignInAnswer> {
     const input = parseInput(startInput, body);
-    const { attempt, authorize } = await this.begin(response, "sign_in", {
-      invitationId: null,
-      answers: null,
+    const { attempt, authorize } = await this.begin(
+      response,
+      "sign_in",
       // Someone who came by an invitation's link sees it once signed in.
-      next: input.next ?? (input.invite !== null ? "/invite" : null),
-    });
+      input.next ?? (input.invite !== null ? "/invite" : null),
+    );
     try {
       const started = await this.signIn.service.start(visitorOf(request), authorize, input.invite);
       await this.signIn.recorded(attempt, started, null);
@@ -215,8 +212,13 @@ export class SignInController {
     const { password } = parseInput(passwordInput, body);
     return this.step(
       request,
-      async (flow) => {
-        const set = await this.signIn.service.setupPassword(visitorOf(request), flow, password);
+      async (flow, attempt) => {
+        const set = await this.signIn.service.setupPassword(
+          visitorOf(request),
+          flow,
+          password,
+          this.signIn.namesOf(attempt),
+        );
         // A set-up flow always answers its next step; nothing else reaches here.
         if (set === null) throw attemptExpired();
         return set;
@@ -230,7 +232,12 @@ export class SignInController {
   setupPasskeyBegin(@Req() request: Request): Promise<SignInAnswer> {
     return this.step(
       request,
-      (flow) => this.signIn.service.setupPasskeyBegin(visitorOf(request), flow),
+      (flow, attempt) =>
+        this.signIn.service.setupPasskeyBegin(
+          visitorOf(request),
+          flow,
+          this.signIn.namesOf(attempt),
+        ),
       null,
     );
   }
@@ -282,7 +289,7 @@ export class SignInController {
   @Post("reset/check")
   @HttpCode(200)
   async resetCheck(@Req() request: Request, @Body() body: unknown): Promise<{ email: string }> {
-    const { token } = parseInput(linkInput, body);
+    const { token } = parseInput(resetLinkInput, body);
     try {
       return await this.signIn.service.resetCheck(visitorOf(request), token);
     } catch (error) {
@@ -299,11 +306,7 @@ export class SignInController {
     @Body() body: unknown,
   ): Promise<SignInAnswer> {
     const input = parseInput(resetCompleteInput, body);
-    const { attempt, authorize } = await this.begin(response, "reset", {
-      invitationId: null,
-      answers: null,
-      next: null,
-    });
+    const { attempt, authorize } = await this.begin(response, "reset", null);
     try {
       const reset = await this.signIn.service.resetComplete(
         visitorOf(request),
@@ -318,16 +321,21 @@ export class SignInController {
     }
   }
 
-  /** What an invitation's link offers: the team and the role, before anything is entered. */
-  @Post("invitation/preview")
+  /** What an invitation's link offers: who invited whom, and to what, before anything is entered. */
+  @Post("invitation/open")
   @HttpCode(200)
-  preview(@Req() request: Request, @Body() body: unknown): Promise<InvitationPreview> {
-    return this.signIn.preview(parseInput(linkInput, body).token, visitorOf(request).ip);
+  async open(@Req() request: Request, @Body() body: unknown): Promise<InvitationPreview> {
+    try {
+      return await this.signIn.openInvitation(visitorOf(request), body);
+    } catch (error) {
+      return signInFailure(error);
+    }
   }
 
   /**
-   * Accepts an invitation's link with the answers it needs (a name; for a new business, it and its
-   * first venue), kept until the person has set up a way in and is signed in, when they are applied.
+   * Accepts an invitation's link with the answers it needs (the person's names; for a new business,
+   * a mobile number, it and its first venue), kept until the person has set up a way in and is
+   * signed in, when they are applied.
    */
   @Post("invitation/accept")
   @HttpCode(200)
@@ -336,16 +344,9 @@ export class SignInController {
     @Res({ passthrough: true }) response: Response,
     @Body() body: unknown,
   ): Promise<SignInAnswer> {
-    const { invitation, token, answers } = await this.signIn.invitationAnswers(body);
-    const { attempt, authorize } = await this.begin(response, "invitation", {
-      invitationId: invitation,
-      answers,
-      next: null,
-    });
+    const begun = await this.begin(response, "invitation", null);
     try {
-      const accepted = await this.signIn.service.accept(visitorOf(request), authorize, token);
-      await this.signIn.recorded(attempt, accepted, null);
-      return answerOf(accepted);
+      return answerOf(await this.signIn.acceptInvitation(visitorOf(request), begun, body));
     } catch (error) {
       return signInFailure(error);
     }

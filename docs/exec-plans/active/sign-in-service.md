@@ -75,6 +75,11 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   a manager.", since worded "invited you to HashiNet, as a manager.") who joined with a passkey; the authenticator set up, the official name changed, and a
   password-then-authenticator sign-in. Auth's own tests cover `not-yours`; HashiNet answers it as
   unavailable (integration test).
+- [x] (2026-12-15) Invitations on auth's new contract (no account until accepted), with every signed-out page
+  redrawn without its card, as the owner approved in the prototype. Rehearsed against the local auth
+  (`invite-on-accept` d96eee799): the first admin, a new manager by password and one by passkey, a new
+  owner's three steps then a passkey, an existing account by `?invite=`, and links used, forged, replaced,
+  and revoked during a set-up; names and emails arrive from userinfo. Ships together with auth's release.
 - [ ] Released at `hashinet.app`; production data wiped on Paul's explicit go; Paul re-enrols; accepted
   live.
 
@@ -83,9 +88,12 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
 - Auth's code differs from the contract's draft (14 December 2026): `/v1/` routes, the `email-code` step,
   `person` answering counts, `setup/totp/*` answering no flow, 401 for a refused key. HashiNet follows
   the code.
-- A link's `<sub>.<code>` names the person by an ID that can be guessed; only the code is secret, and
-  only auth can check it. The public invitation page therefore shows the team and the role but never
-  the address, and counts misses per visitor (security review, 14 December 2026).
+- An invitation's link is signed by auth (15 December 2026), so the page asks auth to check it, then shows who
+  invited whom. Auth limits tries on a dead link: after a few, the page says to wait.
+- Auth holds one link per new address: a second team's invitation ends the first's link. The first stays
+  listed, waits for the person once they are signed in, and can be sent again.
+- A set-up left open on a second device after the first finished is refused as ended, not as used; auth's
+  contract allows either.
 
 - Better Auth stores `saltHex:keyHex` (scrypt N=2^14, r=16, p=1, 64-byte key, the password NFKC-normalised)
   and feeds scrypt the salt as its 32-character hex text, not the 16 bytes it encodes. Zitadel's `scrypt`
@@ -169,10 +177,10 @@ The shape HashiNet builds (14 December 2026):
    (kept with the session), else Confirm it's you (`confirm/start` with an ID token from a refresh made just
    before). HashiNet's own proof rules (`proof.ts`) go: the service holds them.
 6. **Invitations:** HashiNet records its invitation (scope, role, venues) and asks the service to invite the
-   address to the one role, `member`; the service emails the link. The invitation page reads the link's
-   `<sub>.<code>`, finds HashiNet's pending invitation by `sub` (returned by `invitations`, asked of auth on
-   14 December), shows the team and role, collects what the invitation needs, then `invitations/accept` and
-   the set-up. Someone who already has an account gets the service's `/sign-in?invite=` link; after signing
+   address to the one role, `member`; the service emails the link and answers its ID for the invitation, which HashiNet keeps. The invitation
+   page has the link checked by `invitations/accept`, which answers that ID and uses nothing up, shows the
+   team and role, collects the names and what the invitation needs, then sets up a way in, which makes the
+   account. Someone who already has an account gets the service's `/sign-in?invite=` link; after signing
    in, their pending invitations are theirs to accept. Invitations no longer count against HashiNet's email
    share (ADR-0019).
 7. **Tests** run the client against a stand-in of the service's answers (`test/support/sign-in-stand-in.ts`)

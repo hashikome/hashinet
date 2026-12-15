@@ -23,8 +23,8 @@ Someone with no active membership and no invitation waiting gets no session, and
 HashiNet's session cookie (`hashinet_session`, 7 days, renewed as used) is stored only as its SHA-256;
 the session keeps auth's session, to end it at sign-out, and the refresh token, encrypted. A reset
 ends every session the person had. Tokens from links (a reset's, an invitation's) are taken from
-request bodies only, never from an address; the public invitation preview counts misses, 10 per
-address in 15 minutes.
+request bodies only, never from an address; an invitation's page names who was
+invited, and by whom, only once auth has checked the link's signature, and auth limits the tries.
 
 Protection (ADR-0011, 9): HashiNet's team, owners and managers must protect their sign-in with an
 authenticator app or a passkey; a passkey counts only with user verification. Protection is judged

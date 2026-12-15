@@ -151,7 +151,7 @@ export class TeamService {
           ...workspace(staff),
           role: input.role,
           venueIds: venues,
-          subject: sent.subject,
+          authInvitationId: sent.authInvitationId,
           invitedById: staff.membershipId,
           expiresAt: sent.expiresAt,
         },
@@ -184,7 +184,7 @@ export class TeamService {
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
         where: { id },
-        data: { subject: sent.subject, expiresAt: sent.expiresAt },
+        data: { authInvitationId: sent.authInvitationId, expiresAt: sent.expiresAt },
       });
       await this.audit.record(
         staff,

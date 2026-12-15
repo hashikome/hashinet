@@ -15,6 +15,14 @@ const WORDS: Record<SignInRefusal, { status: HttpStatus; message: string }> = {
     status: HttpStatus.GONE,
     message: "That code or link has expired. Ask for a new one.",
   },
+  used: {
+    status: HttpStatus.CONFLICT,
+    message: "You already have an account. Sign in with the email this invitation was sent to.",
+  },
+  "name-required": {
+    status: HttpStatus.BAD_REQUEST,
+    message: "First name and last name are required.",
+  },
   "too-many": { status: HttpStatus.TOO_MANY_REQUESTS, message: "Too many tries." },
   "no-access": {
     status: HttpStatus.FORBIDDEN,

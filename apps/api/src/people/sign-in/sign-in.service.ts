@@ -3,8 +3,8 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
 import type { SignInMethod } from "../../core/access/principal.js";
-import { Attempts, type Factor, type InvitationAnswers } from "../../core/auth/attempts.js";
-import { OIDC, type Oidc } from "../../core/auth/oidc.js";
+import { Attempts, attemptExpired, type Factor } from "../../core/auth/attempts.js";
+import { OIDC, type Oidc, type SignedIn } from "../../core/auth/oidc.js";
 import {
   ATTEMPT_COOKIE,
   CHANGES_MINUTES,
@@ -15,10 +15,13 @@ import {
   visitorOf,
 } from "../../core/auth/sessions.js";
 import {
+  type Names,
   SIGN_IN_SERVICE,
   SignInRefused,
   type SignInService,
+  SignInUnavailable,
   type Step,
+  type Visitor,
 } from "../../core/auth/sign-in-service.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
@@ -29,11 +32,10 @@ import { captureFailure } from "../../core/observability/telemetry.js";
 import type { SignInAttempt } from "../../generated/prisma/client.js";
 import type { SignInPurpose } from "../../generated/prisma/enums.js";
 import {
-  type AcceptAnswers,
-  acceptBusinessInput,
+  businessAnswers,
   InvitationsService,
-  invitationGone,
-  linkToken,
+  invitationToken,
+  previewOf,
 } from "../invitations/invitations.service.js";
 import { pending } from "../invitations/pending.js";
 
@@ -44,6 +46,12 @@ export type Finished =
   | { kind: "refused"; problem: CallbackProblem }
   | { kind: "signed-in"; token: string; maxAgeSeconds: number; goTo: string };
 
+/** The account's name, as auth holds it: every account is made with one, so one without is refused. */
+function nameOf(signedIn: SignedIn): string {
+  if (signedIn.name === null) throw new SignInUnavailable("Auth's account has no name");
+  return signedIn.name.slice(0, 160);
+}
+
 /** How a session signed in, from the factors its steps proved. */
 function methodOf(factors: string[]): SignInMethod {
   if (factors.includes("passkey")) return "passkey";
@@ -53,10 +61,13 @@ function methodOf(factors: string[]): SignInMethod {
 
 /** The answers an invitation's attempt kept, read back as they were checked. */
 const answersShape = z.object({
-  person: z.object({ name: z.string(), phone: z.string().nullable() }),
-  business: acceptBusinessInput.shape.business.nullable(),
-  venue: acceptBusinessInput.shape.venue.nullable(),
+  givenName: z.string(),
+  familyName: z.string(),
+  phone: z.string().nullable(),
+  business: businessAnswers.shape.business.nullable(),
+  venue: businessAnswers.shape.venue.nullable(),
 });
+const invitationLink = z.object({ token: invitationToken });
 const passkeyShape = z.object({ id: z.string(), credentialId: z.string(), name: z.string() });
 
 /**
@@ -80,8 +91,8 @@ export class SignIn {
     this.attempts = new Attempts(db, this.box);
   }
 
-  begin(purpose: SignInPurpose, extra: Parameters<Attempts["begin"]>[2]) {
-    return this.attempts.begin(this.oidc, purpose, extra);
+  begin(purpose: SignInPurpose, next: string | null) {
+    return this.attempts.begin(this.oidc, purpose, next);
   }
 
   /** Keeps a step's flow and what it proved; at `done`, what the callback needs. */
@@ -95,30 +106,40 @@ export class SignIn {
     }
   }
 
-  preview(token: string, visitorIp: string): Promise<InvitationPreview> {
-    return this.invitations.preview(token, visitorIp);
+  /**
+   * What an invitation's link offers. Auth checks the link first, so nothing is said of who was
+   * invited, or by whom, for one it didn't send. Opening it uses nothing up.
+   */
+  async openInvitation(visitor: Visitor, body: unknown): Promise<InvitationPreview> {
+    const { token } = parseInput(invitationLink, body);
+    const { authorize } = this.oidc.authorize();
+    const opened = await this.service.accept(visitor, authorize, token);
+    return previewOf(await this.invitations.ofAuth(opened.invitation));
   }
 
-  /** The invitation a link names, and the answers it asks for, checked before anything is spent. */
-  async invitationAnswers(
+  /**
+   * Opens the link's set-up with the answers its invitation asks for, checked before anything is
+   * made; the attempt keeps them until the person has a way in and is signed in.
+   */
+  async acceptInvitation(
+    visitor: Visitor,
+    begun: Awaited<ReturnType<Attempts["begin"]>>,
     body: unknown,
-  ): Promise<{ invitation: string; token: string; answers: InvitationAnswers }> {
-    const { token } = parseInput(z.object({ token: linkToken }).passthrough(), body);
-    const invitation = await this.invitations.ofLink(token);
-    if (!invitation) throw invitationGone();
+  ): Promise<Step> {
+    const { token } = parseInput(invitationLink, body);
+    const opened = await this.service.accept(visitor, begun.authorize, token);
+    const invitation = await this.invitations.ofAuth(opened.invitation);
     const answers = this.invitations.answersFor(invitation, body);
-    return {
-      invitation: invitation.id,
-      token,
-      answers: {
-        person: {
-          name: answers.person.name,
-          phone: "phone" in answers.person ? answers.person.phone : null,
-        },
-        business: answers.kind === "business" ? answers.business : null,
-        venue: answers.kind === "business" ? answers.venue : null,
-      },
-    };
+    await this.attempts.keepInvitation(begun.attempt, invitation.id, answers);
+    await this.recorded(begun.attempt, opened, null);
+    return opened;
+  }
+
+  /** The names an invitation's set-up makes the account with. */
+  namesOf(attempt: SignInAttempt): Names {
+    if (attempt.answers === null) throw attemptExpired();
+    const { givenName, familyName } = answersShape.parse(attempt.answers);
+    return { givenName, familyName };
   }
 
   /**
@@ -204,27 +225,24 @@ export class SignIn {
         const user = known
           ? await tx.user.update({
               where: { id: known.id },
-              data: { ...facts, subject: signedIn.sub },
+              // Someone who left and came back has a new account, with the names just given.
+              data: {
+                ...facts,
+                subject: signedIn.sub,
+                ...(relink ? { name: nameOf(signedIn) } : {}),
+              },
             })
           : await tx.user.create({
               data: {
                 subject: signedIn.sub,
-                name: answers?.person.name || signedIn.name || email.slice(0, email.indexOf("@")),
-                phone: answers?.person.phone ?? null,
+                name: nameOf(signedIn),
+                phone: answers?.phone ?? null,
                 ...facts,
               },
             });
-        if (attempt.purpose === "invitation" && attempt.invitationId !== null && answers !== null) {
-          const accepting: AcceptAnswers =
-            answers.business !== null && answers.venue !== null && answers.person.phone !== null
-              ? {
-                  kind: "business",
-                  person: { name: answers.person.name, phone: answers.person.phone },
-                  business: answers.business,
-                  venue: answers.venue,
-                }
-              : { kind: "member", person: { name: answers.person.name } };
-          await this.invitations.accept(tx, attempt.invitationId, user, accepting);
+        if (attempt.invitationId !== null) {
+          const business = answers?.business ? businessAnswers.parse(answers) : null;
+          await this.invitations.accept(tx, attempt.invitationId, user, business);
         }
         const now = new Date();
         if (kept !== null) {
@@ -242,7 +260,7 @@ export class SignIn {
         }
         const members = await tx.membership.count({ where: { userId: user.id, status: "active" } });
         const waiting = await tx.invitation.count({
-          where: { OR: [{ subject: user.subject }, { email: user.email }], ...pending(now) },
+          where: { email: user.email, ...pending(now) },
         });
         if (members === 0 && waiting === 0) return null;
         // A reset password ends every session the person had, as a stolen one might be among them.
@@ -272,6 +290,11 @@ export class SignIn {
       if (error instanceof NotFoundException) {
         await this.endServiceSession(request, serviceSession);
         return { kind: "refused", problem: "invitation" };
+      }
+      if (error instanceof SignInUnavailable) {
+        captureFailure(error);
+        await this.endServiceSession(request, serviceSession);
+        return { kind: "refused", problem: "unavailable" };
       }
       throw error;
     }

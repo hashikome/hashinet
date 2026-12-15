@@ -13,7 +13,13 @@ import { visitorOf } from "../../core/auth/sessions.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
-import { InvitationsService, invitationGone, inviteBusinessInput } from "./invitations.service.js";
+import {
+  businessAnswers,
+  InvitationsService,
+  invitationGone,
+  inviteBusinessInput,
+  startsBusiness,
+} from "./invitations.service.js";
 
 /** HashiNet's team invites businesses and manages the invitations not yet accepted. */
 @Controller("api/invitations")
@@ -30,7 +36,10 @@ export class InvitationsController {
     return this.invitations.pendingFor(person);
   }
 
-  /** Accepts one of them, with what it asks for (a name; for a new business, it and its venue). */
+  /**
+   * Accepts one of them. A team's asks nothing more; a new business's asks a mobile number, the
+   * business and its venue. Their name is their account's.
+   */
   @Post(":id/accept")
   @HttpCode(200)
   @SignedInRoute()
@@ -42,12 +51,7 @@ export class InvitationsController {
     const invitation = await this.db.invitation.findUnique({ where: { id } });
     const user = await this.db.user.findUniqueOrThrow({ where: { id: person.userId } });
     if (!invitation) throw invitationGone();
-    // Someone who signs in already has a name: a team's invitation asks nothing more of them.
-    const startsBusiness = invitation.role === "owner" && invitation.businessId === null;
-    const answers = this.invitations.answersFor(
-      invitation,
-      startsBusiness ? body : { person: { name: user.name } },
-    );
+    const answers = startsBusiness(invitation) ? parseInput(businessAnswers, body) : null;
     return this.db.$transaction((tx) => this.invitations.accept(tx, id, user, answers));
   }
 

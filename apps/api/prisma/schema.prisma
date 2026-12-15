@@ -417,8 +417,8 @@ model MembershipVenue {
 
 /// The only way in (ADR-0011): one role in one scope for one canonical email. Issuing creates
 /// nothing else; accepting creates the person, the membership and, for a new business's owner,
-/// the business and its first venue. The token travels in the link's fragment; only its digest
-/// is kept.
+/// the business and its first venue. Auth makes and checks the emailed link; the ID it gives the
+/// invitation ties the two together.
 model Invitation {
   id          String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Lower-case (CHECK).
@@ -429,8 +429,9 @@ model Invitation {
   role        MembershipRole
   /// The venues of a venue manager or venue operator.
   venueIds    String[]        @default([]) @map("venue_ids") @db.Uuid
-  /// Auth's ID for the person invited, which the emailed link carries; null until auth answers it.
-  subject     String?         @db.VarChar(32)
+  /// Auth's ID for this invitation, which it answers once it has checked the emailed link; sending
+  /// the invitation again changes it. Null for those sent before auth gave one.
+  authInvitationId String?    @unique @map("auth_invitation_id") @db.VarChar(32)
   invitedById String?         @map("invited_by_id") @db.Uuid
   expiresAt   DateTime        @map("expires_at") @db.Timestamptz(3)
   acceptedAt  DateTime?       @map("accepted_at") @db.Timestamptz(3)
@@ -441,7 +442,6 @@ model Invitation {
   invitedBy Membership? @relation(fields: [invitedById], references: [id], onDelete: SetNull)
 
   @@index([email])
-  @@index([subject])
   @@index([businessId])
   @@map("invitations")
 }

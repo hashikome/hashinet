@@ -13,16 +13,14 @@ import {
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
 import { finish, refusalOf, signInStep, startAgain } from "@/lib/sign-in";
 
-/** The set-up ran out or went off its path: this invitation's link has done its part. */
-const STOPPED =
-  "Setting up stopped partway. Open the link in your email again, or ask whoever invited you for a new invitation.";
+const STOPPED = "Setting up stopped partway. Open the link in your email again.";
 
 /**
  * How an invited person will sign in, the end of every invitation (ADR-0019): Create a passkey first,
  * or Use a password instead, which opens the password field in place. `accept` hands the link and
- * the answers above to the API, once, which asks auth to accept the invitation; the way in is then
- * set up through auth, and the browser goes on to HashiNet's callback, which applies the answers.
- * It answers false when it couldn't (the caller shows why).
+ * the answers above to the API, once for a set-up, which opens it at auth; the way in is then set up
+ * there, which makes the account, and the browser goes on to HashiNet's callback, which applies the
+ * answers. It answers false when it couldn't (the caller shows why).
  */
 export function ChooseSignIn({
   title,
@@ -30,17 +28,23 @@ export function ChooseSignIn({
   email,
   children,
   submitWords,
+  filled,
   accept,
+  closed,
 }: {
   title: string;
   lead: ReactNode;
-  /** The address, for the password manager; null where the page doesn't know it yet. */
-  email: string | null;
+  /** The address, for the password manager. */
+  email: string;
   /** Fields above the choice, if any. */
   children: ReactNode;
   /** The password path's button: "Save and sign in", or "Join the team". */
   submitWords: string;
+  /** Whether the fields above are filled in; the caller says what is missing. */
+  filled: () => boolean;
   accept: () => Promise<boolean>;
+  /** Takes a refusal that ends the invitation, to show its own page; false for any other. */
+  closed: (error: unknown) => boolean;
 }) {
   const [usePassword, setUsePassword] = useState(!passkeysSupported());
   const [password, setValue] = useState("");
@@ -69,27 +73,28 @@ export function ChooseSignIn({
   }
 
   async function choosePassword() {
-    const problem = newPasswordProblem(password);
-    if (problem !== null) return setError(problem);
     if (!(await ready())) return;
     finished(await signInStep("setup/password", { password }));
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const problem = usePassword ? newPasswordProblem(password) : null;
+    setError(problem ?? "");
+    if (!filled() || problem !== null) return;
     setBusy(true);
-    setError("");
     try {
       if (usePassword) await choosePassword();
       else await createPasskey();
     } catch (err) {
-      setError(
-        cancelled(err)
-          ? "The passkey wasn't created. Try again, or use a password instead."
-          : startAgain(err)
-            ? STOPPED
-            : refusalOf(err),
-      );
+      if (closed(err)) return;
+      if (cancelled(err)) {
+        setError("The passkey wasn't created. Try again, or use a password instead.");
+      } else if (startAgain(err)) {
+        // The link opens again until a way in is set up, so the next try starts a new set-up.
+        setAccepted(false);
+        setError("That took too long, so it was stopped. Try again.");
+      } else setError(refusalOf(err));
     } finally {
       setBusy(false);
     }
@@ -102,9 +107,7 @@ export function ChooseSignIn({
       <form className="form" noValidate onSubmit={submit}>
         {children}
         {/* The address goes with the password, so a password manager files them together. */}
-        {email ? (
-          <input type="email" autoComplete="username" value={email} readOnly hidden />
-        ) : null}
+        <input type="email" autoComplete="username" value={email} readOnly hidden />
         {usePassword ? (
           <>
             <div className="field">

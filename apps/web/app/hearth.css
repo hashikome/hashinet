@@ -1161,14 +1161,15 @@ pre.csv {
   max-width: 62ch;
 }
 
-/* Sign-in: a midnight field, the form on a sheet, and the mark enlarged and cropped in a corner. */
-/* Sign-in is always dark, whatever the app's theme. */
+/* Sign-in: the form on the midnight field itself, with no card, and the mark enlarged and cropped in
+   the corner, sized by the room beside the form. Always dark, whatever the app's theme. */
 .auth {
-  --card: #132538;
+  --card: #0d1b2a;
+  --art: min(84vmin, calc(50vw - 180px));
   --foreground: #eef1f4;
   --muted-fg: #9daec0;
   --secondary: #1a2f45;
-  --border: #22384f;
+  --border: #2a4059;
   --input: #7a8ca0;
   --ember: #f6ae52;
   --ring: #f59e2a;
@@ -1180,12 +1181,14 @@ pre.csv {
   background: #0d1b2a;
   color: #eef1f4;
 }
+/* Placed against the form's row, so the footer never covers it. */
 .auth-fire {
+  grid-area: 1 / 1 / 2 / 2;
   position: absolute;
-  right: -2vmin;
-  bottom: -30vmin;
-  width: 80vmin;
-  height: 80vmin;
+  right: -4vw;
+  bottom: calc(var(--art) * -0.3);
+  width: var(--art);
+  height: var(--art);
   pointer-events: none;
 }
 .auth-fire path {
@@ -1199,29 +1202,15 @@ pre.csv {
 .auth-legal {
   position: relative;
 }
+/* From the top, not centred, so the title keeps its height from step to step. */
 .auth-panel {
+  grid-area: 1 / 1;
   position: relative;
-  align-self: center;
+  align-self: start;
   justify-self: center;
   width: min(420px, calc(100% - 32px));
-  background: var(--card);
   color: var(--foreground);
-  border-radius: 10px;
-  padding: 32px 32px 24px;
-  margin: 40px 0;
-  border: 1px solid #2a4059;
-}
-.auth-mark {
-  display: none;
-  margin-bottom: -4px;
-}
-@media (max-width: 900px) {
-  .auth-mark {
-    display: block;
-  }
-}
-.auth-mark .mark .ring {
-  stroke: var(--foreground);
+  padding: clamp(40px, 18vh, 200px) 0 40px;
 }
 .auth-form {
   display: flex;
@@ -1399,6 +1388,29 @@ pre.csv {
 }
 .auth-row .link {
   font-size: 13px;
+  padding: 0;
+}
+.name-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+/* Several invitations waiting: each its sentence and its button, a line between. */
+.invites {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.invites li {
+  border-top: 1px solid var(--border);
+  padding: 16px 0;
+}
+.auth-form .invites .lead {
+  margin: 0 0 12px;
+}
+.auth-terms .link {
+  font-size: inherit;
   padding: 0;
 }
 .auth-rule {
@@ -2072,14 +2084,16 @@ pre.csv {
 }
 
 @media (max-width: 900px) {
-  .auth-panel {
-    padding: 28px 20px 22px;
+  /* No room beside the form: the mark has its own space under it. */
+  .auth {
+    --art: 260px;
   }
   .auth-fire {
-    width: 120vmin;
-    height: 120vmin;
-    right: -30vmin;
-    bottom: -52vmin;
+    right: -32px;
+    bottom: calc(var(--art) * -0.42);
+  }
+  .auth-panel {
+    padding: clamp(32px, 9vh, 96px) 0 176px;
   }
   .app {
     display: block;
@@ -2749,7 +2763,6 @@ td {
 /* The invitation's steps: the same language as a checklist, laid out along the top. */
 .inv-nav {
   display: flex;
-  justify-content: flex-end;
   gap: 10px;
 }
 /* A flow's place, above its title: the back arrow and "Step 1 of 3". */

@@ -35,6 +35,19 @@ export function refusalOf(error: unknown): string {
 export const startAgain = (error: unknown) =>
   error instanceof ApiRequestError && error.code === "FLOW_EXPIRED";
 
+/**
+ * Why an invitation's link can't go on: its address has an account that signs in (`used`), or it is
+ * out of time, withdrawn, replaced or not one auth sent (`ended`); null when it's neither.
+ */
+export function invitationClosed(error: unknown): "used" | "ended" | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  if (error.code === "USED") return "used";
+  return ["EXPIRED", "WRONG_CODE", "INVITATION_NOT_FOUND"].includes(error.code) ||
+    (error.details !== null && "token" in error.details)
+    ? "ended"
+    : null;
+}
+
 /** The address a reset link is for; asking leaves the link usable. */
 export const resetFor = async (token: string) =>
   (await api.post<{ email: string }>("/api/auth/reset/check", { token })).email;

@@ -60,6 +60,11 @@ HashiNet has one real person signing in, its owner (14 December 2026): nothing n
 8. **An invitation ends with how the person will sign in:** a passkey first, or a password instead. Auth
    sends the invitation, naming the business, the role and who invited them (HashiNet's own team names no
    business); HashiNet keeps the invitation and its answers, and applies them at the callback.
+   **No account exists until the person accepts** (owner, 15 December 2026): it is made, with the first and
+   last name they give, when they set up their way in. The link is signed by auth, which checks it before
+   the page names anyone, and opens again until then; auth's ID for the invitation ties it to HashiNet's.
+   An address that already has an account signs in instead. An account of auth's without a name is refused,
+   never named after its email.
 9. **Protection** is ADR-0011's (9): a role that must protect its sign-in acts only from a session that
    used a passkey or the authenticator. A change to the ways in takes a session that proved them within
    10 minutes, or Confirm it's you (4).

@@ -202,6 +202,9 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 
 - **Buttons:** one filled primary per screen, ember with midnight text (8.1:1) in both themes, on the
   sign-in screens as everywhere else; secondary is outlined; tertiary is text.
+- **Signed-out pages** (sign-in, resets, invitations): the form sits on the midnight field with no card, 420px
+  wide, its title at one height on every step; the ember's ring is cropped in the corner beside it, or under
+  it on a narrow screen, never behind text. An invitation is one sentence.
 - **Charts:** the house chart, as Soko's. The value axis is on the right, with
   horizontal gridlines only. A readout above names the series with its latest value at rest, and the
   value under the pointer (or a tap) as it moves, with a dashed crosshair and a dot on the line. Peak

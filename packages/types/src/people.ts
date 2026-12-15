@@ -91,18 +91,23 @@ export interface InvitationList {
   invitations: InvitationRecord[];
 }
 
-/** What the invitation page shows before anything is entered: never a business or a person. */
+/**
+ * What the invitation page shows before anything is entered: for the person signed in, or once auth
+ * has confirmed that the link is one it sent.
+ */
 export interface InvitationPreview {
-  /** The address invited: for the person signed in; null on the public page a link opens, where
-   * the link's ID alone, guessable, must not reveal who was invited. */
-  email: string | null;
+  /** The address invited. */
+  email: string;
+  /** Who invited them; null for the platform's first admin, whom nobody did. */
+  inviter: string | null;
   /** Starting a new business, joining HashiNet's team, or joining a business's team, in `role`. */
   kind: "business_owner" | "platform_member" | "business_member";
   /** For a member: the role offered. */
   role: MembershipRole | null;
   /** For a business member: the business they join. */
   businessName: string | null;
-  expiresAt: Timestamp;
+  /** The venues the role is for, by name; empty when it covers every venue. */
+  venues: string[];
 }
 
 /** One person on a team, as its Team page lists them. */

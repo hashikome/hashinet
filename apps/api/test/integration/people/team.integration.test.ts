@@ -50,14 +50,22 @@ describe("HashiNet's team", () => {
     const token = invitationTokenFor(api, "asha@example.com");
     const guest = browser(api);
     expect(
-      (await guest.request("POST", "/api/auth/invitation/preview", { token })).body,
-    ).toMatchObject({ kind: "platform_member", role: "manager", email: null });
-    const accepted = await acceptInvitation(guest, token, { person: { name: "Asha Komba" } });
+      (await guest.request("POST", "/api/auth/invitation/open", { token })).body,
+    ).toMatchObject({
+      kind: "platform_member",
+      role: "manager",
+      email: "asha@example.com",
+      inviter: "admin",
+    });
+    const accepted = await acceptInvitation(guest, token, {
+      givenName: "Asha",
+      familyName: "Komba",
+    });
     expect(accepted).toMatchObject({ status: 200, body: { goTo: "/" } });
     // It works once.
-    expect((await acceptInvitation(browser(api), token, { person: { name: "X" } })).status).toBe(
-      404,
-    );
+    expect(
+      (await acceptInvitation(browser(api), token, { givenName: "X", familyName: "Y" })).status,
+    ).toBe(409);
 
     const asha = browser(api);
     await signIn(api, asha, "asha@example.com");
@@ -147,7 +155,8 @@ describe("HashiNet's team", () => {
     expect(
       (
         await back.request("POST", `/api/invitations/${waiting?.id}/accept`, {
-          person: { name: "Hamisi" },
+          givenName: "Hamisi",
+          familyName: "Y",
         })
       ).status,
     ).toBe(200);
@@ -228,9 +237,17 @@ describe("a business's team", () => {
     const token = invitationTokenFor(api, "musa@example.com");
     const guest = browser(api);
     expect(
-      (await guest.request("POST", "/api/auth/invitation/preview", { token })).body,
-    ).toMatchObject({ kind: "business_member", role: "venue_operator" });
-    const accepted = await acceptInvitation(guest, token, { person: { name: "Musa Lyimo" } });
+      (await guest.request("POST", "/api/auth/invitation/open", { token })).body,
+    ).toMatchObject({
+      kind: "business_member",
+      role: "venue_operator",
+      // One of the business's two venues, so it is named.
+      venues: ["Kijiwe Cafe"],
+    });
+    const accepted = await acceptInvitation(guest, token, {
+      givenName: "Musa",
+      familyName: "Lyimo",
+    });
     expect(accepted.status).toBe(200);
 
     const musa = browser(api);
@@ -383,11 +400,11 @@ describe("withdrawing an invitation", () => {
     const { id } = (issued.body as { invitation: { id: string } }).invitation;
     expect((await c.request("DELETE", `/api/team/invitations/${id}`)).status).toBe(204);
     // HashiNet's invitation is gone, and so is auth's link.
-    expect(api.auth.accountOf("asha@example.com")).toBeNull();
     const late = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
-      person: { name: "Asha" },
+      givenName: "Asha",
+      familyName: "Y",
     });
-    expect(late.status).toBe(404);
+    expect(late).toMatchObject({ status: 410, body: { code: "EXPIRED" } });
   });
 });

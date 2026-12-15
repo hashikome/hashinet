@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- An invitation makes no account until the person accepts it. Its page says in one sentence who invited them
+  and as what, takes a first and last name, and makes the account when they choose a passkey or a password. The
+  link opens again until then; an ended link, and an address that already has an account, each say so.
+  Someone signed in joins in one press. Nobody is named after their email any more.
+- Sign-in, password resets and invitations lose their card: the form sits on the night itself, its title at
+  one height on every step.
 - At sign-in a person's email and name come from auth's userinfo endpoint, the standard OpenID Connect way,
   with no fallback: the sign-in stops if it fails, names another account or has no verified email. Auth's
   `person` gives their ways in, and an answer of its without an email is refused, never stored.

@@ -56,7 +56,7 @@ export async function bootstrapPlatform(
           email,
           scope: "platform",
           role: "admin",
-          subject: sent.sub,
+          authInvitationId: sent.invitation,
           expiresAt: new Date(now.getTime() + sent.expiresIn * 1000),
         },
       });

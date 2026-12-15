@@ -1,9 +1,11 @@
 import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import type { Oidc, SignedIn } from "./oidc.js";
 import {
+  type AcceptedInvitation,
   type Authorize,
   type Credential,
   type Methods,
+  type Names,
   type Person,
   SignInRefused,
   type SignInService,
@@ -34,6 +36,14 @@ interface Account {
   invite: string | null;
 }
 
+/** An open invitation to an address with no account; nothing else is made until it is accepted. */
+interface Invitation {
+  id: string;
+  email: string;
+  state: "open" | "used" | "revoked";
+  until: number;
+}
+
 interface Flow {
   purpose: "sign-in" | "set-up" | "confirm";
   next: Step["next"];
@@ -45,7 +55,11 @@ interface Flow {
   code: string | null;
   passkey: string | null;
   totpSecret: string | null;
+  /** The invitation a set-up accepts, used up once it is done. */
+  invitation: Invitation | null;
 }
+
+const INVITE_SECONDS = 72 * 3600;
 
 /** An email the stand-in "sent", for tests to read and development to log. */
 export interface StandInEmail {
@@ -85,6 +99,10 @@ function totpMatches(secret: string, code: string): boolean {
   return [-30_000, 0, 30_000].some((d) => totpCode(secret, now + d) === code.trim());
 }
 
+/** Stands for auth's signature on a link, and for the address in it. */
+const digest = (value: string) =>
+  createHash("sha256").update(`stand-in:${value}`).digest("hex").slice(0, 32);
+
 function refuse(reason: ConstructorParameters<typeof SignInRefused>[0]): never {
   throw new SignInRefused(reason, null);
 }
@@ -92,6 +110,8 @@ function refuse(reason: ConstructorParameters<typeof SignInRefused>[0]): never {
 export class SignInStandIn implements SignInService, Oidc {
   readonly sent: StandInEmail[] = [];
   private readonly accounts = new Map<string, Account>();
+  /** By address: inviting it again replaces the last. */
+  private readonly invitations = new Map<string, Invitation>();
   private readonly flows = new Map<string, Flow>();
   private readonly codes = new Map<string, { sub: string; challenge: string; redirect: string }>();
   private readonly refreshTokens = new Map<string, string>();
@@ -111,7 +131,14 @@ export class SignInStandIn implements SignInService, Oidc {
   readonly unreachable = new Set<string>();
 
   forget(): void {
-    for (const kept of [this.accounts, this.flows, this.codes, this.refreshTokens]) kept.clear();
+    for (const kept of [
+      this.accounts,
+      this.invitations,
+      this.flows,
+      this.codes,
+      this.refreshTokens,
+    ])
+      kept.clear();
     this.sessions.clear();
     this.unreachable.clear();
     this.sent.length = 0;
@@ -205,7 +232,9 @@ export class SignInStandIn implements SignInService, Oidc {
     };
   }
 
-  private newFlow(flow: Omit<Flow, "factors" | "finished" | "code" | "passkey" | "totpSecret">) {
+  private newFlow(
+    flow: Omit<Flow, "factors" | "finished" | "code" | "passkey" | "totpSecret" | "invitation">,
+  ) {
     const handle = randomBytes(16).toString("base64url");
     const made: Flow = {
       ...flow,
@@ -214,6 +243,7 @@ export class SignInStandIn implements SignInService, Oidc {
       code: null,
       passkey: null,
       totpSecret: null,
+      invitation: null,
     };
     this.flows.set(handle, made);
     return { handle, flow: made };
@@ -244,6 +274,12 @@ export class SignInStandIn implements SignInService, Oidc {
       flow.next = "email-code";
       this.send({ to: account.email, kind: "code", value: flow.code });
       return this.answer(handle, flow, { sent: true, expiresIn: 600, resendAfter: 30 });
+    }
+    if (flow.invitation !== null) {
+      if (!this.isOpen(flow.invitation)) refuse("expired");
+      flow.invitation.state = "used";
+      flow.invitation = null;
+      account.member = true;
     }
     if (!account.member) refuse("no-access");
     flow.finished = Date.now();
@@ -403,11 +439,10 @@ export class SignInStandIn implements SignInService, Oidc {
   readonly invited = new Map<string, { team: string | null; as: string; inviter: string | null }>();
 
   async revokeInvitation(_v: Visitor, email: string) {
-    const account = this.accounts.get(email) ?? null;
-    if (account === null) return;
-    account.invite = null;
-    // An account the invitation made, never set up, goes with it (auth bc698c727).
-    if (account.password === null && account.passkeys.length === 0) this.accounts.delete(email);
+    const invitation = this.invitations.get(email) ?? null;
+    if (invitation?.state === "open") invitation.state = "revoked";
+    // An account a set-up made and left without a way in goes with it.
+    if (!this.hasWay(email)) this.accounts.delete(email);
   }
 
   async invite(
@@ -415,43 +450,46 @@ export class SignInStandIn implements SignInService, Oidc {
     i: { email: string; team: string | null; as: string; inviter: string | null },
   ) {
     this.invited.set(i.email, { team: i.team, as: i.as, inviter: i.inviter });
-    const known = this.accounts.get(i.email) ?? null;
-    const hasWay = known !== null && (known.password !== null || known.passkeys.length > 0);
-    const account = this.account(i.email, true);
-    account.member = true;
-    if (hasWay) {
+    const id = randomBytes(12).toString("hex");
+    const answer = { sent: true as const, expiresIn: INVITE_SECONDS, invitation: id };
+    if (this.hasWay(i.email)) {
+      const account = this.account(i.email, true);
+      account.member = true;
       this.send({ to: i.email, kind: "invite-existing", value: `invite:${account.sub}` });
-      return { sent: true as const, existing: true, expiresIn: 72 * 3600, sub: account.sub };
+      return { ...answer, existing: true };
     }
-    // An invited account has no way in until its person sets one up, even in `open` mode.
-    account.password = null;
-    account.invite = randomBytes(8).toString("hex");
-    this.send({ to: i.email, kind: "invite", value: `${account.sub}.${account.invite}` });
-    return { sent: true as const, existing: false, expiresIn: 72 * 3600, sub: account.sub };
+    this.invitations.set(i.email, {
+      id,
+      email: i.email,
+      state: "open",
+      until: Date.now() + INVITE_SECONDS * 1000,
+    });
+    const value = `invitation:hashinet:${digest(i.email)}:${id}`;
+    this.send({ to: i.email, kind: "invite", value: `${value}.${digest(value)}` });
+    return { ...answer, existing: false };
   }
 
-  async accept(_v: Visitor, authorize: Authorize, token: string): Promise<Step> {
+  async accept(_v: Visitor, authorize: Authorize, token: string): Promise<AcceptedInvitation> {
+    const [value = "", signature = ""] = token.split(".");
+    const [kind, , address, id = ""] = value.split(":");
+    if (kind !== "invitation" || signature !== digest(value)) refuse("wrong-code");
     this.checkAuthorize(authorize);
-    const [sub = "", code = ""] = token.split(".");
-    const account = this.bySub(sub);
-    if (
-      !account?.member ||
-      account.invite !== code ||
-      account.password !== null ||
-      account.passkeys.length > 0
-    ) {
-      refuse("wrong-code");
-    }
-    if (account) account.invite = null;
+    const invitation =
+      [...this.invitations.values()].find((i) => digest(i.email) === address && i.id === id) ??
+      refuse("expired");
+    if (this.hasWay(invitation.email)) refuse("used");
+    if (!this.isOpen(invitation)) refuse("expired");
+    const { email } = invitation;
     const { handle, flow } = this.newFlow({
       purpose: "set-up",
       next: "set-up",
-      email: account?.email ?? null,
-      sub,
+      email,
+      sub: "",
       authorize,
     });
+    flow.invitation = invitation;
     flow.factors.add("email");
-    return this.answer(handle, flow);
+    return { ...this.answer(handle, flow), email, invitation: id };
   }
 
   async confirmStart(_v: Visitor, idToken: string): Promise<Step> {
@@ -484,6 +522,34 @@ export class SignInStandIn implements SignInService, Oidc {
     if (flow.finished === null || Date.now() - flow.finished > FRESH_MS || !two)
       refuse("flow-expired");
     return flow;
+  }
+
+  /** Still the address's latest, neither used nor withdrawn, and in time. */
+  private isOpen(invitation: Invitation): boolean {
+    return (
+      this.invitations.get(invitation.email)?.id === invitation.id &&
+      invitation.state === "open" &&
+      Date.now() < invitation.until
+    );
+  }
+
+  /** The account a way in goes on: an invitation's set-up makes it here, with the person's names. */
+  private settingUp(handle: string, names: Names | null): { flow: Flow; account: Account } {
+    const flow = this.flow(handle);
+    if (flow.purpose !== "set-up" || flow.invitation === null) return this.changeable(handle);
+    const { email } = flow.invitation;
+    if (this.hasWay(email)) refuse("used");
+    if (!this.isOpen(flow.invitation)) refuse("expired");
+    if (names === null) refuse("name-required");
+    const account = this.account(email, true);
+    Object.assign(account, names, { password: null, member: false });
+    flow.sub = account.sub;
+    return { flow, account };
+  }
+
+  private hasWay(email: string): boolean {
+    const known = this.accounts.get(email) ?? null;
+    return known !== null && (known.password !== null || known.passkeys.length > 0);
   }
 
   private changeable(handle: string): { flow: Flow; account: Account } {
@@ -542,9 +608,14 @@ export class SignInStandIn implements SignInService, Oidc {
     return { email: account.email };
   }
 
-  async setupPassword(_v: Visitor, handle: string, password: string): Promise<Step | null> {
-    const { flow, account } = this.changeable(handle);
+  async setupPassword(
+    _v: Visitor,
+    handle: string,
+    password: string,
+    names: Names | null,
+  ): Promise<Step | null> {
     if (password.length < 12) refuse("weak-password");
+    const { flow, account } = this.settingUp(handle, names);
     account.password = password;
     if (flow.purpose !== "set-up") return null;
     flow.factors.add("new-credential");
@@ -552,8 +623,8 @@ export class SignInStandIn implements SignInService, Oidc {
     return this.advance(handle, flow);
   }
 
-  async setupPasskeyBegin(_v: Visitor, handle: string): Promise<Step> {
-    const { flow, account } = this.changeable(handle);
+  async setupPasskeyBegin(_v: Visitor, handle: string, names: Names | null): Promise<Step> {
+    const { flow, account } = this.settingUp(handle, names);
     if (account.passkeys.length >= 10) refuse("too-many-passkeys");
     flow.passkey = `pk-${randomBytes(4).toString("hex")}`;
     return this.answer(handle, flow, {

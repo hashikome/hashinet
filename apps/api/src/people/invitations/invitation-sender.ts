@@ -22,16 +22,15 @@ const AS: Record<MembershipRole, string> = {
   venue_operator: "a venue operator",
 };
 
-/** What a sent invitation gives HashiNet back: whose link it is, and until when it works. */
+/** What a sent invitation gives HashiNet back: auth's ID for it, and until when its link works. */
 export interface Sent {
-  /** Auth's ID for the person; the link carries it. Null until auth answers it. */
-  subject: string | null;
+  authInvitationId: string;
   expiresAt: Date;
 }
 
 /**
- * Asks auth's sign-in service to invite an address to HashiNet (ADR-0019): auth makes the account if
- * there is none and emails the link, naming the team and the role. What the person may do once in is
+ * Asks auth's sign-in service to invite an address to HashiNet (ADR-0019): auth emails the link, naming
+ * the team and the role, and makes no account until the person accepts. What the person may do once in is
  * the HashiNet invitation's, recorded beside it; auth knows only that they may use HashiNet.
  */
 @Injectable()
@@ -70,7 +69,10 @@ export class InvitationSender {
             : AS[to.role],
         inviter: to.inviter,
       });
-      return { subject: sent.sub, expiresAt: new Date(Date.now() + sent.expiresIn * 1000) };
+      return {
+        authInvitationId: sent.invitation,
+        expiresAt: new Date(Date.now() + sent.expiresIn * 1000),
+      };
     } catch (error) {
       return signInFailure(error);
     }

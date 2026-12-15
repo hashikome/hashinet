@@ -243,7 +243,7 @@ export async function enrollAuthenticatorFor(api: Api, c: Client, email: string)
   return uri;
 }
 
-/** The token in the newest invitation link auth sent `to` (`<sub>.<code>`). */
+/** The token in the newest invitation link auth sent `to` (signed by auth). */
 export function invitationTokenFor(api: Api, to: string): string {
   const sent = [...api.auth.sent].reverse().find((m) => m.to === to && m.kind === "invite") ?? null;
   if (sent === null) throw new Error(`no invitation reached ${to}`);

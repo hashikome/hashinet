@@ -11,9 +11,14 @@ import type { Authorize, Step } from "./sign-in-service.js";
 /** A factor a relayed step proved; the session's `signedInWith` is read from them at the end. */
 export type Factor = "passkey" | "totp" | "password";
 
-/** What an attempt for an invitation applies once the person is signed in. */
+/**
+ * What an attempt for an invitation keeps: the names the account is made with, and what is applied
+ * once the person is signed in.
+ */
 export interface InvitationAnswers {
-  person: { name: string; phone: string | null };
+  givenName: string;
+  familyName: string;
+  phone: string | null;
   business: { name: string; region: string; area: string } | null;
   venue: { name: string; region: string; area: string } | null;
 }
@@ -37,11 +42,7 @@ export class Attempts {
   async begin(
     oidc: Oidc,
     purpose: SignInPurpose,
-    extra: {
-      invitationId: string | null;
-      answers: InvitationAnswers | null;
-      next: string | null;
-    } = { invitationId: null, answers: null, next: null },
+    next: string | null,
   ): Promise<{ token: string; attempt: SignInAttempt; authorize: Authorize }> {
     const { authorize, verifier } = oidc.authorize();
     const { token, digest } = newToken();
@@ -53,9 +54,7 @@ export class Attempts {
         purpose,
         verifier,
         state: authorize.state,
-        invitationId: extra.invitationId,
-        ...(extra.answers ? { answers: { ...extra.answers } } : {}),
-        next: extra.next,
+        next,
         expiresAt: new Date(Date.now() + ATTEMPT_MINUTES * 60_000),
       },
     });
@@ -89,6 +88,18 @@ export class Attempts {
     await this.db.signInAttempt.update({
       where: { id: attempt.id },
       data: { flow: this.box.seal(step.flow), factors },
+    });
+  }
+
+  /** The invitation the attempt accepts, once auth has checked its link, and what was answered. */
+  async keepInvitation(
+    attempt: SignInAttempt,
+    invitationId: string,
+    answers: InvitationAnswers,
+  ): Promise<void> {
+    await this.db.signInAttempt.update({
+      where: { id: attempt.id },
+      data: { invitationId, answers: { ...answers } },
     });
   }
 

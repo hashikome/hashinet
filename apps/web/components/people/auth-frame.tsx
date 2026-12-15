@@ -1,10 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Mark } from "../ui/icons";
 
 export const SUPPORT_EMAIL = "support@shikometechnology.com";
 
-/** The signed-out frame: one panel on the night, the ember's ring behind it. Simple, as Cloudflare's. */
+/** The signed-out frame: the form on the night itself, with no card, and the ember's ring beside it. */
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
     <main className="auth">
@@ -18,12 +17,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <circle cx="26.4" cy="8.4" r="1.6" />
       </svg>
       <div className="auth-panel">
-        <div className="auth-form">
-          <div className="auth-mark">
-            <Mark size={30} />
-          </div>
-          {children}
-        </div>
+        <div className="auth-form">{children}</div>
       </div>
       <footer className="auth-legal">
         <span>© {new Date().getFullYear()} Shikome Technology Limited</span>

@@ -53,6 +53,9 @@ export const SIGN_IN_REFUSALS = [
   "not-recognised",
   "wrong-code",
   "expired",
+  /** An invitation to an address that has an account with a way in: that person signs in. */
+  "used",
+  "name-required",
   "too-many",
   "no-access",
   "weak-password",

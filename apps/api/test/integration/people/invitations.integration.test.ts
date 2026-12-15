@@ -27,7 +27,9 @@ async function staff(role: "admin" | "manager" | "operator" = "admin"): Promise<
 }
 
 const ACCEPT = {
-  person: { name: "Baraka Mollel", phone: "0754 300 118" },
+  givenName: "Baraka",
+  familyName: "Mollel",
+  phone: "0754 300 118",
   business: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema, Kigamboni" },
   venue: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema, Kigamboni" },
 };
@@ -38,8 +40,8 @@ async function defaults(): Promise<void> {
   });
 }
 
-const preview = (token: string) =>
-  browser(api).request("POST", "/api/auth/invitation/preview", { token });
+const open = (token: string) =>
+  browser(api).request("POST", "/api/auth/invitation/open", { token });
 
 describe("inviting a business", () => {
   test("auth invites the address; HashiNet keeps the invitation and nothing else", async () => {
@@ -56,10 +58,11 @@ describe("inviting a business", () => {
         invitedBy: "admin",
       },
     });
-    // Auth sent the link, which names auth's ID for the person; HashiNet keeps that ID.
+    // Auth sent the link and gave the invitation an ID, which HashiNet keeps; no account is made.
     const token = invitationTokenFor(api, "baraka@example.com");
     const row = await t.db.invitation.findFirstOrThrow();
-    expect(token.startsWith(`${row.subject}.`)).toBe(true);
+    expect(token).toContain(`:${row.authInvitationId}.`);
+    expect(api.auth.accountOf("baraka@example.com")).toBeNull();
     // No email of HashiNet's own: invitations don't count against its share (ADR-0019).
     expect(api.email.sent.filter((m) => m.to === "baraka@example.com")).toEqual([]);
     expect(await t.db.business.count()).toBe(0);
@@ -103,7 +106,7 @@ describe("lapsed invitations", () => {
     await lapse(2);
     expect(await listed()).toMatchObject([{ state: "lapsed" }]);
     // A lapsed invitation is never accepted, and nothing is spent trying.
-    expect((await preview(token)).status).toBe(404);
+    expect((await open(token)).status).toBe(404);
     const late = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
@@ -130,9 +133,10 @@ describe("accepting an invitation to start a business", () => {
     await c.request("POST", "/api/invitations/businesses", { email: "baraka@example.com" });
     const token = invitationTokenFor(api, "baraka@example.com");
     const owner = browser(api);
-    // The page a link opens never names the address: the link's ID alone is guessable.
-    expect((await preview(token)).body).toMatchObject({
-      email: null,
+    // Auth confirms the link is one it sent, so the page may say who was invited, and by whom.
+    expect((await open(token)).body).toMatchObject({
+      email: "baraka@example.com",
+      inviter: "admin",
       kind: "business_owner",
     });
 
@@ -143,6 +147,7 @@ describe("accepting an invitation to start a business", () => {
     });
     expect(accepted.body).toMatchObject({ step: "set-up", email: "baraka@example.com" });
     expect(await t.db.business.count()).toBe(0);
+    expect(api.auth.accountOf("baraka@example.com")).toBeNull();
     const signedIn = await finishSignIn(
       owner,
       await owner.request("POST", "/api/auth/setup/password", {
@@ -194,12 +199,13 @@ describe("accepting an invitation to start a business", () => {
       ],
     });
 
-    // The same link works once.
+    // The link is used up: the person has an account, and signs in with it.
+    expect(await open(token)).toMatchObject({ status: 409, body: { code: "USED" } });
     const again = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
     });
-    expect(again.status).toBe(404);
+    expect(again).toMatchObject({ status: 409, body: { code: "USED" } });
     expect(await t.db.business.count()).toBe(1);
 
     // A password alone: the owner gets set up, with nothing sellable yet (ADR-0011, 9).
@@ -244,7 +250,7 @@ describe("accepting an invitation to start a business", () => {
     });
   });
 
-  test("a revoked, expired or unknown link is not found; a replaced code is auth's to refuse", async () => {
+  test("a replaced, revoked, lapsed or unknown link is refused, and says nothing of the invitation", async () => {
     const c = await staff();
     await c.request("POST", "/api/invitations/businesses", { email: "a@example.com" });
     const first = invitationTokenFor(api, "a@example.com");
@@ -254,16 +260,17 @@ describe("accepting an invitation to start a business", () => {
       }
     ).invitation;
     const replacement = invitationTokenFor(api, "a@example.com");
-    expect((await preview(replacement)).status).toBe(200);
-    // The first link's code was replaced: auth refuses it when it is used.
+    expect((await open(replacement)).status).toBe(200);
+    // Opening it uses nothing up, so it opens again on another device.
+    expect((await open(replacement)).status).toBe(200);
     const stale = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token: first,
       ...ACCEPT,
     });
-    expect(stale).toMatchObject({ status: 400, body: { code: "WRONG_CODE" } });
+    expect(stale).toMatchObject({ status: 410, body: { code: "EXPIRED" } });
 
     expect((await c.request("DELETE", `/api/invitations/${second.id}`)).status).toBe(204);
-    expect((await preview(replacement)).status).toBe(404);
+    expect((await open(replacement)).status).toBe(410);
 
     await c.request("POST", "/api/invitations/businesses", { email: "late@example.com" });
     const late = invitationTokenFor(api, "late@example.com");
@@ -271,17 +278,29 @@ describe("accepting an invitation to start a business", () => {
       where: { email: "late@example.com" },
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
-    expect((await preview(late)).status).toBe(404);
-    expect((await preview("123.unknown")).status).toBe(404);
-    expect((await preview("not a token")).status).toBe(400);
+    expect((await open(late)).status).toBe(404);
+    const forged = `${replacement.slice(0, replacement.indexOf("."))}.forged`;
+    const unknown = await open(forged);
+    expect(unknown).toMatchObject({ status: 400, body: { code: "WRONG_CODE" } });
+    expect(JSON.stringify(unknown.body)).not.toContain("a@example.com");
+    expect((await open("not a token")).status).toBe(400);
   });
 
-  test("guessing links soon stops answering", async () => {
-    const guesser = browser(api);
-    const guess = (n: number) =>
-      guesser.request("POST", "/api/auth/invitation/preview", { token: `${n}.guess` });
-    for (let n = 0; n < 10; n += 1) expect((await guess(n)).status).toBe(404);
-    expect(await guess(99)).toMatchObject({ status: 429, body: { code: "TOO_MANY_ATTEMPTS" } });
+  test("two devices open the link: the second to finish is told there is an account", async () => {
+    await defaults();
+    const c = await staff();
+    await c.request("POST", "/api/invitations/businesses", { email: "two@example.com" });
+    const token = invitationTokenFor(api, "two@example.com");
+    const phone = browser(api);
+    const laptop = browser(api);
+    for (const device of [phone, laptop]) {
+      await device.request("POST", "/api/auth/invitation/accept", { token, ...ACCEPT });
+    }
+    const set = (device: Client) =>
+      device.request("POST", "/api/auth/setup/password", { password: TEST_PASSWORD });
+    expect((await finishSignIn(phone, await set(phone))).status).toBe(200);
+    expect(await set(laptop)).toMatchObject({ status: 409, body: { code: "USED" } });
+    expect(await t.db.business.count()).toBe(1);
   });
 
   test("the owner's mobile number and the places are checked before anything is spent", async () => {
@@ -291,12 +310,13 @@ describe("accepting an invitation to start a business", () => {
     const refused = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
       ...ACCEPT,
-      person: { name: "B", phone: "12345" },
+      familyName: " ",
+      phone: "12345",
       venue: { ...ACCEPT.venue, region: "Narnia" },
     });
     expect(refused.status).toBe(400);
     expect(Object.keys((refused.body as { details: Record<string, string> }).details)).toEqual(
-      expect.arrayContaining(["person.phone", "venue.region"]),
+      expect.arrayContaining(["familyName", "phone", "venue.region"]),
     );
     // The link still works.
     expect((await acceptInvitation(browser(api), token, ACCEPT)).status).toBe(200);
@@ -315,9 +335,9 @@ describe("accepting an invitation to start a business", () => {
     const done = await person.request("POST", "/api/auth/setup/password", {
       password: TEST_PASSWORD,
     });
-    // Withdrawn, auth's never-set-up account goes too, so the set-up is refused; had it finished
-    // first, HashiNet's callback would find no invitation to apply.
-    expect(done).toMatchObject({ status: 410, body: { code: "FLOW_EXPIRED" } });
+    // Withdrawn at auth too, so the set-up is refused and no account is made.
+    expect(done).toMatchObject({ status: 410, body: { code: "EXPIRED" } });
+    expect(api.auth.accountOf("r@example.com")).toBeNull();
     expect((await person.request("GET", "/api/me")).status).toBe(401);
     expect(await t.db.business.count()).toBe(0);
   });
@@ -392,11 +412,7 @@ describe("someone who already has an account", () => {
       id: string;
     }[];
     expect(
-      (
-        await asha.request("POST", `/api/invitations/${invitation?.id}/accept`, {
-          person: { name: "Asha" },
-        })
-      ).status,
+      (await asha.request("POST", `/api/invitations/${invitation?.id}/accept`, {})).status,
     ).toBe(200);
     expect((await asha.request("GET", "/api/me")).body).toMatchObject({
       active: { role: "business_manager" },
@@ -428,11 +444,12 @@ describe("someone who already has an account", () => {
     });
     const newcomer = browser(api);
     const signedIn = await acceptInvitation(newcomer, invitationTokenFor(api, "a@example.com"), {
-      person: { name: "Newcomer" },
+      givenName: "New",
+      familyName: "Comer",
     });
     expect(signedIn.status).toBe(200);
     expect((await newcomer.request("GET", "/api/me")).body).toMatchObject({
-      name: "Newcomer",
+      name: "New Comer",
       active: { role: "business_manager" },
       memberships: [{ role: "business_manager" }],
     });
@@ -460,12 +477,31 @@ describe("someone who already has an account", () => {
     });
     const newcomer = browser(api);
     const signedIn = await acceptInvitation(newcomer, invitationTokenFor(api, "a@example.com"), {
-      person: { name: "Newcomer" },
+      givenName: "New",
+      familyName: "Comer",
     });
     expect(signedIn).toMatchObject({ status: 403, body: { problem: "unavailable" } });
     expect(await t.db.user.findUniqueOrThrow({ where: { id: asha.id } })).toMatchObject({
       email: "a@example.com",
     });
+  });
+
+  test("an account of auth's with no name is refused, never named after its address", async () => {
+    const c = await staff();
+    await givePassword(api, "nameless@example.com");
+    await c.request("POST", "/api/team/invitations", {
+      email: "nameless@example.com",
+      role: "manager",
+    });
+    const nameless = browser(api);
+    await nameless.request("POST", "/api/auth/start", {});
+    await nameless.request("POST", "/api/auth/identify", { email: "nameless@example.com" });
+    const signedIn = await finishSignIn(
+      nameless,
+      await nameless.request("POST", "/api/auth/password", { password: TEST_PASSWORD }),
+    );
+    expect(signedIn).toMatchObject({ status: 403, body: { problem: "unavailable" } });
+    expect(await t.db.user.count({ where: { email: "nameless@example.com" } })).toBe(0);
   });
 
   test("someone with no team and no invitation gets no session, and auth's is ended", async () => {

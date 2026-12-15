@@ -286,7 +286,9 @@ export class SignInSettings {
   }
 
   async passkeyBegin(principal: Principal, v: Visitor): Promise<SignInAnswer> {
-    const begun = await this.change(principal, (flow) => this.service.setupPasskeyBegin(v, flow));
+    const begun = await this.change(principal, (flow) =>
+      this.service.setupPasskeyBegin(v, flow, null),
+    );
     return answerOf(begun);
   }
 
@@ -319,7 +321,7 @@ export class SignInSettings {
   }
 
   async setPassword(principal: Principal, v: Visitor, password: string) {
-    await this.change(principal, (flow) => this.service.setupPassword(v, flow, password));
+    await this.change(principal, (flow) => this.service.setupPassword(v, flow, password, null));
     await this.changed(principal, v, "password.set");
     await this.endOtherSessions(principal, v);
   }

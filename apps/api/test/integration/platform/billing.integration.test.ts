@@ -101,7 +101,9 @@ describe("fees", () => {
       browser(api),
       invitationTokenFor(api, "baraka@example.com"),
       {
-        person: { name: "Baraka Mollel", phone: "0754 300 118" },
+        givenName: "Baraka",
+        familyName: "Mollel",
+        phone: "0754 300 118",
         business: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema" },
         venue: { name: "Bahari Beach Bar", region: "Dar es Salaam", area: "Mjimwema" },
       },
