@@ -741,7 +741,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     deleted; the refused sign-in's words; a sole owner's Leave, and Deactivate on one, refused with
     "hand the business to another member or close it"; a deactivated person's name marked in the books
     and the Audit log; the platform admin handing a suspended business to another member; a closed
-    business saying when it is deleted. Owner approves before anything is built.
+    business saying when it is deleted. Owner approves before anything is built. Built 17 December 2026
+    (prototype AMENDMENTS "The people's lifecycle"; `#musa-leaving`, `#musa-deactivated`, Accounts,
+    `checks/lifecycle.journey.mjs`); waiting for the owner's walk.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
     person's sessions and keep their memberships and records, so Cancel and Reactivate restore them;
     Deactivate takes Confirm it's you and may act on another admin; both refused for a sole owner of a
