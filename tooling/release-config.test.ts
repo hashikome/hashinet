@@ -36,6 +36,18 @@ describe("deploy/release.json", () => {
     expect(Object.keys(stack.services)).toEqual([config.migration.service]);
   });
 
+  // on-failure leaves a service down after a clean exit, as a stop signal from outside gives one (workspace
+  // stack-files.md). The migration runs once and stays out of this.
+  test("restarts every long-running service after any exit", () => {
+    const stack = Bun.YAML.parse(read(config.application.manifest)) as {
+      services: Record<string, { deploy?: { restart_policy?: { condition?: string } } }>;
+    };
+    const not = Object.entries(stack.services)
+      .filter(([, s]) => (s.deploy?.restart_policy?.condition ?? "any") !== "any")
+      .map(([name]) => name);
+    expect(not).toEqual([]);
+  });
+
   test("runs the migration the stack declares", () => {
     const stack = Bun.YAML.parse(read(config.migration.manifest)) as {
       services: Record<string, { command: string[] }>;

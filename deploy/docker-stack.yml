@@ -55,7 +55,7 @@ services:
       resources:
         limits: { cpus: "1.0", memory: 512M }
         reservations: { memory: 128M }
-      restart_policy: { condition: on-failure, delay: 5s }
+      restart_policy: { condition: any, delay: 5s }
       update_config: { parallelism: 1, order: stop-first, failure_action: rollback }
       labels:
         traefik.enable: "true"
@@ -81,7 +81,7 @@ services:
       resources:
         limits: { cpus: "1.0", memory: 512M }
         reservations: { memory: 128M }
-      restart_policy: { condition: on-failure, delay: 5s }
+      restart_policy: { condition: any, delay: 5s }
       update_config: { parallelism: 1, order: start-first, failure_action: rollback }
       labels:
         traefik.enable: "true"
