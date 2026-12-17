@@ -172,10 +172,33 @@ function CheckStep({
 }) {
   const [method, setMethod] = useState<Method>("cash");
   const [phone, setPhone] = useState("");
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
+  const toast = useToast();
   const mobile = method === "mobile_money";
   const here = useLoad("venue-payment-way", () => paymentWayAt(venue.id), [venue.id]);
+  /* Selling by mobile money needs somewhere for the guest to pay: while there's none (none set up, still
+     loading, or its load failed) Confirm looks muted, and a press says why. */
+  const noWay = mobile && !here.data?.way;
   const confirm = async () => {
+    if (noWay) {
+      toast(
+        here.data && !here.error
+          ? "No way to pay by mobile money yet. Sell for cash until an owner adds one."
+          : "Where the guest pays hasn't loaded yet.",
+      );
+      return;
+    }
+    if (
+      !check([
+        [
+          "sn",
+          mobile && phone.replace(/\D/g, "").length < 10
+            ? "Enter the guest's mobile money number."
+            : null,
+        ],
+      ])
+    )
+      return;
     let result: SaleResult | null = null;
     const ok = await run(async () => {
       result = await api.post<SaleResult>("/api/sales", {
@@ -219,7 +242,7 @@ function CheckStep({
         ) : here.data === null ? null : here.data.way ? (
           <PayCard way={here.data.way} />
         ) : (
-          <p className="note">
+          <p className="note" id="sell-noway">
             No way to pay by mobile money yet: an owner or business manager adds one in Settings ›
             Payments. Until then, sell for cash.
           </p>
@@ -227,7 +250,7 @@ function CheckStep({
         <Field
           label={mobile ? "Guest's mobile money number" : "Guest's mobile number (optional)"}
           id="sn"
-          {...(errors.phone ? { error: `The number ${errors.phone}.` } : {})}
+          error={missing.sn ?? (errors.phone ? `The number ${errors.phone}.` : undefined)}
         >
           <input
             id="sn"
@@ -236,7 +259,10 @@ function CheckStep({
             inputMode="tel"
             autoComplete="off"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              clear("sn");
+            }}
           />
         </Field>
       </div>
@@ -250,7 +276,13 @@ function CheckStep({
           kind="primary"
           busy={busy}
           // By mobile money the guest needs somewhere to pay; the API refuses a sale without it too.
-          disabled={mobile && (!here.data?.way || phone.replace(/\D/g, "").length < 10)}
+          {...(noWay
+            ? ({
+                className: "paused",
+                "aria-disabled": "true",
+                "aria-describedby": "sell-noway",
+              } as const)
+            : {})}
           onClick={confirm}
         >
           Confirm sale · {tsh(pkg.priceTsh)}

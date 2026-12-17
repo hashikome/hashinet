@@ -765,6 +765,18 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - Point 6 of ADR-0020: a lost authenticator or a changed email is done in auth's console, after
     Verify identity (17 December 2026).
 
+- [ ] Buttons stop greying to block a form (Paul, 17 December 2026, every product; workspace
+  design-taste.md 8c6cc35; redesign-admin Decision Log). It runs across every slice already built, so it goes
+  in at once, prototype and web together, on `invite-on-accept`. Every form's own button stays live:
+  pressing it marks every missing or wrong field at once (`useSubmit`'s `check` and `clear`, shown
+  through `Field`), and focuses the first. This covers the portal's Connect, Pay and Move it here. A
+  button greys only while its request is sent. Confirm sale with no way to pay by mobile money looks
+  muted, and a press says why. The API and web also restart after any exit (workspace stack-files.md
+  9e1daff), held by a test in `tooling/release-config.test.ts`.
+  - [x] (2026-12-17) Prototype: 13 journeys, 213 checks, crawl 0 problems on 235 routes; web
+    implemented; `bun run verify`; Confirm sale checked in the local app at 390px.
+  - [ ] Reviewed; released; accepted live.
+
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
 `hashinet.hashikome.com`).

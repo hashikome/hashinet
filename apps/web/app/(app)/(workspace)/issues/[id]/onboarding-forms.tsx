@@ -296,7 +296,7 @@ export function ScheduleForm({
   goesTo: IssueDetail["goesTo"];
   reload: () => Promise<void>;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [date, setDate] = useState(o.setupDate ?? "");
   const [goes, setGoes] = useState("");
   return (
@@ -305,6 +305,7 @@ export function ScheduleForm({
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!check([["sd", date ? null : "Choose the setup date."]])) return;
         const sent = await run(
           () =>
             api.post(`/api/venues/${o.venue.id}/onboarding/schedule`, {
@@ -320,7 +321,7 @@ export function ScheduleForm({
         <Field
           label="Setup date"
           id="sd"
-          error={errors.date ? `The date ${errors.date}.` : undefined}
+          error={missing.sd ?? (errors.date ? `The date ${errors.date}.` : undefined)}
           hint={writtenDay(date)}
         >
           <input
@@ -328,9 +329,11 @@ export function ScheduleForm({
             className="input"
             type="date"
             min={todayIso()}
-            required
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              clear("sd");
+            }}
           />
         </Field>
         <Field label="Who goes" id="sw" hint="They see the setup in their Issues">
@@ -345,7 +348,7 @@ export function ScheduleForm({
         </Field>
       </div>
       <div className="actions">
-        <Button kind="primary" type="submit" busy={busy} disabled={!date}>
+        <Button kind="primary" type="submit" busy={busy}>
           Schedule setup
         </Button>
       </div>

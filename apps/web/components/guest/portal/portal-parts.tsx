@@ -139,12 +139,19 @@ export function PinEntry({
   onMove: (pin: string) => void;
 }) {
   const [pin, setPin] = useState("");
+  // The API's answer wins; a press without all 4 digits says so here, never a greyed button.
+  const [short, setShort] = useState(false);
+  const say = error ?? (short ? "Enter the 4-digit PIN." : null);
   return (
     <form
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (pin.length === 4) onMove(pin);
+        else {
+          setShort(true);
+          document.getElementById("gpin")?.focus();
+        }
       }}
     >
       <label className="g-label" htmlFor="gpin">
@@ -158,16 +165,19 @@ export function PinEntry({
         autoComplete="off"
         placeholder="4 digits"
         value={pin}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "gpin-error" : undefined}
-        onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+        aria-invalid={say ? true : undefined}
+        aria-describedby={say ? "gpin-error" : undefined}
+        onChange={(e) => {
+          setPin(e.target.value.replace(/\D/g, "").slice(0, 4));
+          setShort(false);
+        }}
       />
-      {error ? (
+      {say ? (
         <p className="g-bad" id="gpin-error" role="alert">
-          {error}
+          {say}
         </p>
       ) : null}
-      <button className="g-btn g-move" type="submit" disabled={busy || pin.length < 4}>
+      <button className="g-btn g-move" type="submit" disabled={busy}>
         Move it here
       </button>
       <p className="g-note">Lost your PIN? Show your voucher at the counter.</p>

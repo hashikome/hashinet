@@ -25,7 +25,7 @@ function Reason({
     <Field
       label="Reason"
       id="cw"
-      error={error === null ? undefined : `The reason ${error}.`}
+      error={error ?? undefined}
       hint="Its owner reads this in their email and on the PDF."
     >
       <textarea
@@ -40,6 +40,9 @@ function Reason({
     </Field>
   );
 }
+
+const SAY_WHY = "Say why: its owner reads it.";
+const reasonError = (api: string | undefined) => (api ? `The reason ${api}.` : null);
 
 /**
  * Void a month's fees issued in error, with nothing paid or credited on it (prototype `voidDialog`,
@@ -56,7 +59,7 @@ export function VoidInvoice({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [reason, setReason] = useState("");
   return (
     <Dialog label={`Void ${invoice.number}`} onClose={onClose}>
@@ -71,6 +74,7 @@ export function VoidInvoice({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!check([["cw", reason.trim() ? null : SAY_WHY]])) return;
           const sent = await run(
             () => api.post(`/api/billing/invoices/${invoice.id}/void`, { reason }),
             `${invoice.number} is void. ${ownerName} is emailed why.`,
@@ -80,12 +84,15 @@ export function VoidInvoice({
       >
         <Reason
           value={reason}
-          onChange={setReason}
+          onChange={(v) => {
+            setReason(v);
+            clear("cw");
+          }}
           example="Issued for test sales before the venue opened."
-          error={errors.reason ?? null}
+          error={missing.cw ?? reasonError(errors.reason)}
         />
         <div className="dialog-actions">
-          <Button kind="danger" type="submit" busy={busy} disabled={!reason.trim()}>
+          <Button kind="danger" type="submit" busy={busy}>
             Void invoice
           </Button>
           <Button onClick={onClose} data-cancel>
@@ -114,7 +121,7 @@ export function IssueCreditNote({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [amount, setAmount] = useState(String(invoice.dueTsh));
   const [reason, setReason] = useState("");
   const n = Number(amount) || 0;
@@ -132,6 +139,20 @@ export function IssueCreditNote({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (
+            !check([
+              [
+                "ca",
+                n <= 0
+                  ? "Enter the amount to credit."
+                  : n > invoice.dueTsh
+                    ? `Credit at most ${tsh(invoice.dueTsh)}, what is still owed.`
+                    : null,
+              ],
+              ["cw", reason.trim() ? null : SAY_WHY],
+            ])
+          )
+            return;
           const sent = await run(
             () =>
               api.post(`/api/billing/invoices/${invoice.id}/credit-notes`, {
@@ -148,7 +169,7 @@ export function IssueCreditNote({
         <Field
           label="Amount (TSh)"
           id="ca"
-          error={errors.amountTsh ? `The amount ${errors.amountTsh}.` : undefined}
+          error={missing.ca ?? (errors.amountTsh ? `The amount ${errors.amountTsh}.` : undefined)}
           hint={`Up to ${tsh(invoice.dueTsh)}, what is still owed. It never pays money back.`}
         >
           <input
@@ -156,22 +177,23 @@ export function IssueCreditNote({
             className="input num"
             inputMode="numeric"
             value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => {
+              setAmount(e.target.value.replace(/\D/g, ""));
+              clear("ca");
+            }}
           />
         </Field>
         <Reason
           value={reason}
-          onChange={setReason}
+          onChange={(v) => {
+            setReason(v);
+            clear("cw");
+          }}
           example="A fault on HashiNet's side kept the venue from selling for a weekend."
-          error={errors.reason ?? null}
+          error={missing.cw ?? reasonError(errors.reason)}
         />
         <div className="dialog-actions">
-          <Button
-            kind="primary"
-            type="submit"
-            busy={busy}
-            disabled={n <= 0 || n > invoice.dueTsh || !reason.trim()}
-          >
+          <Button kind="primary" type="submit" busy={busy}>
             Issue credit note
           </Button>
           <Button onClick={onClose}>Cancel</Button>

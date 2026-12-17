@@ -276,8 +276,13 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
   venue, picked in the scope filter or because it is their only one. With all venues in view, or a
   venue still setting up, there are none. The top menu stays for the rest, and the page's own Sell
   button hides while the tabs show.
-- A form's main button stays greyed until its required fields are filled; it never answers with an
-  error. A required field carries no mark. An optional field says so in its label, as "Guest's mobile
+- A form's own button never greys to block it (Paul, 17 December 2026; workspace design-taste.md). It
+  stays live, and pressing it puts a message under every field that's missing or wrong at once, in red,
+  with the field's border red and the first such field focused (`useSubmit`'s `check`, through `Field`).
+  Typing in a field clears only its message; the API's own field message shows the same way. A button
+  greys only while its request is in flight (`busy`). A feature that's off because of a state, such as
+  Sell with no router serving guests or mobile money with no way to pay, looks muted (`paused`,
+  `aria-disabled`), and pressing it says why. A required field carries no mark. An optional field says so in its label, as "Guest's mobile
   number (optional)"; its hint, if any, says only what goes there.
 - Buttons that finish a form sit on its left edge, in a dialog or on a page, with the main action first and
   Cancel next. Buttons that start something, like Invite or Add a router, stay at the right. Voucher issued is
@@ -340,8 +345,8 @@ fields and buttons are 44px.
 The journey: on the voucher path, a wrong code keeps what was typed; a voucher at its device limit asks
 for its switch PIN to move here; a voucher that has run out offers another voucher or the plans. The
 portal has no scanner: the QR code joins the WiFi, and the code is typed. On the buy path, Pay waits on the phone's approval and moves on by itself; a failed
-payment says nothing was taken. Connect, Move it here and Pay stay greyed until their field is
-complete. When a venue asks guests to accept terms, it writes them in its portal settings,
+payment says nothing was taken. Connect, Move it here and Pay never grey to wait for their field:
+pressed before it's complete, they say what's missing under it. When a venue asks guests to accept terms, it writes them in its portal settings,
 and a line under Connect and Pay links to them: "By connecting, you accept the venue's terms." Signing in shows the code and nothing else; the code gets a Copy button only where the guest
 needs it: when the sign-in fails, and on the online page, where one button copies the code and the
 switch PIN together and asks the guest to keep both, since the PIN shows only once. The printed

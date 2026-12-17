@@ -51,7 +51,7 @@ function Profile({
   onSaved: (next: BusinessProfile) => void;
 }) {
   const _toast = useToast();
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [name, setName] = useState(profile.name);
   const [region, setRegion] = useState<Region>(profile.region);
   const [area, setArea] = useState(profile.area);
@@ -70,6 +70,13 @@ function Profile({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (
+            !check([
+              ["gb-n", name.trim() ? null : "Enter the business's name."],
+              ["gb-a", area.trim() ? null : "Enter a street, or a landmark and area."],
+            ])
+          )
+            return;
           let next: BusinessProfile | null = null;
           const ok = await run(async () => {
             next = await api.put<BusinessProfile>("/api/business", { name, region, area });
@@ -96,14 +103,17 @@ function Profile({
             <Field
               label="Business name"
               id="gb-n"
-              error={errors.name ? `The name ${errors.name}.` : undefined}
+              error={missing["gb-n"] ?? (errors.name ? `The name ${errors.name}.` : undefined)}
             >
               <input
                 id="gb-n"
                 className="input"
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  clear("gb-n");
+                }}
               />
             </Field>
             <div className="pair">
@@ -125,14 +135,17 @@ function Profile({
                 label="Area or street"
                 id="gb-a"
                 hint="A street, or a landmark and area"
-                error={errors.area ? `The area ${errors.area}.` : undefined}
+                error={missing["gb-a"] ?? (errors.area ? `The area ${errors.area}.` : undefined)}
               >
                 <input
                   id="gb-a"
                   className="input"
                   type="text"
                   value={area}
-                  onChange={(e) => setArea(e.target.value)}
+                  onChange={(e) => {
+                    setArea(e.target.value);
+                    clear("gb-a");
+                  }}
                 />
               </Field>
             </div>
@@ -153,12 +166,7 @@ function Profile({
         )}
         {edit ? (
           <div className="form-save actions">
-            <Button
-              kind="primary"
-              type="submit"
-              busy={busy}
-              disabled={!name.trim() || !area.trim()}
-            >
+            <Button kind="primary" type="submit" busy={busy}>
               Save
             </Button>
           </div>

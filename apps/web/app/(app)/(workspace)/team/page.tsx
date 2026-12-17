@@ -226,20 +226,25 @@ function VenuePicker({
   venues,
   value,
   onChange,
+  error,
 }: {
   venues: VenueRecord[];
   value: string[];
   onChange: (ids: string[]) => void;
+  error: string | null;
 }) {
   return (
     <fieldset className="field" aria-labelledby="vp-l">
       <span className="lbl" id="vp-l">
         Venues
       </span>
-      {venues.map((v) => (
+      {venues.map((v, i) => (
         <label className="check" key={v.id}>
           <input
+            id={`vp-${i}`}
             type="checkbox"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "vp-error" : undefined}
             checked={value.includes(v.id)}
             onChange={(e) =>
               onChange(e.target.checked ? [...value, v.id] : value.filter((id) => id !== v.id))
@@ -248,10 +253,18 @@ function VenuePicker({
           <span>{v.name}</span>
         </label>
       ))}
-      <span className="hint">They work only at the venues you choose</span>
+      {error ? (
+        <span className="hint danger" id="vp-error">
+          {error}
+        </span>
+      ) : (
+        <span className="hint">They work only at the venues you choose</span>
+      )}
     </fieldset>
   );
 }
+
+const NO_VENUE = "Choose at least one venue.";
 
 /** A venue role starts at the reader's one venue, when there is only one. */
 const startingVenues = (venues: VenueRecord[]) =>
@@ -280,6 +293,7 @@ function RoleDialog({
     venueIds.length === person.venueIds.length &&
     venueIds.every((v) => person.venueIds.includes(v));
   const first = person.name.split(" ")[0] ?? person.name;
+  const { missing, check, clear } = useSubmit();
   return (
     <Dialog label={`Change ${first}'s role`} onClose={onClose}>
       <h2>Change {first}&apos;s role</h2>
@@ -288,7 +302,11 @@ function RoleDialog({
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave(role, venueIds);
+          if (!check([["vp-0", isVenueRole(role) && venueIds.length === 0 ? NO_VENUE : null]]))
+            return;
+          // Nothing changed is nothing to save: the dialog just closes.
+          if (same) onClose();
+          else onSave(role, venueIds);
         }}
       >
         <Field label="Role" id="tr" hint={ROLE_HINT[role]}>
@@ -306,14 +324,18 @@ function RoleDialog({
           </select>
         </Field>
         {isVenueRole(role) ? (
-          <VenuePicker venues={venues} value={chosen} onChange={setChosen} />
+          <VenuePicker
+            venues={venues}
+            value={chosen}
+            onChange={(ids) => {
+              setChosen(ids);
+              clear("vp-0");
+            }}
+            error={missing["vp-0"] ?? null}
+          />
         ) : null}
         <div className="dialog-actions">
-          <Button
-            kind="primary"
-            type="submit"
-            disabled={same || (isVenueRole(role) && venueIds.length === 0)}
-          >
+          <Button kind="primary" type="submit">
             Change role
           </Button>
           <Button data-cancel onClick={onClose}>
@@ -338,13 +360,20 @@ function InviteDialog({
   onClose: () => void;
   onSent: () => Promise<void>;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MembershipRole>(roles[roles.length - 1] ?? "operator");
   const [chosen, setChosen] = useState(startingVenues(venues));
   const venueIds = isVenueRole(role) ? chosen : [];
   async function send(e: FormEvent) {
     e.preventDefault();
+    if (
+      !check([
+        ["ie", email.trim() ? null : "Enter their email."],
+        ["vp-0", isVenueRole(role) && venueIds.length === 0 ? NO_VENUE : null],
+      ])
+    )
+      return;
     const sent = await run(
       () => api.post("/api/team/invitations", { email, role, venueIds }),
       `Invitation sent to ${email.trim().toLowerCase()}.`,
@@ -365,7 +394,7 @@ function InviteDialog({
         <Field
           label="Their email"
           id="ie"
-          {...(errors.email ? { error: `The email ${errors.email}.` } : {})}
+          error={missing.ie ?? (errors.email ? `The email ${errors.email}.` : undefined)}
           hint="The link works for this address only, for 7 days"
         >
           <input
@@ -374,7 +403,10 @@ function InviteDialog({
             type="email"
             autoComplete="off"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clear("ie");
+            }}
           />
         </Field>
         <Field label="Role" id="ir" hint={ROLE_HINT[role]}>
@@ -392,16 +424,18 @@ function InviteDialog({
           </select>
         </Field>
         {isVenueRole(role) ? (
-          <VenuePicker venues={venues} value={chosen} onChange={setChosen} />
+          <VenuePicker
+            venues={venues}
+            value={chosen}
+            onChange={(ids) => {
+              setChosen(ids);
+              clear("vp-0");
+            }}
+            error={missing["vp-0"] ?? (errors.venueIds ? `The venues ${errors.venueIds}.` : null)}
+          />
         ) : null}
-        {errors.venueIds ? <p className="hint danger">The venues {errors.venueIds}.</p> : null}
         <div className="dialog-actions">
-          <Button
-            kind="primary"
-            type="submit"
-            busy={busy}
-            disabled={isVenueRole(role) && venueIds.length === 0}
-          >
+          <Button kind="primary" type="submit" busy={busy}>
             Send invitation
           </Button>
           <Button data-cancel onClick={onClose}>

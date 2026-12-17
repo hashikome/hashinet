@@ -35,7 +35,7 @@ export function RecordPayment({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   // Which invoice it settles: the oldest first, as usual, or the one the business paid for.
   const [settles, setSettles] = useState<string | null>(invoiceId);
   const chosen = owed.find((i) => i.id === settles) ?? null;
@@ -64,6 +64,19 @@ export function RecordPayment({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (
+            !check([
+              [
+                "pa",
+                n <= 0
+                  ? "Enter the amount received."
+                  : n > owes
+                    ? `Record at most ${tsh(owes)}, what ${chosen ? "it owes" : "is owed"}.`
+                    : null,
+              ],
+            ])
+          )
+            return;
           const sent = await run(
             () =>
               api.post("/api/billing/payments", {
@@ -103,7 +116,7 @@ export function RecordPayment({
         <Field
           label="Amount received (TSh)"
           id="pa"
-          error={errors.amountTsh ? `The amount ${errors.amountTsh}.` : undefined}
+          error={missing.pa ?? (errors.amountTsh ? `The amount ${errors.amountTsh}.` : undefined)}
           hint={<span aria-live="polite">{left}</span>}
         >
           <input
@@ -111,7 +124,10 @@ export function RecordPayment({
             className="input num"
             inputMode="numeric"
             value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => {
+              setAmount(e.target.value.replace(/\D/g, ""));
+              clear("pa");
+            }}
           />
         </Field>
         <Field
@@ -155,7 +171,7 @@ export function RecordPayment({
           </Field>
         )}
         <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy} disabled={n <= 0 || n > owedTsh}>
+          <Button kind="primary" type="submit" busy={busy}>
             Record payment
           </Button>
           <Button onClick={onClose}>Cancel</Button>

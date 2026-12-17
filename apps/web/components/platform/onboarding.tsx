@@ -137,7 +137,7 @@ const OWNER_STEP: Record<OnboardingStage, number> = {
 
 /** A venue's way online, as its owner sees it: one set of steps wherever it starts. */
 export function GettingStarted({ o, reload }: { o: VenueOnboarding; reload: () => Promise<void> }) {
-  const { busy, run } = useSubmit();
+  const { busy, missing, check, clear, run } = useSubmit();
   const [plan, setPlan] = useState<OnboardingPlan | "">(o.preference?.plan ?? "");
   const mayChoose = o.may.prefer;
   const send = async (choice: OnboardingPlan | null) => {
@@ -169,18 +169,24 @@ export function GettingStarted({ o, reload }: { o: VenueOnboarding; reload: () =
               className="form wide"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (plan) void send(plan);
+                if (check([["pref-0", plan ? null : "Choose how its router comes."]]) && plan)
+                  void send(plan);
               }}
             >
               <div className="pkg-pick three" role="radiogroup" aria-label="How the router comes">
-                {ONBOARDING_PLANS.map((p) => (
+                {ONBOARDING_PLANS.map((p, i) => (
                   <label className="pkg" key={p}>
                     <input
+                      id={`pref-${i}`}
                       type="radio"
                       name="pref"
                       value={p}
                       checked={plan === p}
-                      onChange={() => setPlan(p)}
+                      aria-describedby={missing["pref-0"] ? "pref-error" : undefined}
+                      onChange={() => {
+                        setPlan(p);
+                        clear("pref-0");
+                      }}
                     />
                     <span>
                       <b>{PLAN[p].name}</b>
@@ -190,8 +196,13 @@ export function GettingStarted({ o, reload }: { o: VenueOnboarding; reload: () =
                   </label>
                 ))}
               </div>
+              {missing["pref-0"] ? (
+                <p className="hint danger" id="pref-error">
+                  {missing["pref-0"]}
+                </p>
+              ) : null}
               <div className="actions">
-                <Button kind="primary" type="submit" busy={busy} disabled={!plan}>
+                <Button kind="primary" type="submit" busy={busy}>
                   Send my choice
                 </Button>
                 <Button busy={busy} onClick={() => void send(null)}>

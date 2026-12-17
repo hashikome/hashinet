@@ -171,7 +171,7 @@ function AddSite({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [host, setHost] = useState("");
   const [note, setNote] = useState("");
   const paid = costTsh > 0;
@@ -182,6 +182,7 @@ function AddSite({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!check([["sh", host.trim() ? null : "Enter the site's address."]])) return;
           const ok = await run(
             () => api.post(`/api/venues/${venueId}/sites`, { host, note }),
             paid
@@ -197,7 +198,7 @@ function AddSite({
           label="Site"
           id="sh"
           hint="Its address, such as hotel.co.tz"
-          error={errors.host ? `The site ${errors.host}.` : undefined}
+          error={missing.sh ?? (errors.host ? `The site ${errors.host}.` : undefined)}
         >
           <input
             id="sh"
@@ -206,7 +207,10 @@ function AddSite({
             inputMode="url"
             autoComplete="off"
             value={host}
-            onChange={(e) => setHost(e.target.value)}
+            onChange={(e) => {
+              setHost(e.target.value);
+              clear("sh");
+            }}
           />
         </Field>
         <Field label="Why (optional)" id="sw" error={errors.note}>
@@ -224,7 +228,7 @@ function AddSite({
             : `Included: the first site open before paying comes with ${venueName}.`}
         </p>
         <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy} disabled={!host.trim()}>
+          <Button kind="primary" type="submit" busy={busy}>
             Add site
           </Button>
           <Button onClick={onClose}>Cancel</Button>

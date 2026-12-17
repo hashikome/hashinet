@@ -128,6 +128,13 @@ export function GuestPortal({ preview = null }: { preview?: Preview | null }) {
     start && (start.error || start.stage.kind !== "voucher") ? SAMPLE_CODE : "",
   );
   const [error, setError] = useState<string | null>(start?.error ?? null);
+  // A press before a field is complete says so under that field only, so it never follows the guest to
+  // another page; typing in the field clears it.
+  const [short, setShort] = useState<{ field: "gcode" | "gmobile"; say: string } | null>(null);
+  const shortAt = (field: "gcode" | "gmobile", say: string) => {
+    setShort({ field, say });
+    document.getElementById(field)?.focus();
+  };
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [phone, setPhone] = useState(preview ? "0712 345 678" : "");
@@ -599,12 +606,21 @@ export function GuestPortal({ preview = null }: { preview?: Preview | null }) {
             inputMode="tel"
             autoComplete="tel"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            aria-describedby="gmobile-hint"
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setShort(null);
+            }}
+            aria-invalid={short?.field === "gmobile" ? true : undefined}
+            aria-describedby={short?.field === "gmobile" ? "gmobile-error" : "gmobile-hint"}
           />
           <p className="g-hint" id="gmobile-hint">
             Like 0712 345 678
           </p>
+          {short?.field === "gmobile" ? (
+            <p className="g-bad" id="gmobile-error" role="alert">
+              {short.say}
+            </p>
+          ) : null}
           {error ? (
             <p className="g-bad" role="alert">
               {error}
@@ -613,9 +629,11 @@ export function GuestPortal({ preview = null }: { preview?: Preview | null }) {
           <button
             className="g-btn g-pay"
             type="button"
-            disabled={!ready || !pick || busy}
+            // Never greyed to wait for the number: pressed without it, it says what's missing.
+            disabled={busy}
             onClick={() => {
-              if (pick) void pay(pick.id);
+              if (!ready) shortAt("gmobile", "Enter your mobile number, like 0712 345 678.");
+              else if (pick) void pay(pick.id);
             }}
           >
             Pay {pick ? tsh(pick.priceTsh) : ""}
@@ -637,6 +655,7 @@ export function GuestPortal({ preview = null }: { preview?: Preview | null }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (digits.length === CODE_LENGTH) void redeem(digits);
+            else shortAt("gcode", `Enter the whole code: ${CODE_LENGTH} digits.`);
           }}
         >
           <Say title={welcome}>{s.voucherText || "Enter the code on your voucher."}</Say>
@@ -651,26 +670,22 @@ export function GuestPortal({ preview = null }: { preview?: Preview | null }) {
             value={groupedCode(digits)}
             onChange={(e) => {
               setError(null);
+              setShort(null);
               setDigits(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH));
             }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "gcode-error" : "gcode-hint"}
+            aria-invalid={error || short?.field === "gcode" ? true : undefined}
+            aria-describedby={error || short?.field === "gcode" ? "gcode-error" : "gcode-hint"}
           />
-          {error ? null : (
+          {error || short?.field === "gcode" ? (
+            <p className="g-bad" id="gcode-error" role="alert">
+              {error ?? short?.say}
+            </p>
+          ) : (
             <p className="g-hint" id="gcode-hint">
               The 12 digits on your voucher
             </p>
           )}
-          {error ? (
-            <p className="g-bad" id="gcode-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <button
-            className="g-btn g-join"
-            type="submit"
-            disabled={digits.length < CODE_LENGTH || busy}
-          >
+          <button className="g-btn g-join" type="submit" disabled={busy}>
             Connect
           </button>
           {terms("voucher")}

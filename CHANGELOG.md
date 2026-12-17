@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A form's button no longer greys until it's filled in, on Paul's rule for every product. It stays live,
+  and pressing it puts a message under every field that's missing or wrong, then focuses the first; typing
+  clears that field's message. This covers every form, the guest portal's Connect, Pay and Move it here
+  included. Buttons grey only while a request is sent. Confirm sale with no way to pay by mobile money
+  looks muted, and pressing it points to why.
+- The API and web services restart after any exit, not only after a failure, as the platform's stack rule
+  says, and a test holds every long-running service to it.
 - An invitation's link lasts 7 days, not 3, as auth now gives it (auth-74eca01): the invite forms, the
   ended-link page and Help say so.
 - An invitation makes no account until the person accepts it. Its page says in one sentence who invited them

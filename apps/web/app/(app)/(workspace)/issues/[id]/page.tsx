@@ -253,11 +253,16 @@ function History({ detail, reload }: { detail: IssueDetail; reload: () => Promis
   const toast = useToast();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [empty, setEmpty] = useState(false);
   const { issue } = detail;
   const mayNote = issue.canNote && can("issue.work");
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (!note.trim()) return;
+    if (!note.trim()) {
+      setEmpty(true);
+      document.getElementById("in")?.focus();
+      return;
+    }
     setBusy(true);
     try {
       await api.post(`/api/issues/${issue.id}/note`, { note: note.trim() });
@@ -298,17 +303,21 @@ function History({ detail, reload }: { detail: IssueDetail; reload: () => Promis
                 ? "Kept on this issue, with your name"
                 : "Adding one makes you responsible"
             }
+            error={empty ? "Write the note first." : undefined}
           >
             <input
               id="in"
               className="input"
               maxLength={500}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => {
+                setNote(e.target.value);
+                setEmpty(false);
+              }}
             />
           </Field>
           <div className="form-save">
-            <Button type="submit" busy={busy} disabled={!note.trim()}>
+            <Button type="submit" busy={busy}>
               Add note
             </Button>
           </div>

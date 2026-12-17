@@ -4,6 +4,7 @@ import type { IssueDetail } from "@hashinet/types";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button, Field } from "@/components/ui/ui";
+import { useSubmit } from "@/lib/submit";
 
 export function HandDialog({
   detail,
@@ -75,6 +76,7 @@ export function TakeDialog({
   onSave: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
+  const { missing, check, clear } = useSubmit();
   return (
     <Dialog label="Take over" onClose={onClose}>
       <h2>Take over from {holder}</h2>
@@ -83,21 +85,28 @@ export function TakeDialog({
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (reason.trim()) onSave(reason.trim());
+          if (check([["tr", reason.trim() ? null : "Say why."]])) onSave(reason.trim());
         }}
       >
-        <Field label="Reason" id="tr" hint="Such as who is off today, or what is waiting">
+        <Field
+          label="Reason"
+          id="tr"
+          hint="Such as who is off today, or what is waiting"
+          error={missing.tr}
+        >
           <input
             id="tr"
             className="input"
             maxLength={500}
-            required
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReason(e.target.value);
+              clear("tr");
+            }}
           />
         </Field>
         <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy} disabled={!reason.trim()}>
+          <Button kind="primary" type="submit" busy={busy}>
             Take over
           </Button>
           <Button data-cancel onClick={onClose}>

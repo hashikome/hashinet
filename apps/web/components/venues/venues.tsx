@@ -43,7 +43,7 @@ export function VenueDialog({
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [name, setName] = useState(venue?.name ?? "");
   const [region, setRegion] = useState<Region | "">(venue?.region ?? "");
   const [area, setArea] = useState(venue?.area ?? "");
@@ -56,6 +56,14 @@ export function VenueDialog({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (
+            !check([
+              ["vn", name.trim() ? null : "Enter the venue's name."],
+              ["vr", region ? null : "Choose a region."],
+              ["va", area.trim() ? null : "Enter the area or street."],
+            ])
+          )
+            return;
           let saved: VenueRecord | null = null;
           const body = {
             name,
@@ -86,26 +94,32 @@ export function VenueDialog({
           label="Venue name"
           id="vn"
           hint="What guests see on the portal and on vouchers"
-          error={errors.name ? `The name ${errors.name}.` : undefined}
+          error={missing.vn ?? (errors.name ? `The name ${errors.name}.` : undefined)}
         >
           <input
             id="vn"
             className="input"
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              clear("vn");
+            }}
           />
         </Field>
         <Field
           label="Region"
           id="vr"
-          error={errors.region ? `The region ${errors.region}.` : undefined}
+          error={missing.vr ?? (errors.region ? `The region ${errors.region}.` : undefined)}
         >
           <select
             id="vr"
             className="input"
             value={region}
-            onChange={(e) => setRegion(e.target.value as Region)}
+            onChange={(e) => {
+              setRegion(e.target.value as Region);
+              clear("vr");
+            }}
           >
             <option value="" disabled>
               Choose a region
@@ -121,14 +135,17 @@ export function VenueDialog({
           label="Area"
           id="va"
           hint="The area or street, such as Mjimwema, Kigamboni"
-          error={errors.area ? `The area ${errors.area}.` : undefined}
+          error={missing.va ?? (errors.area ? `The area ${errors.area}.` : undefined)}
         >
           <input
             id="va"
             className="input"
             type="text"
             value={area}
-            onChange={(e) => setArea(e.target.value)}
+            onChange={(e) => {
+              setArea(e.target.value);
+              clear("va");
+            }}
           />
         </Field>
         {venue ? (
@@ -148,12 +165,7 @@ export function VenueDialog({
           </Field>
         ) : null}
         <div className="dialog-actions">
-          <Button
-            kind="primary"
-            type="submit"
-            busy={busy}
-            disabled={!name.trim() || !region || !area.trim()}
-          >
+          <Button kind="primary" type="submit" busy={busy}>
             {venue ? "Save" : "Add venue"}
           </Button>
           <Button onClick={onClose}>Cancel</Button>

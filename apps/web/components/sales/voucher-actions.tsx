@@ -28,11 +28,13 @@ export function RefundDialog({
   const [phone, setPhone] = useState("");
   const [reference, setReference] = useState("");
   const [reason, setReason] = useState("");
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const mobile = method === "mobile_money";
   const price = tsh(voucher.priceTsh);
-  const error = (key: string, what: string) =>
-    errors[key] ? { error: `The ${what} ${errors[key]}.` } : {};
+  const error = (id: string, key: string, what: string) => {
+    const say = missing[id] ?? (errors[key] ? `The ${what} ${errors[key]}.` : undefined);
+    return say ? { error: say } : {};
+  };
   return (
     <Dialog label={`Refund ${price}`} onClose={onClose}>
       <h2>Refund {price}</h2>
@@ -45,6 +47,19 @@ export function RefundDialog({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (
+            mobile &&
+            !check([
+              [
+                "rfn",
+                phone.replace(/\D/g, "").length < 10
+                  ? "Enter the guest's mobile money number."
+                  : null,
+              ],
+              ["rfr", reference.trim() ? null : "Enter the reference from the message."],
+            ])
+          )
+            return;
           const ok = await run(
             () =>
               api.post(`/api/vouchers/${voucher.id}/refund`, {
@@ -83,7 +98,11 @@ export function RefundDialog({
         </fieldset>
         {mobile ? (
           <>
-            <Field label="Guest's mobile money number" id="rfn" {...error("phone", "number")}>
+            <Field
+              label="Guest's mobile money number"
+              id="rfn"
+              {...error("rfn", "phone", "number")}
+            >
               <input
                 id="rfn"
                 className="input"
@@ -91,26 +110,32 @@ export function RefundDialog({
                 inputMode="tel"
                 autoComplete="off"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clear("rfn");
+                }}
               />
             </Field>
             <Field
               label="Reference"
               id="rfr"
               hint="From the mobile money message"
-              {...error("reference", "reference")}
+              {...error("rfr", "reference", "reference")}
             >
               <input
                 id="rfr"
                 className="input"
                 autoComplete="off"
                 value={reference}
-                onChange={(e) => setReference(e.target.value)}
+                onChange={(e) => {
+                  setReference(e.target.value);
+                  clear("rfr");
+                }}
               />
             </Field>
           </>
         ) : null}
-        <Field label="Reason (optional)" id="rfw" {...error("reason", "reason")}>
+        <Field label="Reason (optional)" id="rfw" {...error("rfw", "reason", "reason")}>
           <input
             id="rfw"
             className="input"
@@ -120,12 +145,7 @@ export function RefundDialog({
           />
         </Field>
         <div className="dialog-actions">
-          <Button
-            kind="primary"
-            type="submit"
-            busy={busy}
-            disabled={mobile && (phone.replace(/\D/g, "").length < 10 || !reference.trim())}
-          >
+          <Button kind="primary" type="submit" busy={busy}>
             Record refund
           </Button>
           <Button onClick={onClose}>Cancel</Button>

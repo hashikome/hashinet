@@ -263,7 +263,7 @@ function AddTheme({
   onClose: () => void;
   onSaved: (next: PlatformPortal) => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const [name, setName] = useState("");
   const [pageColor, setPage] = useState("#2A1B3D");
   const [buttonColor, setButton] = useState("#F59E2A");
@@ -274,6 +274,7 @@ function AddTheme({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!check([["tn", name.trim() ? null : "Name the theme."]])) return;
           let next: PlatformPortal | null = null;
           const ok = await run(async () => {
             next = await api.post<PlatformPortal>("/api/portal/themes", {
@@ -287,13 +288,20 @@ function AddTheme({
       >
         <h2>Add a theme</h2>
         <p className="muted">It joins the choices every business has.</p>
-        <Field label="Name" id="tn" error={errors.name ? `The name ${errors.name}.` : undefined}>
+        <Field
+          label="Name"
+          id="tn"
+          error={missing.tn ?? (errors.name ? `The name ${errors.name}.` : undefined)}
+        >
           <input
             id="tn"
             className="input"
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              clear("tn");
+            }}
           />
         </Field>
         <div className="even">
@@ -323,7 +331,7 @@ function AddTheme({
           </p>
         ) : null}
         <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy} disabled={!name.trim()}>
+          <Button kind="primary" type="submit" busy={busy}>
             Add theme
           </Button>
           <Button onClick={onClose}>Cancel</Button>

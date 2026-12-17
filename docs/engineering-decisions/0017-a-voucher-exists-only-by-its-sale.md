@@ -98,5 +98,5 @@ wapi?").
 - **Fees on the original sale whatever happens to it** (rejected): HashiNet loses nothing on a refund,
   so keeping a fee on money given back has no reason.
 - **A red asterisk for required fields** (not taken): forms are short and mostly required, red means a
-  problem here, and the greyed main button already marks what is needed; optional fields say so in
-  their label (DESIGN.md).
+  problem here, and pressing the main button marks what's missing under each field (17 December 2026;
+  until then a greyed button did); optional fields say so in their label (DESIGN.md).

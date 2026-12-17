@@ -186,7 +186,7 @@ function ChangeDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const { busy, errors, run } = useSubmit();
+  const { busy, errors, missing, check, clear, run } = useSubmit();
   const options: [SetBy, string][] = [
     ["bills", "By its bills"],
     ["enabled", "Enabled"],
@@ -207,6 +207,7 @@ function ChangeDialog({
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!check([["an", note.trim() ? null : "Write a note for the team."]])) return;
           const ok = await run(
             () =>
               api.put(
@@ -281,14 +282,17 @@ function ChangeDialog({
           label="Note for the team"
           id="an"
           hint="Kept in its history only."
-          error={errors.note ? `The note ${errors.note}.` : undefined}
+          error={missing.an ?? (errors.note ? `The note ${errors.note}.` : undefined)}
         >
           <input
             id="an"
             className="input"
             type="text"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => {
+              setNote(e.target.value);
+              clear("an");
+            }}
           />
         </Field>
         <Field label="Message to the owners (optional)" id="am" error={errors.message}>
@@ -301,7 +305,7 @@ function ChangeDialog({
           />
         </Field>
         <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy} disabled={!note.trim()}>
+          <Button kind="primary" type="submit" busy={busy}>
             Change access
           </Button>
           <Button onClick={onClose}>Cancel</Button>

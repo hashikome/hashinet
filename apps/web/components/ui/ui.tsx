@@ -4,7 +4,9 @@ import type { RouterCondition } from "@hashinet/types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  cloneElement,
   createContext,
+  isValidElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -195,10 +197,15 @@ export function Field({
   id: string;
   children: ReactNode;
 }) {
+  // A field with a message marks its input, so a screen reader reads the message with it.
+  const input =
+    error && isValidElement<{ "aria-invalid"?: boolean; "aria-describedby"?: string }>(children)
+      ? cloneElement(children, { "aria-invalid": true, "aria-describedby": `${id}-error` })
+      : children;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {children}
+      {input}
       {error ? (
         <div className="hint danger" id={`${id}-error`}>
           {error}

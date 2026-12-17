@@ -974,6 +974,9 @@ select.input {
 .hint.danger {
   color: var(--destructive);
 }
+.input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
 .check {
   display: flex;
   gap: 8px;
