@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { adminStatus, describeAdmin } from "../../../src/platform/bootstrap/admin-status.js";
 import { transferAdmin } from "../../../src/platform/bootstrap/transfer-admin.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember } from "../people.js";
@@ -72,5 +73,13 @@ describe("platform:transfer-admin", () => {
       moved: false,
       why: "already",
     });
+  });
+});
+
+describe("platform:status", () => {
+  test("says there is no admin and how to make one, then who it is", async () => {
+    expect(describeAdmin(await adminStatus(t.db))).toBe("no admin: run bootstrap-admin EMAIL.");
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    expect(describeAdmin(await adminStatus(t.db))).toBe("HashiNet's admin: admin@example.com.");
   });
 });

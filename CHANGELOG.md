@@ -7,6 +7,8 @@
   again, to someone already on HashiNet's team. The old admin becomes a manager and their sessions end; the
   Audit log records both. The interface never gives the admin role (Paul, 18 December 2026, for every
   product).
+- With no admin, HashiNet starts and its health stays 200; its startup log and `platform:status` say "no
+  admin: run bootstrap-admin EMAIL".
 - A form's button no longer greys until it's filled in, on Paul's rule for every product. It stays live,
   and pressing it puts a message under every field that's missing or wrong, then focuses the first; typing
   clears that field's message. This covers every form, the guest portal's Connect, Pay and Move it here

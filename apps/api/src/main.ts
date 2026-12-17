@@ -1,9 +1,11 @@
 import "reflect-metadata";
+import { getLogger } from "@logtape/logtape";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { appModule } from "./app.module.js";
 import type { SignInOutside } from "./core/auth/auth.module.js";
 import type { AppConfig } from "./core/config/config.js";
+import { PrismaService } from "./core/database/prisma.service.js";
 import type { EmailSender } from "./core/email/email-sender.js";
 import { ErrorEnvelopeFilter } from "./core/http/error-envelope.js";
 import {
@@ -13,6 +15,7 @@ import {
   revalidateByDefault,
 } from "./core/http/http-middleware.js";
 import { LiveHub } from "./network/live/live-hub.js";
+import { adminStatus, describeAdmin } from "./platform/bootstrap/admin-status.js";
 
 export interface BootstrapOptions {
   /** Port to listen on; 0 picks a free one (tests). */
@@ -46,5 +49,8 @@ export async function bootstrap(
   app.get(LiveHub).attach(app.getHttpServer());
   app.enableShutdownHooks();
   await app.listen(options.port, "0.0.0.0");
+  // With no admin HashiNet still starts and its health stays 200; the log says how to make one.
+  const admin = await adminStatus(app.get(PrismaService));
+  if (admin.admin === null) getLogger(["hashinet", "startup"]).warn(describeAdmin(admin));
   return app;
 }

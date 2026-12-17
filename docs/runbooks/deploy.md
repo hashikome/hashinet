@@ -47,7 +47,8 @@ it runs and how the platform is operated are kept privately by the platform, not
 The platform's first admin and the default packages are created with
 `bun run platform:bootstrap-admin <email>` in the API image: it invites the admin
 through auth's sign-in service, and the admin sets up a passkey or a password from the emailed link. It
-changes nothing on a second run.
+changes nothing on a second run. With no admin HashiNet starts and its health stays 200; its startup log and
+`bun run platform:status` say "no admin: run bootstrap-admin EMAIL".
 
 To hand the admin role on, run `bun run platform:transfer-admin <email>` in the API container with a
 terminal (`docker exec -it`): it asks for the address again. The new admin must already be on HashiNet's
