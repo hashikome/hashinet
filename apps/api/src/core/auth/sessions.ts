@@ -122,10 +122,13 @@ export async function sessionOf(db: PrismaClient, cookieHeader: string | null) {
   return session;
 }
 
-/** The visitor the edge saw (the address Express trusts by `trust proxy`), for the sign-in service. */
+/**
+ * The visitor the edge saw (the address Express trusts by `trust proxy`), for the sign-in service. An empty
+ * address counts as none: auth answers `invalid` to an empty X-Visitor-IP.
+ */
 export function visitorOf(request: Request): { ip: string; agent: string } {
   return {
-    ip: request.ip ?? request.socket.remoteAddress ?? "0.0.0.0",
+    ip: request.ip || request.socket.remoteAddress || "0.0.0.0",
     agent: String(request.headers["user-agent"] ?? ""),
   };
 }
