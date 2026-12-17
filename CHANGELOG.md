@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An invitation's link lasts 7 days, not 3, as auth now gives it (auth-74eca01): the invite forms, the
+  ended-link page and Help say so.
 - An invitation makes no account until the person accepts it. Its page says in one sentence who invited them
   and as what, takes a first and last name, and makes the account when they choose a passkey or a password. The
   link opens again until then; an ended link, and an address that already has an account, each say so.

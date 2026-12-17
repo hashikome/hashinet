@@ -172,7 +172,7 @@ export class TeamService {
     return this.pendingInvitation(staff, id);
   }
 
-  /** Sends a pending invitation again, with a new link and 72 hours. */
+  /** Sends a pending invitation again, with a new link and 7 days. */
   async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
     const current = await this.ownInvitation(staff, id);
     const sent = await this.sender.send(visitor, current.email, {

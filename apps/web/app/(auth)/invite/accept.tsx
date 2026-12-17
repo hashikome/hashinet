@@ -107,7 +107,7 @@ export function AcceptInvitation() {
       <AuthFrame>
         <h1>This invitation has ended</h1>
         <p className="lead">
-          It&apos;s more than 3 days old, or was withdrawn or replaced by a newer one. Ask whoever
+          It&apos;s more than 7 days old, or was withdrawn or replaced by a newer one. Ask whoever
           invited you to send it again.
         </p>
         <a className="btn secondary big" href="/sign-in">

@@ -141,7 +141,7 @@ days reaches only Account and security; a recovery code signs in once and remove
 **M3, people.** Invitations are the single way in: one role to one
 canonical email. Kinds: a platform role; ownership of a new business; a business role with venues.
 Issuing creates no person, business or venue, only the invitation, its token digest, the email and
-the audit row. The link carries a single-use token in the URL fragment, valid 72 hours; at most one
+the audit row. The link carries a single-use token in the URL fragment, valid 7 days; at most one
 pending invitation per email and target, and inviting again supersedes it. Accepting is one transaction:
 the invitee gives their full name; a new business's owner does so over four steps (themselves: name and mobile
 number; the business: name and address, its region chosen from the 31 and its area typed; the first

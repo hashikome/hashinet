@@ -113,7 +113,7 @@ describe("lapsed invitations", () => {
     });
     expect(late.status).toBe(404);
 
-    // Sent again: a new link, waiting for 72 hours.
+    // Sent again: a new link, waiting for 7 days.
     const [lapsed] = await listed();
     const again = await c.request("POST", `/api/invitations/${lapsed?.id}/resend`);
     expect(again.status).toBe(200);

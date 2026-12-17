@@ -48,7 +48,7 @@ export function InviteBusinessDialog({
           label="Owner's email"
           id="inv-email"
           error={error}
-          hint="Bound to this address, for 72 hours. If they already use HashiNet, the business joins their account menu."
+          hint="Bound to this address, for 7 days. If they already use HashiNet, the business joins their account menu."
         >
           <input
             id="inv-email"

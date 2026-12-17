@@ -23,7 +23,7 @@ const waysIn = (a: AccountRecord) =>
     .join(", ")
     .replace(/^./, (c) => c.toUpperCase()) || "Not set up yet";
 
-/** "expires in 3 days", "expires within a day": how long an invitation's link still works. */
+/** "expires in 7 days", "expires within a day": how long an invitation's link still works. */
 function expiresIn(at: string): string {
   const days = Math.ceil((new Date(at).getTime() - Date.now()) / 86_400_000);
   return days <= 1 ? "expires within a day" : `expires in ${days} days`;

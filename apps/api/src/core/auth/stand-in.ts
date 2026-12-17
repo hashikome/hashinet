@@ -59,7 +59,7 @@ interface Flow {
   invitation: Invitation | null;
 }
 
-const INVITE_SECONDS = 72 * 3600;
+const INVITE_SECONDS = 7 * 24 * 3600;
 
 /** An email the stand-in "sent", for tests to read and development to log. */
 export interface StandInEmail {

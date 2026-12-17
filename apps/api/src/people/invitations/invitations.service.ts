@@ -145,9 +145,9 @@ export class InvitationsService {
     return record;
   }
 
-  /** Sends a pending invitation again, with a new link and 72 hours. */
+  /** Sends a pending invitation again, with a new link and 7 days. */
   async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
-    // Waiting, or lapsed in the last 30 days: sending it again gives it a new link and 72 hours.
+    // Waiting, or lapsed in the last 30 days: sending it again gives it a new link and 7 days.
     const current = await this.db.invitation.findFirst({
       where: { id, ...listed(), ...NEW_BUSINESS },
     });

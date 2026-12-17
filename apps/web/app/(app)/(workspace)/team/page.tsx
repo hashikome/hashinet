@@ -366,7 +366,7 @@ function InviteDialog({
           label="Their email"
           id="ie"
           {...(errors.email ? { error: `The email ${errors.email}.` } : {})}
-          hint="The link works for this address only, for 72 hours"
+          hint="The link works for this address only, for 7 days"
         >
           <input
             id="ie"

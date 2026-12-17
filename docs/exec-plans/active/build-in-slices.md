@@ -71,7 +71,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     Platform admins and managers invite by email (`POST /api/invitations/businesses`); HashiNet's
     team lists who is pending; Resend gives a new link and Revoke ends it. Issuing creates only the
     invitation, its token's digest (the 256-bit token travels only in the link's fragment), the
-    email and the audit row; inviting the same email again replaces it; a link lasts 72 hours.
+    email and the audit row; inviting the same email again replaces it; a link lasts 7 days (72 hours until auth-74eca01, 17 December 2026).
     Accepting (`POST /api/invitations/accept/business`, public, token in the body) claims the token
     with one conditional update, then creates or finds the person (name, mobile number, now
     `users.phone`), the business with its region and area, its first venue, its copy of the
