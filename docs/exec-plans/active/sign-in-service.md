@@ -34,7 +34,7 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
 - [ ] infra: `hashinet.app` in the deploy agent's allowances (`deploy/agent/products.json`), its route,
   and `hashinet.hashikome.com` redirecting; Cloudflare DNS and certificate for `hashinet.app` (Paul).
 - [x] (2026-12-14) HashiNet API: the sign-in service client; sign-in, sign-out, invitations, Settings ›
-  Sign-in and security, Confirm it's you and Leave HashiNet through it; HashiNet's session from the OIDC
+  Sign-in and security, Confirm it's you and Leave HashiNet through it (Leave replaced by ADR-0020's 30 days, Decision Log); HashiNet's session from the OIDC
   code exchange (branch `sign-in-service`, not merged). Tests run against an in-memory stand-in.
 - [x] (2026-12-14) HashiNet web: the sign-in, reset, invitation and Settings screens on the new API, as
   the prototype's `account.js` round of 13 December 2026. Walked in a browser against the stand-in: a
@@ -115,6 +115,12 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
 - Decision: memberships stay HashiNet's; Zitadel holds one project role that says only "may use
   HashiNet". Rationale: ADR-0011's scopes and venues are HashiNet's own model, read through one access
   policy; auth knows people, not venues. Date: 2026-12-14.
+- Decision: HashiNet stops calling `account/leave`; after a Leave or a Deactivate has waited 30 days,
+  HashiNet deletes the person's own data (the books keep their name), then calls `people/remove {sub}`, retried until it answers `{}`. The
+  callback (Concrete Steps 3) then has two more cases: a leaving person gets a session that reaches only
+  the scheduled-for-deletion page, a deactivated person none. Rationale: ADR-0020 (owner, 17 December
+  2026); built as build-in-slices' "People's lifecycle", which removes the client's `leave`.
+  Date: 2026-12-17.
 - Decision: Confirm it's you sends a fresh `idToken` (refresh-token grant, offline_access), never `sub`.
   Rationale: the contract's change of 13 December 2026 (workspace ff8789f). Date: 2026-12-14.
 

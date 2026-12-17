@@ -4,7 +4,8 @@ Status: accepted, 5 November 2026, by the owner. The model is organization servi
 adapted to WiFi. Widened 26 and 27
 November 2026, by the owner: access follows overdue bills by itself, up to read-only and never
 further, and read-only stops the portal's sales too. Widened 8 December 2026: only money paid after
-the due date makes a business late before.
+the due date makes a business late before. Widened 17 December 2026 (ADR-0020): a closed business is
+deleted with its records after 30 days, and a suspended one can be handed to another member.
 
 ## Context
 
@@ -69,9 +70,11 @@ and what belongs to the business.
    (ADR-0011, 3; changed 11 November 2026 from the admin alone).
 5. **Archiving closes a business without deleting it.** The platform admin archives a business
    (contract ended, terms broken) by typing its exact name; its owner may close it themselves, which
-   archives it too. Archived, it reads as closed, the hotspot is switched off on its routers, and its
-   data is kept for retention (to be set with the data-retention decision). Restoring brings it back
-   as it was.
+   archives it too. Archived, it reads as closed and the hotspot is switched off on its routers.
+   Restoring within 30 days brings it back as it was; after them the business is deleted with its
+   records, while HashiNet's invoices and payments for it stay as issued until the tax retention
+   period ends (owner, 17 December 2026, ADR-0020). When an owner is gone or abusive, the platform admin
+   suspends the business, then hands it to another member or closes it.
 6. **A business adds its own venues; there are no empty venues.** The owner adds a venue with its name,
    location and how they would like its router to come (a preference among ADR-0013's onboarding
    packages, or not sure yet). It starts **Waiting for a router** and lands in Issues for hashifi's

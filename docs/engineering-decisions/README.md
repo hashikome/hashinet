@@ -33,3 +33,4 @@ links stay valid.
 | [0016](0016-the-product-is-hashinet.md) | The product is HashiNet | accepted |
 | [0017](0017-a-voucher-exists-only-by-its-sale.md) | A voucher exists only by its sale | accepted |
 | [0019](0019-sign-in-through-auths-sign-in-service.md) | Sign-in through auth's sign-in service, at hashinet.app, starting fresh (replaces 0018) | accepted |
+| [0020](0020-hashinet-runs-its-peoples-lifecycle.md) | HashiNet runs its own people's lifecycle: Leave and Deactivate, deleted after 30 days; records keep names | accepted |

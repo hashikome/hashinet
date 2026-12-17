@@ -649,6 +649,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     records (memberships, the ways in auth last reported, the last sign-in); released in b316113. Its
     link "what HashiNet's team did to this account" opens the Audit log narrowed to that person
     (`?about=`, HashiNet's team only).
+    Deactivate and Reactivate join Accounts with the people's lifecycle (17 December 2026, below).
 - [x] (cdbf2d3, released) The Audit log's shared interface (owner, 7 December 2026, as ntumie's; prototype AMENDMENTS 26),
   scope unchanged (ADR-0012):
   - every refusal written as its event's `.denied` (at the access guard and the services' own
@@ -726,6 +727,37 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [x] (2026-12-14) Reviewed (code; a cross-tenant analytics read and Usage's scope fixed with tests);
     released with the two below: `main` at 0b50bcd, run 49170853334 green, production web serving it.
   - [ ] Paul's walk of the prototype changes, the widths picked, and accepted live.
+- [ ] People's lifecycle (owner, 17 December 2026, for every product; workspace 03c839a, revised in
+  9126219 with the owner's answers; [ADR-0020](../../engineering-decisions/0020-hashinet-runs-its-peoples-lifecycle.md),
+  which widens ADR-0014's archiving). HashiNet creates its people, so it removes them; nothing is deleted
+  at once. Replaces Leave HashiNet as built on 14 December (`account/leave`, memberships removed at once).
+  HashiNet's invoices and payments for a deleted business stay as issued until the tax retention
+  period ends (Paul, 17 December 2026; the period to confirm with the accountant).
+  - [ ] Prototype round (`prototypes/hearth-design/prototype/`, `account.js`, Accounts and the business
+    page): Leave HashiNet on Account and security signs out and says the account is deleted in 30 days,
+    cancellable until then; a leaving person's sign-in reaches only "Your account is scheduled for
+    deletion in N days" with Cancel deletion; Accounts gains Deactivate (after Confirm it's you) and
+    Reactivate, for the platform admin, and shows who is leaving or deactivated and when they are
+    deleted; the refused sign-in's words; a sole owner's Leave, and Deactivate on one, refused with
+    "hand the business to another member or close it"; a deactivated person's name marked in the books
+    and the Audit log; the platform admin handing a suspended business to another member; a closed
+    business saying when it is deleted. Owner approves before anything is built.
+  - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
+    person's sessions and keep their memberships and records, so Cancel and Reactivate restore them;
+    Deactivate takes Confirm it's you and may act on another admin; both refused for a sole owner of a
+    business (and Leave for HashiNet's only admin); the callback gives a leaving person a session that
+    reaches only that page and refuses a deactivated one; records keep the person's name after their own
+    data is gone; handing a business to a new owner; each action audited. A daily job deletes the
+    person's own data (profile, contact details, settings) 30 days on, then calls `people/remove {sub}`,
+    retried until it answers `{}`, the person kept scheduled until then; and deletes a business 30 days
+    after it closed, with its records. The client's `leave` and the stand-in's go; `people/remove` joins
+    them. Integration tests: Leave then Cancel, Deactivate then Reactivate, a deactivated sign-in
+    refused, a sole owner refused, the books still naming a deleted person, the job deleting and
+    retrying auth, a closed business deleted at 30 days and restorable before, its invoices and payments kept as issued and
+    deleted when retention ends.
+  - [ ] Web on the approved prototype; reviewed at 390px first; finish-work; released and accepted live.
+  - Point 6 of ADR-0020 (a lost authenticator, a changed email) is already met: support is auth's
+    console, and HashiNet's support verifies a caller its own way, with no screen (15 December 2026).
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on

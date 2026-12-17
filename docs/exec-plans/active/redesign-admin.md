@@ -40,7 +40,8 @@ and are built by [business-scopes.md](business-scopes.md); branding from
 - [ ] H4: lists and forms that work on a phone; named actions; the router edit form.
 - [ ] H5: the captive portal: night top over a white sheet, the logo fallback, the welcome.
 - [ ] H6: the business screens: Team, Packages with a CSV export, Settings, Account and security, Add a business,
-  and the platform's Settings (the fees, packages and captive portal every new business starts with).
+  and the platform's Settings (the fees, packages and captive portal every new business starts with); Account and security's
+  Leave, Accounts' Deactivate and a business's hand-over and closing as ADR-0020 sets them.
 - [ ] H7: design-audit on the result, findings fixed; `DESIGN.md`, runbooks and CHANGELOG current.
 
 ## Surprises & Discoveries
@@ -396,6 +397,19 @@ and are built by [business-scopes.md](business-scopes.md); branding from
   new Analytics page.
   Rationale: the overview was doing the glance and the analysis at once, and repeated Live sessions.
   Date/Author: 2026-11-03 / Paul and Claude
+
+- Decision: each product runs its own people's lifecycle (owner, 17 December 2026; ADR-0020). Account and
+  security's Leave HashiNet no longer deletes at once: it signs the person out, and for 30 days their
+  sign-in reaches only "Your account is scheduled for deletion in N days" with Cancel deletion. Accounts
+  gains Deactivate for the platform admin, after Confirm it's you (signed out, sign-in refused, records
+  kept; another admin included), and Reactivate. After 30 days HashiNet deletes the person's own data;
+  the books and the Audit log keep their name, marked deactivated once they are. A sole owner can't
+  leave or be deactivated until the business passes to another member or is closed; the platform admin
+  suspends a business whose owner is gone, then hands it over or closes it, and a closed business is
+  deleted after 30 days (ADR-0014, 5). Prototype first; the build is build-in-slices' "People's
+  lifecycle".
+  Rationale: a stolen session, an admin's included, must not wipe an account or a business at once.
+  Date/Author: 2026-12-17 / Paul, relayed by the workspace session
 
 ## Outcomes & Retrospective
 
