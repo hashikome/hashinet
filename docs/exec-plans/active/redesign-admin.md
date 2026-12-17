@@ -404,7 +404,10 @@ and are built by [business-scopes.md](business-scopes.md); branding from
   asks "Is this <name>?" and takes the three answers the caller wrote to support (their business or a
   venue, the last payment to HashiNet, the last 3 digits of the number it pays from). The result is a
   count only ("2 of 3 matched: enough to reset their sign-in in auth's console"); 3 checks a day, each in
-  the Audit log; one hint line under the buttons says the last check and the checks left. It replaces the
+  the Audit log; the popup says the last check and the checks left. When a check can't run (none left
+  today, or too little on record), the button still looks like a button and pressing it says why in a
+  popup; under the row's buttons stands only "Resetting a sign-in or changing an email is done in the
+  sign-in service." (Paul, 17 December 2026; the workspace taste rule). It replaces the
   read-only "To confirm it's them" section dropped on 15 December as in the way. The person's Lost your
   app email to support now lists the three questions.
 - Decision: each product runs its own people's lifecycle (owner, 17 December 2026; ADR-0020). Account and
@@ -419,6 +422,22 @@ and are built by [business-scopes.md](business-scopes.md); branding from
   lifecycle".
   Rationale: a stolen session, an admin's included, must not wipe an account or a business at once.
   Date/Author: 2026-12-17 / Paul, relayed by the workspace session
+- Decision: a button greys only for a feature that's off because of a state (muted, `aria-disabled`, and
+  a press says why) or while its request is in flight. A form's own button stays live, and pressing it
+  marks every missing or wrong field at once and focuses the first; typing clears that field's message.
+  This replaces "a form's main button stays greyed until its required fields are filled" (7 November
+  2026). Built across the prototype and the web together: `useSubmit` gains `check` and `clear`, `Field`
+  marks its input. Change role with nothing changed simply closes.
+  Rationale: Paul, "not to block an action button, that is better handled with validations and failure
+  messages on failing fields for what is failing not greying a button"; a greyed button explains nothing.
+  Date/Author: 2026-12-17 / Paul (workspace design-taste.md, 8c6cc35)
+- Decision: the platform's menu takes Pigfarm's Finance section: Billing (the former Payments page) and
+  Costs (what running HashiNet costs: hosting, texts, payment charges, email; added by admins and
+  managers). Audit log comes out of Platform and stands on its own at the end. Prototype first; Costs
+  and the menu move are built in a later slice.
+  Rationale: Paul, "hashinet can borrow the Finance tab we have in pigfarm … put in there the billing and
+  costs instead of just payments at the top … remove Audit log out of platform".
+  Date/Author: 2026-12-17 / Paul
 
 ## Outcomes & Retrospective
 
