@@ -131,6 +131,8 @@ export function GuestPortal({ preview = null }: { preview?: Preview | null }) {
   // A press before a field is complete says so under that field only, so it never follows the guest to
   // another page; typing in the field clears it.
   const [short, setShort] = useState<{ field: "gcode" | "gmobile"; say: string } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts without the last one's message
+  useEffect(() => setShort(null), [stage.kind]);
   const shortAt = (field: "gcode" | "gmobile", say: string) => {
     setShort({ field, say });
     document.getElementById(field)?.focus();

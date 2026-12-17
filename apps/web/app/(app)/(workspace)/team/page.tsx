@@ -314,7 +314,10 @@ function RoleDialog({
             id="tr"
             className="input"
             value={role}
-            onChange={(e) => setRole(e.target.value as MembershipRole)}
+            onChange={(e) => {
+              setRole(e.target.value as MembershipRole);
+              clear("vp-0");
+            }}
           >
             {roles.map((r) => (
               <option key={r} value={r}>
@@ -414,7 +417,10 @@ function InviteDialog({
             id="ir"
             className="input"
             value={role}
-            onChange={(e) => setRole(e.target.value as MembershipRole)}
+            onChange={(e) => {
+              setRole(e.target.value as MembershipRole);
+              clear("vp-0");
+            }}
           >
             {roles.map((r) => (
               <option key={r} value={r}>

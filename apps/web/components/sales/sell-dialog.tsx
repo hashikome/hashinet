@@ -229,7 +229,10 @@ function CheckStep({
                 type="button"
                 className={`seg${m === method ? " on" : ""}`}
                 aria-pressed={m === method}
-                onClick={() => setMethod(m)}
+                onClick={() => {
+                  setMethod(m);
+                  clear("sn");
+                }}
               >
                 {label}
               </button>

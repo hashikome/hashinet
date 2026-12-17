@@ -101,6 +101,7 @@ export function RecordPayment({
               onChange={(e) => {
                 const next = owed.find((i) => i.id === e.target.value) ?? null;
                 setSettles(next?.id ?? null);
+                clear("pa");
                 setAmount(String(next ? next.dueTsh : owedTsh));
               }}
             >
