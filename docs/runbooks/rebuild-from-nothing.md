@@ -13,7 +13,7 @@ command by hand.
 | 1 | The platform: the server with the tunnel's firewall opening, the shared PostgreSQL with HashiNet's database and its two roles (migrator and runtime), DNS ([deploy.md](deploy.md#what-the-product-provides)), the storage bucket for venue logos and backgrounds, monitors | the platform's rebuild procedure |
 | 2 | HashiNet's Docker secrets, by the versioned names in `deploy/release.json` and `.env.example` | the deploy agent creates the missing ones from the platform's secrets |
 | 3 | A release: push `main` (or re-run its last release). The migration stack applies every migration, including the one that keeps the runtime role off `_prisma_migrations`; the application stack follows | `.github/workflows`, `deploy/` |
-| 4 | Data: restore the latest backup, then re-apply the database's grants; or, on an empty start, `bun run platform:bootstrap --email <email>` in the API container | the platform's restore; `apps/api/src/platform/bootstrap/bootstrap.cli.ts` |
+| 4 | Data: restore the latest backup, then re-apply the database's grants; or, on an empty start, `bun run platform:bootstrap-admin <email>` in the API container | the platform's restore; `apps/api/src/platform/bootstrap/bootstrap.cli.ts` |
 | 5 | Routers: restored data keeps their tunnel keys and they reconnect by themselves; on an empty start, set each one up again from its venue's router page ([router-onboarding.md](router-onboarding.md)) | HashiNet |
 
 ## Confirm

@@ -62,7 +62,7 @@ Signing in goes through auth's sign-in service (ADR-0019). Locally, `SIGNIN_STAN
 personas, such as `paul@example.com` or `neema@example.com`) with the password `hashinet2026`; the
 links and codes auth would email are logged by the API. Against a local auth, set the five sign-in
 settings instead, and invite the platform admin with
-`bun run --filter @hashinet/api platform:bootstrap --email you@example.com`. Without
+`bun run --filter @hashinet/api platform:bootstrap-admin you@example.com`. Without
 `RESEND_API_KEY`, HashiNet's own emails are written to `data/email/`. Admins set up an authenticator
 app or a passkey at first sign-in.
 

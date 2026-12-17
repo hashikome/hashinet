@@ -5,6 +5,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "membership.switch": "Switched workspace",
   "membership.role": "Changed a role",
   "membership.remove": "Removed from the team",
+  "membership.admin_transfer": "Admin role moved, at the server",
   "profile.update": "Updated their profile",
   "authenticator.add": "Set up their authenticator",
   "authenticator.remove": "Removed their authenticator",

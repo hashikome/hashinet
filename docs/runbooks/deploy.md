@@ -45,9 +45,13 @@ it runs and how the platform is operated are kept privately by the platform, not
 - Monitors on `/api/health` and `/join`.
 
 The platform's first admin and the default packages are created with
-`bun run platform:bootstrap --email <email>` in the API image: it invites the admin
+`bun run platform:bootstrap-admin <email>` in the API image: it invites the admin
 through auth's sign-in service, and the admin sets up a passkey or a password from the emailed link. It
 changes nothing on a second run.
+
+To hand the admin role on, run `bun run platform:transfer-admin <email>` in the API container with a
+terminal (`docker exec -it`): it asks for the address again. The new admin must already be on HashiNet's
+team, invited from Team; the old admin becomes a manager and is signed out.
 
 Mobile money and SMS need nothing here until their providers exist: add a provider's settings
 (`SNIPPE_*`, `BRIQ_*`) and choose it with `PAYMENTS_PROVIDER` or `SMS_PROVIDER`

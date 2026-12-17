@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The first admin is invited with `platform:bootstrap-admin <email>` (it was `platform:bootstrap --email`),
+  and `platform:transfer-admin <email>` moves the admin role at a terminal, after the address is typed
+  again, to someone already on HashiNet's team. The old admin becomes a manager and their sessions end; the
+  Audit log records both. The interface never gives the admin role (Paul, 18 December 2026, for every
+  product).
 - A form's button no longer greys until it's filled in, on Paul's rule for every product. It stays live,
   and pressing it puts a message under every field that's missing or wrong, then focuses the first; typing
   clears that field's message. This covers every form, the guest portal's Connect, Pay and Move it here

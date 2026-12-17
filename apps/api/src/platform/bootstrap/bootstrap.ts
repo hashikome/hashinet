@@ -14,7 +14,7 @@ export interface BootstrapResult {
 }
 
 /** The bootstrap's own visitor, as the sign-in service's limits count it. */
-const OPERATOR = { ip: "127.0.0.1", agent: "hashinet platform:bootstrap" };
+const OPERATOR = { ip: "127.0.0.1", agent: "hashinet platform:bootstrap-admin" };
 
 /**
  * What a fresh database needs before anyone can be invited: the platform's admin and the default

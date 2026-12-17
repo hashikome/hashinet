@@ -6,9 +6,11 @@ Everyone signs in through auth's sign-in service, in HashiNet's own screens, wit
 passkey, or a password then the authenticator app for whoever has one
 ([ADR-0019](engineering-decisions/0019-sign-in-through-auths-sign-in-service.md)). Auth holds the
 passwords, authenticator secrets and passkeys, its limits and lockout, and the sign-in emails; HashiNet
-stores none of them. There is no sign-up: `bun run platform:bootstrap` invites the platform's first
+stores none of them. There is no sign-up: `bun run platform:bootstrap-admin <email>` invites the platform's first
 admin through auth, and an invitation is the only other way in
-([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)). No step says whether an
+([ADR-0011](engineering-decisions/0011-platform-and-business-scopes.md)). The interface never gives the
+admin role: only `bun run platform:transfer-admin <email>`, at a terminal at the server, moves it to
+someone already on HashiNet's team, audited, and the old admin becomes a manager with their sessions ended. No step says whether an
 address has an account.
 
 The API relays each step to the service with HashiNet's key, on HashiNet's own network to it, naming

@@ -70,7 +70,7 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   the same facts come back as Verify identity on Accounts, typed and counted, never shown (ADR-0020, 6).
 - [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's
   `deploy/dev`, branch `hashinet-signin` 1626cf1ea), in a browser with a virtual authenticator: the
-  platform admin invited by `platform:bootstrap` and accepted from auth's email; a password sign-in kept
+  platform admin invited by `platform:bootstrap-admin` and accepted from auth's email; a password sign-in kept
   to Account and security; a passkey added after Confirm it's you (password, then auth's emailed code);
   a passkey sign-in; a manager invited ("Rehearsal Admin invited you to HashiNet's team on HashiNet, as
   a manager.", since worded "invited you to HashiNet, as a manager.") who joined with a passkey; the authenticator set up, the official name changed, and a

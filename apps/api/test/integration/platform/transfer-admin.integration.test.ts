@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+import { transferAdmin } from "../../../src/platform/bootstrap/transfer-admin.js";
+import { useTestDatabase } from "../harness.js";
+import { businessMember, platformMember } from "../people.js";
+
+const t = useTestDatabase();
+
+async function session(userId: string, membershipId: string) {
+  await t.db.session.create({
+    data: {
+      tokenDigest: Bun.randomUUIDv7().replaceAll("-", "").padEnd(64, "0"),
+      expiresAt: new Date(Date.now() + 3_600_000),
+      userId,
+      activeMembershipId: membershipId,
+      signedInWith: "password",
+      serviceSession: "s",
+      refreshToken: "r",
+    },
+  });
+}
+
+describe("platform:transfer-admin", () => {
+  test("moves the role to a manager; the old admin becomes a manager, signed out, and both are audited", async () => {
+    const admin = await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    const next = await platformMember(t.db, {
+      email: "next@example.com",
+      name: "Next",
+      role: "manager",
+    });
+    await session(admin.id, admin.membershipId);
+    await session(next.id, next.membershipId);
+
+    expect(await transferAdmin(t.db, { email: " Next@Example.com " })).toEqual({
+      moved: true,
+      from: "admin@example.com",
+      to: "next@example.com",
+    });
+    const role = async (id: string) =>
+      (await t.db.membership.findUniqueOrThrow({ where: { id } })).role;
+    expect(await role(admin.membershipId)).toBe("manager");
+    expect(await role(next.membershipId)).toBe("admin");
+    expect(await t.db.session.count({ where: { activeMembershipId: admin.membershipId } })).toBe(0);
+    expect(await t.db.session.count({ where: { activeMembershipId: next.membershipId } })).toBe(1);
+    const rows = await t.db.auditLog.findMany({ where: { action: "membership.admin_transfer" } });
+    expect(rows.map((r) => [r.targetId, r.actorUserId, r.change])).toEqual(
+      expect.arrayContaining([
+        [admin.membershipId, null, { before: { role: "admin" }, after: { role: "manager" } }],
+        [next.membershipId, null, { before: { role: "manager" }, after: { role: "admin" } }],
+      ]),
+    );
+  });
+
+  test("refuses anyone not on HashiNet's team, and changes nothing", async () => {
+    const admin = await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    await businessMember(t.db, { email: "owner@example.com", name: "Owner", role: "owner" });
+    for (const email of ["owner@example.com", "nobody@example.com"]) {
+      expect(await transferAdmin(t.db, { email })).toEqual({ moved: false, why: "not_on_team" });
+    }
+    expect(
+      (await t.db.membership.findUniqueOrThrow({ where: { id: admin.membershipId } })).role,
+    ).toBe("admin");
+    expect(await t.db.auditLog.count({ where: { action: "membership.admin_transfer" } })).toBe(0);
+  });
+
+  test("says so for the admin themselves, and with no admin points to bootstrap", async () => {
+    expect(await transferAdmin(t.db, { email: "x@example.com" })).toEqual({
+      moved: false,
+      why: "no_admin",
+    });
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    expect(await transferAdmin(t.db, { email: "admin@example.com" })).toEqual({
+      moved: false,
+      why: "already",
+    });
+  });
+});

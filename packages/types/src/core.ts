@@ -19,6 +19,7 @@ export const AUDIT_ACTIONS = [
   "membership.switch",
   "membership.role",
   "membership.remove",
+  "membership.admin_transfer",
   "profile.update",
   "authenticator.add",
   "authenticator.remove",

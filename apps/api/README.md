@@ -18,7 +18,8 @@ From the repository root (`bun run verify` runs everything CI runs), or here:
 | `bun run test:integration` | Over HTTP against PostgreSQL (`test/integration/`) |
 | `bun run db:migrate` | Creates and applies a migration |
 | `bun run db:seed` | Seeds the prototype's people, businesses and venues (example.com) |
-| `bun run platform:bootstrap --email … --name …` | Makes HashiNet's first admin and the default packages; everyone else arrives by invitation |
+| `bun run platform:bootstrap-admin <email>` | Makes HashiNet's first admin and the default packages; everyone else arrives by invitation |
+| `bun run platform:transfer-admin <email>` | At a terminal, after the address is typed again: moves the admin role to someone on HashiNet's team; the old admin becomes a manager and is signed out |
 
 Copy the root `.env.example` to `apps/api/.env` and set `ENCRYPTION_KEY`. Sign-in uses the stand-in
 for auth's sign-in service (`SIGNIN_STAND_IN=true`, every address's password `hashinet2026`), or a

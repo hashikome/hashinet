@@ -1,6 +1,6 @@
 // Local development data, all invented: the prototype's personas (prototypes/hearth-design) with
 // example.com addresses, so the screens can be checked against it. Safe to run again.
-// Run with `bun run db:seed`. Production starts from `bun run platform:bootstrap` instead.
+// Run with `bun run db:seed`. Production starts from `bun run platform:bootstrap-admin <email>` instead.
 import type { BusinessRole, Region } from "@hashinet/types";
 import { DEV_PASSWORD, standInSubject } from "../src/core/auth/stand-in.js";
 import { loadConfig } from "../src/core/config/config.js";

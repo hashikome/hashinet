@@ -51,6 +51,14 @@ export class AuditLog {
     });
   }
 
+  /**
+   * Something done at the server, by whoever runs a command there (no actor), inside the change's own
+   * transaction: unlike `system`, a failed write throws and rolls the change back.
+   */
+  async atServer(event: AuditEvent, tx: Writer): Promise<void> {
+    await tx.auditLog.create({ data: rowOf(event) });
+  }
+
   /** Where an event about something at this venue belongs: the venue and its business. */
   async atVenue(venueId: string | null): Promise<Pick<AuditEvent, "businessId" | "venueId">> {
     if (venueId === null) return { businessId: null, venueId: null };

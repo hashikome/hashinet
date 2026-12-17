@@ -17,7 +17,8 @@
     "db:reset": "bun --bun prisma migrate reset",
     "db:seed": "bun --bun prisma db seed",
     "db:studio": "bun --bun prisma studio",
-    "platform:bootstrap": "bun src/platform/bootstrap/bootstrap.cli.ts",
+    "platform:bootstrap-admin": "bun src/platform/bootstrap/bootstrap.cli.ts",
+    "platform:transfer-admin": "bun src/platform/bootstrap/transfer-admin.cli.ts",
     "postinstall": "bun --bun prisma generate",
     "test:integration": "bun test test/integration"
   },
