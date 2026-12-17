@@ -1,14 +1,9 @@
 import type { AuditAction, AuthenticatorSetup, SignInAnswer, SignInMethods } from "@hashinet/types";
-import {
-  ConflictException,
-  GoneException,
-  Inject,
-  Injectable,
-  UnauthorizedException,
-} from "@nestjs/common";
+import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { answerOf } from "../../core/auth/answers.js";
+import { confirmFirst } from "../../core/auth/confirmed.js";
 import { OIDC, type Oidc } from "../../core/auth/oidc.js";
 import { signInFailure } from "../../core/auth/refusals.js";
 import { CHANGES_MINUTES } from "../../core/auth/sessions.js";
@@ -26,9 +21,6 @@ import { SecretBox } from "../../core/crypto/secret-box.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
-
-const confirmFirst = () =>
-  new GoneException(apiError("CONFIRM_REQUIRED", "Confirm it's you first."));
 
 /** Null for a lookup that failed; a failure that isn't the person's refusal is reported. */
 function reportedAsNull(error: unknown): null {
@@ -343,61 +335,5 @@ export class SignInSettings {
     await this.change(principal, (flow) => this.service.remove(v, flow, "totp", null));
     await this.changed(principal, v, "authenticator.remove");
     await this.endOtherSessions(principal, v);
-  }
-
-  /**
-   * Leaves HashiNet: the person's teams first (refused for the only owner of a business, or the only
-   * admin of HashiNet), then their account at auth, which is deleted and told. What they recorded
-   * stays in the books and the audit log, under their name.
-   */
-  async leave(principal: Principal, v: Visitor) {
-    const held = await this.db.membership.findMany({
-      where: { userId: principal.userId, status: "active", role: { in: ["owner", "admin"] } },
-      include: { business: { select: { name: true } } },
-    });
-    for (const m of held) {
-      const others = await this.db.membership.count({
-        where: {
-          scope: m.scope,
-          businessId: m.businessId,
-          role: m.role,
-          status: "active",
-          id: { not: m.id },
-        },
-      });
-      if (others === 0) {
-        const of = m.business?.name ?? "HashiNet";
-        throw new ConflictException(
-          apiError(
-            "ONLY_OWNER",
-            `You're the only ${m.role === "admin" ? "admin" : "owner"} of ${of}. Make someone else one first.`,
-          ),
-        );
-      }
-    }
-    await this.change(principal, (flow) => this.service.leave(v, flow));
-    await this.db.$transaction(async (tx) => {
-      await tx.membership.updateMany({
-        where: { userId: principal.userId, status: "active" },
-        data: { status: "removed" },
-      });
-      await tx.passkey.deleteMany({ where: { userId: principal.userId } });
-      await tx.user.update({
-        where: { id: principal.userId },
-        data: { hasPassword: false, hasAuthenticator: false, passkeyCount: 0 },
-      });
-      await this.audit.record(
-        principal,
-        {
-          action: "account.leave",
-          category: "auth",
-          businessId: principal.businessId,
-          venueId: null,
-          target: { type: "user", id: principal.userId },
-        },
-        tx,
-      );
-      await tx.session.deleteMany({ where: { userId: principal.userId } });
-    });
   }
 }

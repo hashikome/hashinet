@@ -3,7 +3,7 @@ import type { PrismaClient } from "../../core/database/client.js";
 
 export type TransferResult =
   | { moved: true; from: string; to: string }
-  | { moved: false; why: "no_admin" | "not_on_team" | "already" };
+  | { moved: false; why: "no_admin" | "not_on_team" | "not_active" | "already" };
 
 /**
  * Moves HashiNet's admin role to someone already on its team (a manager or operator, so their sign-in is
@@ -24,8 +24,11 @@ export async function transferAdmin(
   if (current.user.email === email) return { moved: false, why: "already" };
   const next = await db.membership.findFirst({
     where: { scope: "platform", status: "active", user: { email } },
+    include: { user: { select: { state: true } } },
   });
   if (next === null) return { moved: false, why: "not_on_team" };
+  // Never to someone leaving or deactivated: the platform would be left with an admin who can't act.
+  if (next.user.state !== "active") return { moved: false, why: "not_active" };
 
   const audit = new AuditLog(db);
   await db.$transaction(async (tx) => {

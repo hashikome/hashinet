@@ -16,6 +16,7 @@ import { RoutersModule } from "./network/routers/routers.module.js";
 import { AccountModule } from "./people/account/account.module.js";
 import { AccountsModule } from "./people/accounts/accounts.module.js";
 import { InvitationsModule } from "./people/invitations/invitations.module.js";
+import { LifecycleModule } from "./people/lifecycle/lifecycle.module.js";
 import { SignInModule } from "./people/sign-in/sign-in.module.js";
 import { TeamModule } from "./people/team/team.module.js";
 import { BillingModule } from "./platform/billing/billing.module.js";
@@ -58,6 +59,7 @@ export function appModule(
       OnboardingModule,
       TeamModule,
       AccountsModule,
+      LifecycleModule,
       RoutersModule,
       RadiusModule,
       VenuesModule,

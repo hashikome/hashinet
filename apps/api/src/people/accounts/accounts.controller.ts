@@ -1,16 +1,20 @@
 import type { AccountList } from "@hashinet/types";
-import { Controller, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { visitorOf } from "../../core/auth/sessions.js";
 import { idParam } from "../../core/http/id-param.js";
+import { LifecycleService } from "../lifecycle/lifecycle.service.js";
 import { AccountsService } from "./accounts.service.js";
 
 /** Accounts: everyone who signs in to HashiNet, for its admin and managers (prototype `accounts`). */
 @Controller("api/accounts")
 export class AccountsController {
-  constructor(private readonly accounts: AccountsService) {}
+  constructor(
+    private readonly accounts: AccountsService,
+    private readonly lifecycle: LifecycleService,
+  ) {}
 
   @Get()
   @Can("account.read")
@@ -28,5 +32,28 @@ export class AccountsController {
     @Param("id", idParam()) id: string,
   ): Promise<void> {
     await this.accounts.signOut(staff, visitorOf(request), id);
+  }
+
+  /** Deactivate, after Confirm it's you, with a reason: signed out, sign-in refused, deleted in 30 days. */
+  @Post(":id/deactivate")
+  @HttpCode(204)
+  @Can("account.deactivate")
+  async deactivate(
+    @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
+    @Param("id", idParam()) id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    await this.lifecycle.deactivate(staff, visitorOf(request), id, body);
+  }
+
+  @Post(":id/reactivate")
+  @HttpCode(204)
+  @Can("account.deactivate")
+  async reactivate(
+    @CurrentPrincipal() staff: Principal,
+    @Param("id", idParam()) id: string,
+  ): Promise<void> {
+    await this.lifecycle.reactivate(staff, id);
   }
 }

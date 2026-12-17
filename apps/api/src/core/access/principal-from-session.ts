@@ -38,7 +38,8 @@ export async function principalFromSession(
   cookieHeader: string | null,
 ): Promise<Principal | null> {
   const session = await sessionOf(db, cookieHeader);
-  if (!session) return null;
+  // Leaving, deactivated or removed: no principal, so nothing but a leaving person's own page answers.
+  if (!session || session.user.state !== "active") return null;
   const membership = await resolveMembership(db, session);
   if (!membership) return null;
   const signedInWith: SignInMethod = session.signedInWith;

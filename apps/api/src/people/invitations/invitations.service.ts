@@ -13,6 +13,7 @@ import { normalizeTzPhone } from "../../core/phone.js";
 import { copyToBusiness, copyToVenue } from "../../guest/portal/copy-down.js";
 import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing-settings.js";
 import { OnboardingService } from "../../platform/onboarding/onboarding.service.js";
+import { keptByInvitation } from "../lifecycle/lifecycle.service.js";
 import { InvitationSender } from "./invitation-sender.js";
 import { pending } from "./pending.js";
 
@@ -263,6 +264,8 @@ export class InvitationsService {
       data: { acceptedAt: now },
     });
     if (claimed.count === 0) throw invitationGone();
+    // Someone removed who accepts within their 30 days keeps their account (ADR-0020, 3).
+    await keptByInvitation(tx, user.id);
     const invitation = await tx.invitation.findUniqueOrThrow({ where: { id: invitationId } });
     if (startsBusiness(invitation)) {
       if (answers === null) throw invitationGone();

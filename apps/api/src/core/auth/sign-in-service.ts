@@ -173,8 +173,11 @@ export interface SignInService {
   ): Promise<{ uri: string; secret: string }>;
   setupTotpFinish(v: Visitor, flow: string, code: string): Promise<void>;
   remove(v: Visitor, flow: string, method: "passkey" | "totp", id: string | null): Promise<void>;
-  /** Deletes the account, after HashiNet ran its own checks and let the person go. */
-  leave(v: Visitor, flow: string): Promise<void>;
+  /**
+   * Deletes one of HashiNet's people at auth, once HashiNet has deleted its own data of them (ADR-0020):
+   * the same answer for someone already gone. Auth tells them.
+   */
+  removePerson(v: Visitor, sub: string): Promise<void>;
 }
 
 const refusal = z.object({
@@ -335,7 +338,7 @@ export class HttpSignInService implements SignInService {
   async remove(v: Visitor, flow: string, method: "passkey" | "totp", id: string | null) {
     await this.call("remove", v, { flow, method, ...(id ? { id } : {}) }, empty);
   }
-  async leave(v: Visitor, flow: string) {
-    await this.call("account/leave", v, { flow }, empty);
+  async removePerson(v: Visitor, sub: string) {
+    await this.call("people/remove", v, { sub }, empty);
   }
 }

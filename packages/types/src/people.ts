@@ -146,6 +146,16 @@ export interface AccountSeat {
  * One account that signs in to HashiNet, as HashiNet's admin and managers see it on Accounts: where
  * it works and how it signs in, read-only (changing the account is auth's console's).
  */
+/** A person's lifecycle (ADR-0020): every state but active is deleted on its day unless undone. */
+export type PersonState = "active" | "leaving" | "deactivated" | "removed";
+
+/** What a leaving person's one page shows. */
+export interface LeavingState {
+  state: PersonState;
+  /** When their data is deleted; null while active. */
+  deletesAt: Timestamp | null;
+}
+
 export interface AccountRecord {
   id: string;
   name: string;
@@ -161,6 +171,20 @@ export interface AccountRecord {
   authenticator: boolean;
   /** Whether the reader may sign it out of HashiNet: never themselves or someone at or above them. */
   mayBeSignedOut: boolean;
+  state: PersonState;
+  /** When `state` took effect, who set it (null when they left themselves), why (Deactivate's reason),
+   * and where a removal took their last role; all null while active. */
+  stateSince: Timestamp | null;
+  stateBy: string | null;
+  stateReason: string | null;
+  stateFrom: string | null;
+  /** When their data is deleted; null while active. */
+  deletesAt: Timestamp | null;
+  /** Only HashiNet's admin deactivates and reactivates, never themselves, the admin, or a business's
+   * only owner (who is suspended and handed over instead); why not, in a sentence, when it can't. */
+  mayDeactivate: boolean;
+  mayReactivate: boolean;
+  deactivateRefused: string | null;
 }
 
 /** A waiting or lapsed invitation to the address searched for, so support sees it on its way. */

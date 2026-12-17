@@ -462,31 +462,3 @@ describe("Settings › Sign-in and security", () => {
     expect(await ownerProtected(t.db, businessId ?? "")).toBe(true);
   });
 });
-
-describe("leaving HashiNet", () => {
-  test("the only owner can't; someone else leaves, their account deleted and signed out", async () => {
-    const owner = await businessMember(t.db, {
-      email: "neema@example.com",
-      name: "Neema",
-      role: "owner",
-    });
-    const c = browser(api);
-    await enrollAuthenticatorFor(api, c, "neema@example.com");
-    expect(await c.request("POST", "/api/me/sign-in/leave")).toMatchObject({
-      status: 409,
-      body: { code: "ONLY_OWNER" },
-    });
-    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
-    const musa = browser(api);
-    await enrollAuthenticatorFor(api, musa, "musa@example.com");
-    expect((await musa.request("POST", "/api/me/sign-in/leave")).status).toBe(204);
-    expect((await musa.request("GET", "/api/me")).status).toBe(401);
-    expect(api.auth.accountOf("musa@example.com")).toBeNull();
-    expect(
-      await t.db.membership.count({
-        where: { user: { email: "musa@example.com" }, status: "active" },
-      }),
-    ).toBe(0);
-    expect(owner.id).toEqual(expect.any(String));
-  });
-});

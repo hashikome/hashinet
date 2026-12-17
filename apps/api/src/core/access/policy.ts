@@ -97,6 +97,8 @@ const POLICY = {
   // changing an account is auth's console's.
   "account.read": PLATFORM_STAFF,
   "account.sign_out": PLATFORM_STAFF,
+  // Only the admin ends or restores someone's access (ADR-0020, 3).
+  "account.deactivate": ["admin"],
   // A business's own profile, its name, address and logo (ADR-0009, 1): those who reach the whole
   // business read it; its owner alone changes it.
   "business.profile.read": WHOLE_BUSINESS,

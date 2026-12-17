@@ -34,8 +34,16 @@ let a platform admin end someone's access, and nothing undid either.
      in N days", and cancel.
    - **Deactivate**, by the platform admin, on Accounts, ends access only: signed out, sign-in refused,
      data and records kept. Only the platform admin reactivates. It acts on someone else's access, so it
-     asks for Confirm it's you; a platform admin may deactivate another admin.
-   - **After 30 days, either way,** HashiNet deletes the person's own data (their profile, contact
+     asks for Confirm it's you. HashiNet has one admin, never deactivated or removed in the interface:
+     the role moves only at the server, with `platform:transfer-admin` (owner, 18 December 2026).
+   - **Removing someone's last role** ends their access the same way and schedules their deletion too
+     (owner, 18 December 2026; workspace 5f15214). A HashiNet account exists only to work on HashiNet's team
+     or in a business, so this holds for both: HashiNet's team removing a member, and a business's People
+     removing its last member role. The one who removes takes away only the role; HashiNet signs them out,
+     schedules the deletion and emails them its date. Accounts lists them as removed, with who removed them
+     and when they're deleted; an invitation accepted before then keeps the account; the business's records
+     keep their name. Removing a role while another remains only takes that role away.
+   - **After 30 days, in every case,** HashiNet deletes the person's own data (their profile, contact
      details and settings), then calls auth's `people/remove {sub}`, retried until it answers `{}`.
      HashiNet no longer calls `account/leave`; auth's email says HashiNet deleted the account.
 4. **A business is deleted only as a business.** Its owner closes it, or the platform admin suspends it
@@ -47,7 +55,7 @@ let a platform admin end someone's access, and nothing undid either.
 5. **A sole owner can't just go.** While someone is the only owner of a business, they can't leave and
    the platform admin can't deactivate them: ownership first passes to another member, or the business
    is closed. When an owner is gone or abusive, the platform admin suspends the business, then hands it
-   to another member or closes it. The only admin of HashiNet can't leave either.
+   to another member or closes it. HashiNet's admin can't leave either, until the role has moved with `platform:transfer-admin`.
 6. **What changes the account itself stays in auth's console**: resetting a sign-in (a lost
    authenticator) and changing someone's email. HashiNet's support verifies who is asking first,
    with **Verify identity** on Accounts, as Ntumie does (owner, 17 December 2026, reversing the call back of

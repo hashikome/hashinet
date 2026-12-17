@@ -9,6 +9,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -16,12 +17,19 @@ import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { assignableRoles, outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
-import type { Visitor } from "../../core/auth/sign-in-service.js";
+import { requireConfirmed } from "../../core/auth/confirmed.js";
+import {
+  SIGN_IN_SERVICE,
+  type SignInService,
+  type Visitor,
+} from "../../core/auth/sign-in-service.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
+import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
+import { removedIfNoRole } from "../lifecycle/lifecycle.service.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
 
@@ -61,6 +69,7 @@ export class TeamService {
     private readonly audit: AuditLog,
     private readonly sender: InvitationSender,
     private readonly issues: IssuesService,
+    @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
   ) {}
 
   async list(staff: Principal): Promise<TeamList> {
@@ -250,11 +259,26 @@ export class TeamService {
   }
 
   /** Takes someone below the reader off the team: their sessions end, and their history stays. */
-  async remove(staff: Principal, membershipId: string): Promise<void> {
+  async remove(staff: Principal, visitor: Visitor, membershipId: string): Promise<void> {
     const member = await this.manageable(staff, membershipId);
-    await this.db.$transaction(async (tx) => {
+    // Taking someone's last role schedules their account's deletion, so it asks Confirm it's you first.
+    const others = await this.db.membership.count({
+      where: { userId: member.userId, status: "active", id: { not: member.id } },
+    });
+    if (others === 0) await requireConfirmed(this.db, staff.sessionId);
+    const ended = await this.db.$transaction(async (tx) => {
       await tx.membership.update({ where: { id: member.id }, data: { status: "removed" } });
-      await tx.session.deleteMany({ where: { activeMembershipId: member.id } });
+      // Their last role gone, their account is deleted in 30 days unless an invitation keeps it, and
+      // every session they have ends; otherwise only the sessions acting as this role.
+      const from =
+        staff.businessId === null
+          ? "HashiNet's team"
+          : (await tx.business.findUniqueOrThrow({ where: { id: staff.businessId } })).name;
+      const last = others === 0;
+      if (last) await removedIfNoRole(tx, member.userId, staff.userId, from);
+      const where = last ? { userId: member.userId } : { activeMembershipId: member.id };
+      const sessions = await tx.session.findMany({ where, select: { serviceSession: true } });
+      await tx.session.deleteMany({ where });
       // What they held goes back to the team, so nobody waits on someone who has left.
       await this.issues.releaseAllHeldBy(member.id, staff, tx);
       await this.audit.record(
@@ -268,7 +292,9 @@ export class TeamService {
         },
         tx,
       );
+      return sessions.map((s) => s.serviceSession);
     });
+    for (const s of ended) await this.service.signOut(visitor, s).catch(captureFailure);
   }
 
   /**
@@ -310,7 +336,7 @@ export class TeamService {
     if (!outranks(staff.role, member.role)) throw outranked();
     const venues = member.venues.map((v) => v.venueId);
     if (!reaches(staff, venues)) throw outOfReach();
-    return { id: member.id, role: member.role, venueIds: venues };
+    return { id: member.id, userId: member.userId, role: member.role, venueIds: venues };
   }
 
   /** A listed invitation in the reader's workspace, for a role below theirs, within their venues. */

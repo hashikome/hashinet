@@ -68,8 +68,9 @@ export class TeamController {
   @Can("team.manage")
   async remove(
     @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
     @Param("membershipId", idParam()) membershipId: string,
   ) {
-    await this.team.remove(staff, membershipId);
+    await this.team.remove(staff, visitorOf(request), membershipId);
   }
 }

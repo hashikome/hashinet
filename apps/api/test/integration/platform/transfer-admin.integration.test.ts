@@ -63,6 +63,19 @@ describe("platform:transfer-admin", () => {
     expect(await t.db.auditLog.count({ where: { action: "membership.admin_transfer" } })).toBe(0);
   });
 
+  test("refuses someone on the team who is leaving or deactivated", async () => {
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    for (const state of ["leaving", "deactivated"] as const) {
+      const email = `${state}@example.com`;
+      const m = await platformMember(t.db, { email, name: state, role: "manager" });
+      await t.db.user.update({
+        where: { id: m.id },
+        data: { state, stateSince: new Date(), deletesAt: new Date(Date.now() + 86_400_000) },
+      });
+      expect(await transferAdmin(t.db, { email })).toEqual({ moved: false, why: "not_active" });
+    }
+  });
+
   test("says so for the admin themselves, and with no admin points to bootstrap", async () => {
     expect(await transferAdmin(t.db, { email: "x@example.com" })).toEqual({
       moved: false,

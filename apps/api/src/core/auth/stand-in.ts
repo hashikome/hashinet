@@ -687,10 +687,20 @@ export class SignInStandIn implements SignInService, Oidc {
     account.passkeys = account.passkeys.filter((p) => p.id !== id);
   }
 
-  async leave(_v: Visitor, handle: string) {
-    const { account } = this.changeable(handle);
-    this.accounts.delete(account.email);
-    this.flows.delete(handle);
+  /** Tests read who was removed, in order. */
+  readonly removed: string[] = [];
+  /** How many `people/remove` calls fail before one answers, as when auth is down. */
+  failRemovals = 0;
+
+  async removePerson(_v: Visitor, sub: string) {
+    if (!/^\d+$/.test(sub)) refuse("invalid");
+    if (this.failRemovals > 0) {
+      this.failRemovals -= 1;
+      throw new SignInUnavailable("auth is down");
+    }
+    for (const [email, account] of this.accounts)
+      if (account.sub === sub) this.accounts.delete(email);
+    this.removed.push(sub);
   }
 
   // --- Oidc

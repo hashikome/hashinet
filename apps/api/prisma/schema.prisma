@@ -37,6 +37,19 @@ enum MembershipRole {
   @@map("membership_role")
 }
 
+/// A person's lifecycle (ADR-0020).
+enum PersonState {
+  active
+  /// They left: signed out, and within 30 days they can sign in and cancel.
+  leaving
+  /// The platform admin ended their access; only the admin reactivates.
+  deactivated
+  /// Their last role was taken away; an invitation accepted within 30 days keeps the account.
+  removed
+
+  @@map("person_state")
+}
+
 enum MembershipStatus {
   active
   removed
@@ -175,6 +188,23 @@ model User {
   passkeyCount     Int      @default(0) @map("passkey_count")
   /// When they last signed in to HashiNet; Accounts reads it with their sessions' renewals.
   lastSignedInAt   DateTime? @map("last_signed_in_at") @db.Timestamptz(3)
+  /// Where they are in their lifecycle (ADR-0020): every state but active is deleted on `deletesAt`
+  /// unless it's undone first (Cancel deletion, Reactivate, or an invitation accepted).
+  state            PersonState @default(active)
+  /// When `state` took effect; null while active.
+  stateSince       DateTime? @map("state_since") @db.Timestamptz(3)
+  /// Who set it: null when they left themselves, or for a removal from before this was recorded.
+  stateByUserId    String?   @map("state_by_user_id") @db.Uuid
+  /// Why, as the platform admin typed it on Deactivate; null otherwise.
+  stateReason      String?   @map("state_reason") @db.VarChar(200)
+  /// Where a removal took their last role: HashiNet's team, or a business's name, kept for Accounts.
+  stateFrom        String?   @map("state_from") @db.VarChar(160)
+  /// When their own data is deleted; null while active.
+  deletesAt        DateTime? @map("deletes_at") @db.Timestamptz(3)
+  /// When their own data was deleted (their name stays on records); auth is then asked to delete the
+  /// account until it answers, recorded in `removedFromAuthAt`.
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  removedFromAuthAt DateTime? @map("removed_from_auth_at") @db.Timestamptz(3)
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -192,11 +192,4 @@ export class SignInSettingsController {
   async authenticatorRemove(@CurrentPrincipal() p: Principal, @Req() r: Request) {
     await this.settings.authenticatorRemove(p, visitorOf(r));
   }
-
-  /** Leaves HashiNet: the account is deleted, and this session ends with it. */
-  @Post("leave")
-  @HttpCode(204)
-  async leave(@CurrentPrincipal() p: Principal, @Req() r: Request) {
-    await this.settings.leave(p, visitorOf(r));
-  }
 }

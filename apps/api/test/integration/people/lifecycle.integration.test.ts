@@ -1,0 +1,318 @@
+import { describe, expect, test } from "bun:test";
+import type { AccountList, LeavingState } from "@hashinet/types";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
+import { useTestDatabase } from "../harness.js";
+import { businessMember, platformMember, testBusinessId } from "../people.js";
+
+const t = useTestDatabase();
+const api = useApi();
+
+const DAY = 86_400_000;
+
+/** Someone signed in with an authenticator app, so Confirm it's you is fresh for 10 minutes. */
+async function confirmed(email: string): Promise<Client> {
+  const c = browser(api);
+  await enrollAuthenticatorFor(api, c, email);
+  return c;
+}
+
+const userOf = (email: string) => t.db.user.findUniqueOrThrow({ where: { email } });
+const within = (at: Date | null, ms: number) =>
+  at !== null && Math.abs(at.getTime() - (Date.now() + ms)) < 60_000;
+
+describe("leaving HashiNet", () => {
+  test("takes Confirm it's you; signs out; the account stays 30 days, and signing in again only offers to cancel", async () => {
+    await businessMember(t.db, { email: "musa@example.com", name: "Musa", role: "venue_operator" });
+    const withPassword = browser(api);
+    expect((await signIn(api, withPassword, "musa@example.com")).status).toBe(200);
+    expect(await withPassword.request("POST", "/api/me/leave")).toMatchObject({
+      status: 410,
+      body: { code: "CONFIRM_REQUIRED" },
+    });
+
+    const musa = await confirmed("musa@example.com");
+    expect((await musa.request("POST", "/api/me/leave")).status).toBe(204);
+    expect((await musa.request("GET", "/api/me")).status).toBe(401);
+    expect((await withPassword.request("GET", "/api/me")).status).toBe(401);
+    const left = await userOf("musa@example.com");
+    expect(left.state).toBe("leaving");
+    expect(within(left.deletesAt, 30 * DAY)).toBe(true);
+    // Nothing is deleted yet: the role and the account at auth stay for the 30 days.
+    expect(await t.db.membership.count({ where: { userId: left.id, status: "active" } })).toBe(1);
+    expect(api.auth.accountOf("musa@example.com")).not.toBeNull();
+
+    const back = browser(api);
+    expect(await signIn(api, back, "musa@example.com")).toMatchObject({
+      status: 200,
+      body: { goTo: "/leaving" },
+    });
+    expect((await back.request("GET", "/api/me")).status).toBe(401);
+    expect((await back.request("GET", "/api/me/leaving")).body as LeavingState).toMatchObject({
+      state: "leaving",
+      deletesAt: left.deletesAt?.toISOString(),
+    });
+    expect((await back.request("POST", "/api/me/leaving/cancel")).status).toBe(204);
+    expect((await back.request("GET", "/api/me")).body).toMatchObject({
+      active: { role: "venue_operator" },
+    });
+    expect((await userOf("musa@example.com")).deletesAt).toBeNull();
+    const actions = (await t.db.auditLog.findMany({ orderBy: { createdAt: "asc" } })).map(
+      (a) => a.action,
+    );
+    expect(actions).toEqual(expect.arrayContaining(["account.leave", "account.leave_cancel"]));
+  });
+
+  test("a business's only owner and HashiNet's admin can't leave", async () => {
+    await businessMember(t.db, { email: "neema@example.com", name: "Neema", role: "owner" });
+    const neema = await confirmed("neema@example.com");
+    expect(await neema.request("POST", "/api/me/leave")).toMatchObject({
+      status: 409,
+      body: { code: "ONLY_OWNER", message: expect.stringContaining("hand it to another member") },
+    });
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    const admin = await confirmed("admin@example.com");
+    expect(await admin.request("POST", "/api/me/leave")).toMatchObject({
+      status: 409,
+      body: { code: "ONLY_OWNER", message: expect.stringContaining("at the server") },
+    });
+    expect(await t.db.user.count({ where: { state: { not: "active" } } })).toBe(0);
+  });
+});
+
+describe("deactivating an account", () => {
+  test("only the admin, with a reason and Confirm it's you; signed out and refused; reactivated as they were", async () => {
+    await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
+    const admin = await confirmed("admin@example.com");
+    await platformMember(t.db, { email: "manager@example.com", name: "Daudi", role: "manager" });
+    const manager = await confirmed("manager@example.com");
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "venue_operator",
+    });
+    const musaIn = browser(api);
+    expect((await signIn(api, musaIn, "musa@example.com")).status).toBe(200);
+    const path = `/api/accounts/${musa.id}`;
+
+    expect((await manager.request("POST", `${path}/deactivate`, { reason: "x" })).status).toBe(403);
+    expect((await admin.request("POST", `${path}/deactivate`, { reason: " " })).status).toBe(400);
+    expect(
+      (await admin.request("POST", `${path}/deactivate`, { reason: "Shared his sign-in" })).status,
+    ).toBe(204);
+    expect((await musaIn.request("GET", "/api/me")).status).toBe(401);
+    expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
+      status: 403,
+      body: { problem: "deactivated" },
+    });
+
+    const listed = (await admin.request("GET", "/api/accounts")).body as AccountList;
+    const row = listed.accounts.find((a) => a.email === "musa@example.com");
+    expect(row).toMatchObject({
+      state: "deactivated",
+      stateBy: "Paul",
+      stateReason: "Shared his sign-in",
+      mayReactivate: true,
+      mayDeactivate: false,
+      mayBeSignedOut: false,
+    });
+    expect(within(row?.deletesAt ? new Date(row.deletesAt) : null, 30 * DAY)).toBe(true);
+
+    expect((await admin.request("POST", `${path}/reactivate`)).status).toBe(204);
+    expect((await signIn(api, browser(api), "musa@example.com")).status).toBe(200);
+    expect((await userOf("musa@example.com")).state).toBe("active");
+  });
+
+  test("a business can't undo it: removing and inviting them leaves them deactivated, the invitation unused", async () => {
+    await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
+    const admin = await confirmed("admin@example.com");
+    const businessId = await testBusinessId(t.db, "Zuhura Café");
+    await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+      businessId,
+    });
+    const neema = await confirmed("neema@example.com");
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "venue_operator",
+      businessId,
+    });
+    await signIn(api, browser(api), "musa@example.com");
+    expect(
+      (await admin.request("POST", `/api/accounts/${musa.id}/deactivate`, { reason: "Fraud" }))
+        .status,
+    ).toBe(204);
+    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(204);
+    expect((await userOf("musa@example.com")).state).toBe("deactivated");
+    expect(
+      (
+        await neema.request("POST", "/api/team/invitations", {
+          email: "musa@example.com",
+          role: "business_manager",
+        })
+      ).status,
+    ).toBe(201);
+    expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
+      status: 403,
+      body: { problem: "deactivated" },
+    });
+    expect(
+      await t.db.invitation.count({ where: { email: "musa@example.com", acceptedAt: null } }),
+    ).toBe(1);
+
+    // Reactivated with no role left, they're removed on the same day, so an invitation keeps them.
+    const before = await userOf("musa@example.com");
+    expect((await admin.request("POST", `/api/accounts/${musa.id}/reactivate`)).status).toBe(204);
+    expect(await userOf("musa@example.com")).toMatchObject({
+      state: "removed",
+      deletesAt: before.deletesAt,
+    });
+  });
+
+  test("never the admin's own account, nor a business's only owner, and the list says why", async () => {
+    const paul = await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
+    const admin = await confirmed("admin@example.com");
+    const owner = await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+      businessId: await testBusinessId(t.db, "Zuhura Café"),
+    });
+    expect(
+      (await admin.request("POST", `/api/accounts/${paul.id}/deactivate`, { reason: "x" })).status,
+    ).toBe(403);
+    expect(
+      await admin.request("POST", `/api/accounts/${owner.id}/deactivate`, { reason: "x" }),
+    ).toMatchObject({ status: 409, body: { code: "ONLY_OWNER" } });
+    const listed = (await admin.request("GET", "/api/accounts")).body as AccountList;
+    expect(listed.accounts.find((a) => a.email === "neema@example.com")).toMatchObject({
+      mayDeactivate: false,
+      deactivateRefused: expect.stringContaining("only owner of Zuhura Café"),
+    });
+  });
+});
+
+describe("removing someone's last role", () => {
+  test("takes Confirm it's you, schedules their deletion, and an invitation accepted in time keeps the account", async () => {
+    const businessId = await testBusinessId(t.db, "Zuhura Café");
+    await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+      businessId,
+    });
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "venue_operator",
+      businessId,
+    });
+    const withPassword = browser(api);
+    expect((await signIn(api, withPassword, "neema@example.com")).status).toBe(200);
+    expect(await withPassword.request("DELETE", `/api/team/${musa.membershipId}`)).toMatchObject({
+      status: 410,
+      body: { code: "CONFIRM_REQUIRED" },
+    });
+
+    const neema = await confirmed("neema@example.com");
+    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(204);
+    const removed = await userOf("musa@example.com");
+    expect(removed).toMatchObject({ state: "removed", stateFrom: "Zuhura Café" });
+    expect(within(removed.deletesAt, 30 * DAY)).toBe(true);
+    expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
+      status: 403,
+      body: { problem: "removed" },
+    });
+
+    expect(
+      (
+        await neema.request("POST", "/api/team/invitations", {
+          email: "musa@example.com",
+          role: "business_manager",
+        })
+      ).status,
+    ).toBe(201);
+    const back = browser(api);
+    expect(await signIn(api, back, "musa@example.com")).toMatchObject({
+      status: 200,
+      body: { goTo: "/invite" },
+    });
+    const [waiting] = (await back.request("GET", "/api/invitations/mine")).body as { id: string }[];
+    expect(
+      (
+        await back.request("POST", `/api/invitations/${waiting?.id}/accept`, {
+          givenName: "Musa",
+          familyName: "A",
+        })
+      ).status,
+    ).toBe(200);
+    expect(await userOf("musa@example.com")).toMatchObject({ state: "active", deletesAt: null });
+  });
+
+  test("someone with another role stays active; the last platform role taken is a removal too", async () => {
+    const zuhura = await testBusinessId(t.db, "Zuhura Café");
+    const other = await testBusinessId(t.db, "Bahari Lodge");
+    await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+      businessId: zuhura,
+    });
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "venue_operator",
+      businessId: zuhura,
+    });
+    await t.db.membership.create({
+      data: { userId: musa.id, scope: "business", businessId: other, role: "venue_operator" },
+    });
+    const neema = await confirmed("neema@example.com");
+    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(204);
+    expect((await userOf("musa@example.com")).state).toBe("active");
+
+    // Platform team: the last role taken from someone who only had that one.
+    await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
+    const admin = await confirmed("admin@example.com");
+    const hamisi = await platformMember(t.db, {
+      email: "hamisi@example.com",
+      name: "Hamisi",
+      role: "operator",
+    });
+    expect((await admin.request("DELETE", `/api/team/${hamisi.membershipId}`)).status).toBe(204);
+    expect(await userOf("hamisi@example.com")).toMatchObject({
+      state: "removed",
+      stateFrom: "HashiNet's team",
+    });
+  });
+});
+
+describe("the migration's backfill", () => {
+  test("someone who lost their last role before this shipped is removed from that day", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync(
+      new URL(
+        "../../../prisma/migrations/20261217234323_people_lifecycle/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const backfill = sql.slice(sql.indexOf("WITH last AS"));
+    const gone = await platformMember(t.db, { email: "gone@example.com", name: "Gone" });
+    const kept = await platformMember(t.db, { email: "kept@example.com", name: "Kept" });
+    const at = new Date(Date.now() - 3 * DAY);
+    await t.db.membership.update({
+      where: { id: gone.membershipId },
+      data: { status: "removed", updatedAt: at },
+    });
+    await t.db.$executeRawUnsafe(backfill);
+    const user = await userOf("gone@example.com");
+    expect(user).toMatchObject({ state: "removed", stateFrom: "HashiNet's team" });
+    expect(user.stateSince?.getTime()).toBe(at.getTime());
+    expect(user.deletesAt?.getTime()).toBe(at.getTime() + 30 * DAY);
+    expect((await userOf("kept@example.com")).state).toBe("active");
+    expect(kept.id).toEqual(expect.any(String));
+  });
+});

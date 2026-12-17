@@ -34,6 +34,7 @@ try {
     const why = {
       no_admin: "HashiNet has no admin: invite one with platform:bootstrap-admin.",
       not_on_team: `${email} isn't on HashiNet's team: invite them from Team first.`,
+      not_active: `${email} is leaving or deactivated: they can't take the role until they're active again.`,
       already: `${email} is HashiNet's admin already.`,
     }[result.why];
     process.stderr.write(`${why} Nothing changed.\n`);

@@ -22,6 +22,10 @@ export const CALLBACK_PROBLEMS: Record<string, string> = {
   "no-access":
     "This account isn't on a HashiNet team any more. Ask whoever invited you to invite you again.",
   invitation: "That invitation was withdrawn or replaced while you set up. Ask for a new one.",
+  deactivated:
+    "HashiNet's team has deactivated your account. If you think that's a mistake, contact support.",
+  removed:
+    "This account isn't on a HashiNet team any more, and it's deleted 30 days after it was taken off. To keep it, ask whoever invited you to invite you again before then.",
 };
 
 /** A refused step, in the person's words (the API words each of auth's refusals). */

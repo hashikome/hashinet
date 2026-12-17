@@ -6,6 +6,7 @@ import {
   VENUE_ROLES,
 } from "@hashinet/types";
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { allows } from "../../core/access/policy.js";
 import type { Principal } from "../../core/access/principal.js";
 import { outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
@@ -18,14 +19,16 @@ import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import { listed } from "../invitations/invitations.service.js";
+import { soleHolder } from "../lifecycle/lifecycle.service.js";
 
 const isVenueRole = (role: MembershipRole) => (VENUE_ROLES as readonly string[]).includes(role);
 
 /**
  * Accounts (prototype `accounts`): everyone who signs in to HashiNet, for its admin and managers to
  * find a person and see where they work and how they sign in. Read from HashiNet's own records (its
- * memberships, and the ways in auth last reported); changing the account itself is auth's console's,
- * so the one action here is HashiNet's own: ending someone's HashiNet sessions.
+ * memberships, and the ways in auth last reported), including those leaving, deactivated or removed
+ * until their data is deleted. Its actions are HashiNet's own: ending someone's sessions, and (the admin
+ * only) Deactivate and Reactivate; their sign-in itself is changed through the sign-in service.
  */
 @Injectable()
 export class AccountsService {
@@ -37,7 +40,11 @@ export class AccountsService {
 
   async list(staff: Principal): Promise<AccountList> {
     const users = await this.db.user.findMany({
-      where: { memberships: { some: { status: "active" } } },
+      // Anyone with a role, and anyone leaving, deactivated or removed until their data is deleted.
+      where: {
+        deletedAt: null,
+        OR: [{ memberships: { some: { status: "active" } } }, { state: { not: "active" } }],
+      },
       orderBy: { name: "asc" },
       include: {
         memberships: {
@@ -50,6 +57,25 @@ export class AccountsService {
         sessions: { select: { updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 1 },
       },
     });
+    const setters = await this.db.user.findMany({
+      where: { id: { in: users.flatMap((u) => (u.stateByUserId ? [u.stateByUserId] : [])) } },
+      select: { id: true, name: true },
+    });
+    const mayDeactivate = allows(staff.role, "account.deactivate");
+    const refusals = new Map<string, string>();
+    if (mayDeactivate) {
+      for (const u of users) {
+        if (u.state !== "active" || u.id === staff.userId) continue;
+        const sole = await soleHolder(this.db, u.id);
+        if (sole)
+          refusals.set(
+            u.id,
+            sole.role === "admin"
+              ? "HashiNet's admin isn't deactivated here: the role moves only at the server."
+              : `${u.name} is the only owner of ${sole.of}. Suspend ${sole.of} on its page, then hand it to another member or close it.`,
+          );
+      }
+    }
     const accounts = users.map((u): AccountRecord => {
       const team = u.memberships.find((m) => m.scope === "platform")?.role ?? null;
       const lastSession = u.sessions[0]?.updatedAt ?? null;
@@ -77,7 +103,17 @@ export class AccountsService {
         password: u.hasPassword,
         passkeys: u.passkeyCount,
         authenticator: u.hasAuthenticator,
-        mayBeSignedOut: mayReach(staff, u.id, team),
+        mayBeSignedOut: u.state === "active" && mayReach(staff, u.id, team),
+        state: u.state,
+        stateSince: u.stateSince?.toISOString() ?? null,
+        stateBy: setters.find((s) => s.id === u.stateByUserId)?.name ?? null,
+        stateReason: u.stateReason,
+        stateFrom: u.stateFrom,
+        deletesAt: u.deletesAt?.toISOString() ?? null,
+        mayDeactivate:
+          mayDeactivate && u.state === "active" && u.id !== staff.userId && !refusals.has(u.id),
+        mayReactivate: mayDeactivate && u.state === "deactivated",
+        deactivateRefused: refusals.get(u.id) ?? null,
       };
     });
     const known = new Set(accounts.map((a) => a.email));

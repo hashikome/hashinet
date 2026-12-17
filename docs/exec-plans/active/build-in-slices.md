@@ -744,7 +744,29 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     business saying when it is deleted; Verify identity on Accounts (ADR-0020, 6). Owner approves before
     anything is built. Built 17 December 2026 (prototype AMENDMENTS "The people's lifecycle" and "Verify
     identity"; `#musa-leaving`, `#musa-deactivated`, Accounts, `checks/lifecycle.journey.mjs`,
-    `checks/verify-identity.journey.mjs`); waiting for the owner's walk.
+    `checks/verify-identity.journey.mjs`); waiting for the owner's walk. 18 December: removing someone's
+    last role schedules their deletion too (ADR-0020, 3; `checks/remove-last-role.journey.mjs`), after
+    admin@hashikome.com, removed from HashiNet's team, stayed in auth with no way in. Approved 18 December
+    2026 without a walk-through ("build what is in the prototypes, I was checking them along the way … I
+    have seen the screens and workflows I need to see"), after a per-role review of five independent
+    reviewers whose fixes are in AMENDMENTS ("the per-role review, and its fixes").
+  - Build milestones, on the local branch `lifecycle-build`:
+    1. A person's state (active, leaving, deactivated, removed, since when, by whom, why): Leave and
+       Cancel deletion; Deactivate and Reactivate; Remove of a last role scheduling deletion, an accepted
+       invitation keeping the account; the sign-in callback giving a leaving person only the cancel page
+       and refusing a deactivated or removed one; `platform:transfer-admin` refusing such a target; people
+       who lost their last role before this ship (admin@hashikome.com) counted from that removal. Built
+       18 December 2026. A removal never undoes Deactivate (only the admin does); someone leaving whose
+       last role is taken is removed on the day they already had; Reactivate with no role left is removed
+       on the same day; a deactivated sign-in is refused before any invitation is used.
+    2. The daily deletion job and auth's `people/remove` (live since auth-58634e6): their own data
+       deleted, their name kept on records, auth called until it answers `{}`. With it, HashiNet's emails:
+       the removed person's deletion date, sent at the removal (the prototype's toast promises it), and a
+       held platform issue released when its holder leaves or is deactivated, as a removal does.
+    3. Closing a business (owner, Settings) and archiving it (admin), restoring it, handing a suspended
+       business to another member; a closed business's team refused.
+    4. Verify identity.
+    5. The web for all of it, on the approved prototype.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
     person's sessions and keep their memberships and records, so Cancel and Reactivate restore them;
     Deactivate takes Confirm it's you and may act on another admin; both refused for a sole owner of a
@@ -764,6 +786,17 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [ ] Web on the approved prototype; reviewed at 390px first; finish-work; released and accepted live.
   - Point 6 of ADR-0020: a lost authenticator or a changed email is done in auth's console, after
     Verify identity (17 December 2026).
+
+- [ ] The platform's Finance and the menus (Paul, 17 and 18 December 2026; prototype AMENDMENTS "buttons
+  stop greying … the platform's Finance" and "Audit log on its own in every menu; every table uses its
+  width"): Finance holds Billing and Costs (HashiNet's own costs, recorded by the admin and managers); Audit
+  log stands alone at the end of every menu; in a table only the name column wraps from 1400px; a
+  leaving, deactivated or removed person is marked in one word.
+  - [ ] Built after the people's lifecycle, on `lifecycle-build`; `bun run verify`; reviewed at 390px first.
+- [ ] The business's books (prototype AMENDMENTS of 8 December: Financial, Cash and loans, Bills to pay,
+  money accounts, statement checks, the accountant's role). In the prototype, approved with the rest on 18
+  December 2026, and not yet planned: it needs its own ExecPlan section (schema, the accountant's role in
+  ADR-0011's model, the API, the web) before it's built.
 
 - [ ] Buttons stop greying to block a form (Paul, 17 December 2026, every product; workspace
   design-taste.md 8c6cc35; redesign-admin Decision Log). It runs across every slice already built, so it goes

@@ -40,7 +40,13 @@ import {
 import { pending } from "../invitations/pending.js";
 
 /** Why a callback didn't sign anyone in, as the sign-in page words it. */
-type CallbackProblem = "expired" | "unavailable" | "no-access" | "invitation";
+type CallbackProblem =
+  | "expired"
+  | "unavailable"
+  | "no-access"
+  | "invitation"
+  | "deactivated"
+  | "removed";
 
 export type Finished =
   | { kind: "refused"; problem: CallbackProblem }
@@ -204,13 +210,17 @@ export class SignIn {
     const fresh = signedInWith !== "password" || attempt.purpose === "invitation";
     const serviceSession = attempt.serviceSession;
 
-    let outcome: {
-      token: string;
-      maxAgeSeconds: number;
-      waiting: number;
-      members: number;
-      ended: string[];
-    } | null;
+    let outcome:
+      | {
+          token: string;
+          maxAgeSeconds: number;
+          waiting: number;
+          members: number;
+          ended: string[];
+          leaving: boolean;
+        }
+      | { refused: "deactivated" | "removed" }
+      | null;
     try {
       outcome = await this.db.$transaction(async (tx) => {
         const known =
@@ -240,6 +250,8 @@ export class SignIn {
                 ...facts,
               },
             });
+        // A deactivated person is refused before anything is accepted: no invitation of theirs is used up.
+        if (user.state === "deactivated") return { refused: "deactivated" as const };
         if (attempt.invitationId !== null) {
           const business = answers?.business ? businessAnswers.parse(answers) : null;
           await this.invitations.accept(tx, attempt.invitationId, user, business);
@@ -258,10 +270,17 @@ export class SignIn {
             data: { lastUsedAt: now },
           });
         }
+        // A removed person's sign-in is refused with no invitation to accept; a leaving person signs in to
+        // only the page that cancels it (ADR-0020). Read again: an accepted invitation keeps the account.
+        const { state } = await tx.user.findUniqueOrThrow({
+          where: { id: user.id },
+          select: { state: true },
+        });
         const members = await tx.membership.count({ where: { userId: user.id, status: "active" } });
         const waiting = await tx.invitation.count({
           where: { email: user.email, ...pending(now) },
         });
+        if (state === "removed" && waiting === 0) return { refused: state };
         if (members === 0 && waiting === 0) return null;
         // A reset password ends every session the person had, as a stolen one might be among them.
         const ended =
@@ -283,7 +302,13 @@ export class SignIn {
           ip: visitor.ip,
           agent: visitor.agent,
         });
-        return { ...started, waiting, members, ended: ended.map((e) => e.serviceSession) };
+        return {
+          ...started,
+          waiting,
+          members,
+          ended: ended.map((e) => e.serviceSession),
+          leaving: state === "leaving",
+        };
       });
     } catch (error) {
       // The invitation was used, revoked or replaced while the person set up their way in.
@@ -298,9 +323,9 @@ export class SignIn {
       }
       throw error;
     }
-    if (outcome === null) {
+    if (outcome === null || "refused" in outcome) {
       await this.endServiceSession(request, serviceSession);
-      return { kind: "refused", problem: "no-access" };
+      return { kind: "refused", problem: outcome === null ? "no-access" : outcome.refused };
     }
     for (const ended of outcome.ended) await this.endServiceSession(request, ended);
     // Someone with no team yet goes to the invitations waiting for them.
@@ -308,7 +333,11 @@ export class SignIn {
       kind: "signed-in",
       token: outcome.token,
       maxAgeSeconds: outcome.maxAgeSeconds,
-      goTo: outcome.members === 0 ? "/invite" : (attempt.next ?? "/"),
+      goTo: outcome.leaving
+        ? "/leaving"
+        : outcome.members === 0
+          ? "/invite"
+          : (attempt.next ?? "/"),
     };
   }
 

@@ -718,15 +718,15 @@ function Change({
   return (
     <>
       <p className="muted">
-        Your account and sign-in are deleted, and you leave every team. What you recorded stays in
-        its books and audit log, under your name.
+        You're signed out, and your account and details are deleted in 30 days; until then, sign in
+        to cancel. What you recorded keeps your name.
       </p>
       {failure}
       {actions(
         "Leave HashiNet",
         () =>
           run(async () => {
-            await api.post(`${SETTINGS}/leave`);
+            await api.post("/api/me/leave");
             window.location.assign("/sign-in");
           }),
         true,

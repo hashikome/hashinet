@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- People are no longer deleted at once (ADR-0020). Leave HashiNet takes Confirm it's you, signs the person
+  out and deletes their account 30 days later; signing in before then opens only the page to cancel.
+  HashiNet's admin deactivates someone in Accounts, with a reason and Confirm it's you: signed out, sign-in
+  refused, deleted 30 days later unless reactivated. Never the admin, nor a business's only owner, whose
+  row says what to do instead. Taking away someone's last role, on HashiNet's team or in a business, takes
+  Confirm it's you and schedules their deletion the same way; an invitation accepted before then keeps the
+  account. Accounts lists everyone in these states, with since when, by whom and why. People who lost
+  their last role before this are counted from that day. `platform:transfer-admin` refuses someone
+  leaving or deactivated.
 - The first admin is invited with `platform:bootstrap-admin <email>` (it was `platform:bootstrap --email`),
   and `platform:transfer-admin <email>` moves the admin role at a terminal, after the address is typed
   again, to someone already on HashiNet's team. The old admin becomes a manager and their sessions end; the
