@@ -88,6 +88,6 @@ HashiNet has one real person signing in, its owner (14 December 2026): nothing n
   support inbox; they don't count against HashiNet's own daily email share.
 - HashiNet depends on auth's service being up to sign anyone in; a signed-in session keeps working
   without it until it expires.
-- A lost authenticator, or a change of email, is made in auth's console; HashiNet's support only verifies
-  who is asking first, its own way, with no screen for it (owner, 15 and 17 December 2026; ADR-0020).
+- A lost authenticator, or a change of email, is made in auth's console; HashiNet's support verifies who
+  is asking first, with Verify identity on Accounts (owner, 17 December 2026; ADR-0020).
 - Leaving or being deactivated, and the deletion 30 days later, are HashiNet's (ADR-0020).

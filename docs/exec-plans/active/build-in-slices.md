@@ -741,9 +741,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     deleted; the refused sign-in's words; a sole owner's Leave, and Deactivate on one, refused with
     "hand the business to another member or close it"; a deactivated person's name marked in the books
     and the Audit log; the platform admin handing a suspended business to another member; a closed
-    business saying when it is deleted. Owner approves before anything is built. Built 17 December 2026
-    (prototype AMENDMENTS "The people's lifecycle"; `#musa-leaving`, `#musa-deactivated`, Accounts,
-    `checks/lifecycle.journey.mjs`); waiting for the owner's walk.
+    business saying when it is deleted; Verify identity on Accounts (ADR-0020, 6). Owner approves before
+    anything is built. Built 17 December 2026 (prototype AMENDMENTS "The people's lifecycle" and "Verify
+    identity"; `#musa-leaving`, `#musa-deactivated`, Accounts, `checks/lifecycle.journey.mjs`,
+    `checks/verify-identity.journey.mjs`); waiting for the owner's walk.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
     person's sessions and keep their memberships and records, so Cancel and Reactivate restore them;
     Deactivate takes Confirm it's you and may act on another admin; both refused for a sole owner of a
@@ -756,10 +757,13 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     them. Integration tests: Leave then Cancel, Deactivate then Reactivate, a deactivated sign-in
     refused, a sole owner refused, the books still naming a deleted person, the job deleting and
     retrying auth, a closed business deleted at 30 days and restorable before, its invoices and payments kept as issued and
-    deleted when retention ends.
+    deleted when retention ends. Verify identity: the platform admin and managers, never on themselves
+    or anyone at or above them; the API compares the typed answers with the account's businesses and
+    answers a count only, the facts never reaching the web; 3 a day per account; audited. Its tests: a
+    count with no facts in it, two needed, the fourth check refused, a manager allowed and an operator not.
   - [ ] Web on the approved prototype; reviewed at 390px first; finish-work; released and accepted live.
-  - Point 6 of ADR-0020 (a lost authenticator, a changed email) is already met: support is auth's
-    console, and HashiNet's support verifies a caller its own way, with no screen (15 December 2026).
+  - Point 6 of ADR-0020: a lost authenticator or a changed email is done in auth's console, after
+    Verify identity (17 December 2026).
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on

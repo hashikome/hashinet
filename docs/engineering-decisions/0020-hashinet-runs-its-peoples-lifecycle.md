@@ -49,9 +49,14 @@ let a platform admin end someone's access, and nothing undid either.
    is closed. When an owner is gone or abusive, the platform admin suspends the business, then hands it
    to another member or closes it. The only admin of HashiNet can't leave either.
 6. **What changes the account itself stays in auth's console**: resetting a sign-in (a lost
-   authenticator) and changing someone's email. HashiNet's support only verifies who is asking first,
-   its own way (a call back to the number on file, owner, 15 December 2026); HashiNet has no screen for
-   it.
+   authenticator) and changing someone's email. HashiNet's support verifies who is asking first,
+   with **Verify identity** on Accounts, as Ntumie does (owner, 17 December 2026, reversing the call back of
+   15 December): the caller writes to support with three answers (their business or one of its venues,
+   their business's last payment to HashiNet, the last 3 digits of the number it pays from; the facts
+   settled on 14 December), the platform admin or a manager types them, and the API answers only how many
+   matched, never the records. Two must match; 3 checks per account a day, each audited. Someone with fewer
+   than two of these on record (HashiNet's own team, a business that hasn't paid yet) is confirmed in
+   person or by a call back.
 
 Why: a stolen session, an admin's included, must not be able to wipe an account or a business at once.
 

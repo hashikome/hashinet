@@ -398,6 +398,15 @@ and are built by [business-scopes.md](business-scopes.md); branding from
   Rationale: the overview was doing the glance and the analysis at once, and repeated Live sessions.
   Date/Author: 2026-11-03 / Paul and Claude
 
+- Decision: Accounts gains Verify identity, as Ntumie's (owner, 17 December 2026: "add identity
+  verification like we did in ntumie, with the recovery questions we settled for hashinet"; ADR-0020, 6).
+  One button between Sign out of HashiNet and Deactivate, for the platform admin and managers; a popup
+  asks "Is this <name>?" and takes the three answers the caller wrote to support (their business or a
+  venue, the last payment to HashiNet, the last 3 digits of the number it pays from). The result is a
+  count only ("2 of 3 matched: enough to reset their sign-in in auth's console"); 3 checks a day, each in
+  the Audit log; one hint line under the buttons says the last check and the checks left. It replaces the
+  read-only "To confirm it's them" section dropped on 15 December as in the way. The person's Lost your
+  app email to support now lists the three questions.
 - Decision: each product runs its own people's lifecycle (owner, 17 December 2026; ADR-0020). Account and
   security's Leave HashiNet no longer deletes at once: it signs the person out, and for 30 days their
   sign-in reaches only "Your account is scheduled for deletion in N days" with Cancel deletion. Accounts

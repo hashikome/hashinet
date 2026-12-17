@@ -66,7 +66,8 @@ to `hashinet.app`. Everyone, the owner included, starts fresh: there is nobody e
   the current code twice (Confirm it's you, then the switch).
 - [x] (2026-12-15) Dropped: platform staff's account view showing what auth's support checks for a lost
   authenticator. Prototyped on Accounts, then the owner: "do we really need it here now that I look at
-  it? I think it's in the way". Support confirms a caller its own way (a call back to the number on file).
+  it? I think it's in the way". Support confirms a caller its own way (a call back to the number on file). Reversed 17 December 2026:
+  the same facts come back as Verify identity on Accounts, typed and counted, never shown (ADR-0020, 6).
 - [x] (2026-12-14) Rehearsed locally against a local auth (Zitadel v4.20.6 and `auth-signin`, auth's
   `deploy/dev`, branch `hashinet-signin` 1626cf1ea), in a browser with a virtual authenticator: the
   platform admin invited by `platform:bootstrap` and accepted from auth's email; a password sign-in kept
