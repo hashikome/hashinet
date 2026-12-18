@@ -70,7 +70,6 @@ class BusinessLifecycle {
   /** Its owner closes it, from Settings, typing its name. */
   async close(owner: Principal, body: unknown): Promise<void> {
     const { name } = parseInput(typedName, body);
-    await requireConfirmed(this.db, owner.sessionId);
     if (owner.businessId === null) throw notFound();
     await this.shut(owner, owner.businessId, name, null, "business.close");
   }
@@ -78,7 +77,6 @@ class BusinessLifecycle {
   /** HashiNet's admin archives it, with a reason, typing its name. */
   async archive(admin: Principal, businessId: string, body: unknown): Promise<void> {
     const { name, reason } = parseInput(archiveInput, body);
-    await requireConfirmed(this.db, admin.sessionId);
     await this.shut(admin, businessId, name, reason, "business.archive");
   }
 
@@ -205,7 +203,9 @@ class BusinessLifecycle {
     if (b === null) throw notFound();
     if (b.status === "closed")
       throw new ConflictException(apiError("CLOSED", `${b.name} is already closed.`));
+    // A mistyped name is said first: Confirm it's you is asked only for what would go through.
     confirmName(typed, b.name);
+    await requireConfirmed(this.db, actor.sessionId);
     const now = new Date();
     const online = await this.db.$transaction(async (tx: Tx) => {
       await tx.business.update({

@@ -3,9 +3,11 @@
 import { type BusinessProfile, REGIONS, type Region } from "@hashinet/types";
 import { useState } from "react";
 import { LogoPicker } from "@/components/guest/logo-picker";
+import { useStepUp } from "@/components/people/confirm-its-you";
 import { BusinessMark } from "@/components/ui/business-mark";
+import { Dialog } from "@/components/ui/dialog";
 import { Button, Field, Head, useToast } from "@/components/ui/ui";
-import { api } from "@/lib/api";
+import { api, messageOf } from "@/lib/api";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useCan, useSession } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
@@ -37,7 +39,90 @@ export default function GeneralSettingsPage() {
           }}
         />
       ) : null}
+      {can("business.close") ? <CloseBusiness name={me.active.business?.name ?? ""} /> : null}
     </>
+  );
+}
+
+/**
+ * Close the business (ADR-0020, 4; prototype `bizCloseDialog`): only its owner. It reads as closed at
+ * once, its hotspots off and its team shut out; HashiNet's team can restore it for 30 days, then it's
+ * deleted with its records. Typing its name confirms it; Confirm it's you opens on top when asked.
+ */
+function CloseBusiness({ name }: { name: string }) {
+  const { refresh } = useSession();
+  const { guard, overlay } = useStepUp();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const close = async () => {
+    if (!typed.trim()) return setError(`Type ${name} to confirm.`);
+    setBusy(true);
+    setError("");
+    await guard(
+      async () => {
+        await api.post("/api/business/close", { name: typed });
+        // The session reads the business as closed: the workspace gives way to the closed page.
+        await refresh();
+      },
+      (e) => setError(messageOf(e)),
+    );
+    setBusy(false);
+  };
+  return (
+    <section className="panel split" style={{ maxWidth: 1040 }}>
+      <div className="split-head">
+        <h2>Close the business</h2>
+        <p className="muted">
+          Deleted with its records 30 days after you close it. To leave it running, ask
+          HashiNet&apos;s team to hand it to another member instead.
+        </p>
+      </div>
+      <div className="actions">
+        <Button kind="danger" onClick={() => setOpen(true)}>
+          Close the business
+        </Button>
+      </div>
+      {open ? (
+        <Dialog label={`Close ${name}`} onClose={() => setOpen(false)}>
+          <h2>Close {name}</h2>
+          <form
+            className="form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void close();
+            }}
+          >
+            <p className="muted">
+              Its hotspots switch off and your team loses access. HashiNet&apos;s team can restore
+              it for 30 days; then it&apos;s deleted with its records, HashiNet&apos;s invoices to
+              you kept as issued.
+            </p>
+            <Field id="bcn" label="Type the business's name to confirm" error={error}>
+              <input
+                id="bcn"
+                className="input"
+                autoComplete="off"
+                placeholder={name}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+            </Field>
+            <div className="dialog-actions">
+              <Button kind="danger" type="submit" busy={busy}>
+                Close the business
+              </Button>
+              <Button data-cancel onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      ) : null}
+      {overlay}
+    </section>
   );
 }
 

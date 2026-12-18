@@ -22,6 +22,10 @@
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
+- A business's own side: its owner closes it from Settings › General, typing its name; its team then
+  sees only a page saying who closed it, when, and the day it's deleted with its records (with a way
+  to another workspace for someone who has one), and Account and security. A mistyped name is said
+  before Confirm it's you is asked.
 - The person's lifecycle on screen: Leave is its own dialog; someone leaving who signs in reaches only
   their page, with the day and Cancel deletion; a deactivated or removed person's sign-in has its own
   page, a removed person's with their deletion day. Accounts shows each account's state, and offers
