@@ -50,11 +50,11 @@ const dayHeading = (day: string) =>
  */
 export function AuditLog({
   opened,
-  account = null,
+  account,
 }: {
   opened: string | null;
-  /** One person's account, from Accounts (`?about=`): what was done to them. */
-  account?: string | null;
+  /** One person's account, from Accounts (`?about=`): what was done to them. HashiNet's team only. */
+  account: string | null;
 }) {
   const { me } = useSession();
   const { all, business } = useVenues();
@@ -70,7 +70,7 @@ export function AuditLog({
   useEffect(() => setBusinessId(business === "all" ? "" : business), [business]);
   const [venueId, setVenueId] = useState("");
   const [session, setSession] = useState("");
-  const [about, setAbout] = useState(account ?? "");
+  const [about, setAbout] = useState(platform && account !== null ? account : "");
   const [open, setOpen] = useState<string | null>(opened);
   const [more, setMore] = useState<AuditEntry[]>([]);
   const [next, setNext] = useState<string | null>(null);

@@ -1,5 +1,5 @@
 /**
- * How wide a page runs (walkthrough finding 8; DESIGN.md, Layout), judged by what it holds. A page of
+ * How wide a page runs (DESIGN.md, Layout), judged by what it holds. A page of
  * one column of things (a form, a short table, a list of rows, one issue's steps, Account and security)
  * sits centred at one measure; a page with things side by side (a record's card beside its chart and
  * tables) or many-column tables takes the content column's full width.

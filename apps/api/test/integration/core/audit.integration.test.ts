@@ -8,6 +8,49 @@ const t = useTestDatabase();
 const api = useApi();
 
 describe("the audit log", () => {
+  test("?about= narrows HashiNet's log to one account and its memberships; a business's ignores it", async () => {
+    const businessId = await testBusinessId(t.db);
+    const neema = await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema Mushi",
+      role: "owner",
+    });
+    const daudi = await businessMember(t.db, {
+      email: "daudi@example.com",
+      name: "Daudi Kweka",
+      role: "venue_manager",
+    });
+    const row = (targetType: string, targetId: string) =>
+      t.db.auditLog.create({
+        data: {
+          actorMembershipId: neema.membershipId,
+          businessId,
+          action: "membership.role.change",
+          category: "change",
+          targetType,
+          targetId,
+          outcome: "success",
+        },
+      });
+    const onAccount = await row("user", daudi.id);
+    const onMembership = await row("membership", daudi.membershipId);
+    await row("membership", neema.membershipId);
+
+    await platformMember(t.db, { email: "admin@example.com", name: "Paul", role: "admin" });
+    const admin = browser(api);
+    await enrollAuthenticatorFor(api, admin, "admin@example.com");
+    const ids = async (c: typeof admin, q: string) =>
+      ((await c.request("GET", `/api/audit?${q}`)).body as AuditList).entries.map((e) => e.id);
+    expect((await ids(admin, `about=${daudi.id}`)).sort()).toEqual(
+      [onAccount.id, onMembership.id].sort(),
+    );
+
+    const owner = browser(api);
+    await enrollAuthenticatorFor(api, owner, "neema@example.com");
+    expect(await ids(owner, `about=${daudi.id}`)).toEqual(await ids(owner, ""));
+    expect(await ids(owner, "")).toHaveLength(3);
+  });
+
   test("filters by venue, business day and who acted, and names what it can", async () => {
     const businessId = await testBusinessId(t.db);
     const [kijiwe, pwani] = await Promise.all(
