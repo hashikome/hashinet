@@ -13,7 +13,7 @@ const tombstone = (id: string) => `deleted-${id}@deleted.invalid`;
 
 /**
  * Deletes people on their day (ADR-0020): someone leaving, deactivated or removed whose 30 days have passed.
- * Their own data goes (address, phone, passkeys, sessions, preferences, roles); the row keeps their name,
+ * Their own data goes (address, phone, sessions, preferences, roles); the row keeps their name,
  * so the books and the audit log still say who did what. Then auth is asked to delete the account
  * (`people/remove`), every run until it answers, and that is recorded. Nobody is deleted while they
  * still hold HashiNet's admin role or a business's only ownership: that is reported, never forced.
@@ -74,7 +74,6 @@ export class PeopleDeletion {
         data: { status: "removed" },
       });
       await tx.session.deleteMany({ where: { userId } });
-      await tx.passkey.deleteMany({ where: { userId } });
       await tx.userPreference.deleteMany({ where: { userId } });
       // No row keeps their address: the invitations sent to it go with it.
       const { email } = await tx.user.findUniqueOrThrow({ where: { id: userId } });

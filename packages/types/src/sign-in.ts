@@ -82,10 +82,9 @@ export interface SignInMethods {
 export interface MyPasskey {
   id: string;
   name: string;
-  /** The browser's ID for it, when HashiNet saw it added or used; null otherwise. */
-  credentialId: string | null;
+  /** As auth records it; null when auth doesn't know it. */
   addedAt: Timestamp | null;
-  /** When it last signed in; null if HashiNet hasn't seen it used. */
+  /** When it last signed in; null when auth doesn't know it. */
   lastUsedAt: Timestamp | null;
 }
 

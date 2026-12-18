@@ -209,7 +209,6 @@ model User {
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions    Session[]
-  passkeys    Passkey[]
   memberships Membership[]
   preference  UserPreference?
 
@@ -270,11 +269,8 @@ model SignInAttempt {
   /// For an invitation: the HashiNet invitation and the answers to apply once signed in.
   invitationId   String?       @map("invitation_id") @db.Uuid
   answers        Json?
-  /// A passkey set up on the way: auth's ID, the browser's and the name, to record once signed in.
-  passkey        Json?
-  /// At `done`: auth's session, signed by the service, and the browser's ID of a passkey that signed in.
+  /// At `done`: auth's session, signed by the service.
   serviceSession String?       @map("service_session")
-  credentialId   String?       @map("credential_id") @db.VarChar(512)
   /// Where the web goes once signed in (a path on HashiNet's web).
   next           String?
   expiresAt      DateTime      @map("expires_at") @db.Timestamptz(3)
@@ -282,23 +278,6 @@ model SignInAttempt {
 
   @@index([expiresAt])
   @@map("sign_in_attempts")
-}
-
-/// A passkey as HashiNet saw it added and used; auth holds the passkey itself.
-model Passkey {
-  id           String    @id @db.VarChar(64)
-  userId       String    @map("user_id") @db.Uuid
-  name         String    @db.VarChar(200)
-  /// The browser's ID, to match "Last used" at sign-in; null for one added elsewhere.
-  credentialId String?   @map("credential_id") @db.VarChar(512)
-  addedAt      DateTime? @map("added_at") @db.Timestamptz(3)
-  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([credentialId])
-  @@map("passkeys")
 }
 
 /// Rate-limit counters (guests' PIN and payment attempts), shared by every API process.

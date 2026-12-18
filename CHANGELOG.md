@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Account and security lists passkeys from auth, with when each was added and last used, even without a
+  recent Confirm it's you. HashiNet's own copy of them (the `passkeys` table, and what a sign-in kept to fill
+  it) is gone.
 - As the approved prototype has them: a dialog's buttons sit at the bottom right, Cancel then the action; the
   account changes (name, email, password, passkeys, the authenticator) open on their own form and ask
   Confirm it's you on top when their button is pressed, as the lifecycle's actions do (replacing the

@@ -75,6 +75,9 @@ describe("HttpSignInService answers", () => {
       familyName: "Mushi",
       email: "asha@example.com",
       passkeys: 1,
+      passkeyList: [
+        { id: "pk1", name: "iCloud Keychain", addedAt: "2026-12-18T20:52:00Z", lastUsedAt: "" },
+      ],
       password: true,
       totp: false,
     };

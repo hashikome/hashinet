@@ -95,8 +95,7 @@ export class SignInSettings {
     }
   }
 
-  /** What auth says of the person's ways in, kept for the guard; their passkeys reconciled when the
-   * session may read them. */
+  /** What auth says of the person's ways in, kept for the guard, with its list of their passkeys. */
   async view(principal: Principal, visitor: Visitor): Promise<SignInMethods> {
     const session = await this.session(principal);
     const person = await this.relay(() => this.service.person(visitor, session.user.subject));
@@ -120,20 +119,14 @@ export class SignInSettings {
       const methods = await this.service.methods(visitor, flow).catch(reportedAsNull);
       if (methods !== null) {
         changedAt = methods.password.changedAt || null;
-        await this.reconcile(principal.userId, methods.passkeys);
       }
     }
-    const passkeys = await this.db.passkey.findMany({
-      where: { userId: principal.userId },
-      orderBy: { addedAt: "asc" },
-    });
     return {
-      passkeys: passkeys.map((p) => ({
+      passkeys: person.passkeyList.map((p) => ({
         id: p.id,
         name: p.name,
-        credentialId: p.credentialId,
-        addedAt: p.addedAt?.toISOString() ?? null,
-        lastUsedAt: p.lastUsedAt?.toISOString() ?? null,
+        addedAt: p.addedAt || null,
+        lastUsedAt: p.lastUsedAt || null,
       })),
       password: { set: person.password, changedAt },
       authenticator: person.totp,
@@ -141,20 +134,6 @@ export class SignInSettings {
       familyName: person.familyName,
       email: person.email,
     };
-  }
-
-  /** HashiNet's record of passkeys follows auth's: new ones named, gone ones dropped. */
-  private async reconcile(userId: string, held: { id: string; name: string }[]): Promise<void> {
-    await this.db.$transaction([
-      this.db.passkey.deleteMany({ where: { userId, id: { notIn: held.map((p) => p.id) } } }),
-      ...held.map((p) =>
-        this.db.passkey.upsert({
-          where: { id: p.id },
-          create: { id: p.id, userId, name: p.name },
-          update: { name: p.name },
-        }),
-      ),
-    ]);
   }
 
   /** Starts Confirm it's you with an ID token refreshed now; a refused refresh signs them out. */
@@ -285,29 +264,14 @@ export class SignInSettings {
   }
 
   async passkeyFinish(principal: Principal, v: Visitor, credential: Credential, name: string) {
-    const added = await this.change(principal, (flow) =>
+    await this.change(principal, (flow) =>
       this.service.setupPasskeyFinish(v, flow, credential, name),
     );
-    if ("id" in added && typeof added.id === "string" && !("flow" in added)) {
-      const now = new Date();
-      await this.db.passkey.upsert({
-        where: { id: added.id },
-        create: {
-          id: added.id,
-          userId: principal.userId,
-          name,
-          credentialId: added.credentialId,
-          addedAt: now,
-        },
-        update: { name, credentialId: added.credentialId },
-      });
-    }
     await this.changed(principal, v, "passkey.add", "passkey");
   }
 
   async passkeyRemove(principal: Principal, v: Visitor, id: string) {
     await this.change(principal, (flow) => this.service.remove(v, flow, "passkey", id));
-    await this.db.passkey.deleteMany({ where: { id, userId: principal.userId } });
     await this.changed(principal, v, "passkey.remove");
     await this.endOtherSessions(principal, v);
   }

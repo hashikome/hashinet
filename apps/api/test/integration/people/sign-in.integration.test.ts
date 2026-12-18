@@ -145,14 +145,6 @@ describe("the authenticator and passkeys", () => {
       passkey: true,
     });
     const [held] = account.passkeys;
-    await t.db.passkey.create({
-      data: {
-        id: held?.id ?? "",
-        userId: owner.id,
-        name: "Phone",
-        credentialId: held?.credentialId ?? "",
-      },
-    });
     const c = browser(api);
     await begin(c, "neema@example.com");
     const options = await c.request("POST", "/api/auth/passkey/begin");
@@ -168,7 +160,10 @@ describe("the authenticator and passkeys", () => {
     });
     expect((await finishSignIn(c, done)).status).toBe(200);
     expect(await sessionOf("neema@example.com")).toMatchObject({ signedInWith: "passkey" });
-    expect((await t.db.passkey.findFirstOrThrow()).lastUsedAt).toBeInstanceOf(Date);
+    // Auth records the passkey's use; Account and security lists it from auth.
+    expect((await c.request("GET", "/api/me/sign-in")).body).toMatchObject({
+      passkeys: [{ id: held?.id, lastUsedAt: expect.any(String) }],
+    });
     expect((await c.request("GET", "/api/me")).body).toMatchObject({
       active: { access: "full" },
       protection: { passkeys: 1 },
@@ -386,7 +381,7 @@ describe("Settings › Sign-in and security", () => {
     // The first protection, set up from a password session, proves the session holds it.
     expect(await sessionOf("daudi@example.com")).toMatchObject({ signedInWith: "passkey" });
     expect((await c.request("GET", "/api/me/sign-in")).body).toMatchObject({
-      passkeys: [{ name: "Laptop", credentialId: "daudi-laptop", addedAt: expect.any(String) }],
+      passkeys: [{ name: "Laptop", addedAt: expect.any(String), lastUsedAt: null }],
     });
     const actions = (await t.db.auditLog.findMany()).map((a) => a.action);
     expect(actions).toContain("passkey.add");

@@ -76,8 +76,15 @@ const resetAsked = z.object({ expiresIn: z.number() });
 const resetChecked = z.object({ email: z.string() });
 const authenticatorSetup = z.object({ uri: z.string(), secret: z.string() });
 const passkeyAdded = z.object({ id: z.string(), credentialId: z.string() });
+/** A passkey as auth records it; a date is RFC 3339 UTC, or "" when auth doesn't know it. */
+const passkey = z.object({
+  id: z.string(),
+  name: z.string(),
+  addedAt: z.string(),
+  lastUsedAt: z.string(),
+});
 const methods = z.object({
-  passkeys: z.array(z.object({ id: z.string(), name: z.string() })),
+  passkeys: z.array(passkey),
   password: z.object({ set: z.boolean(), changedAt: z.string() }),
   totp: z.object({ set: z.boolean() }),
   person: z.object({ givenName: z.string(), familyName: z.string(), email: z.string() }),
@@ -89,6 +96,8 @@ const person = z.object({
   // Every account has one; an answer without it is refused, never stored or worked around.
   email: z.string().min(1),
   passkeys: z.number().int(),
+  /** Each passkey, as `methods` gives it: what Account and security lists. */
+  passkeyList: z.array(passkey),
   password: z.boolean(),
   totp: z.boolean(),
 });

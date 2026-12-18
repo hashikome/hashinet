@@ -76,7 +76,6 @@ const answersShape = z.object({
   venue: businessAnswers.shape.venue.nullable(),
 });
 const invitationLink = z.object({ token: invitationToken });
-const passkeyShape = z.object({ id: z.string(), credentialId: z.string(), name: z.string() });
 
 /**
  * Signing in through auth's sign-in service (ADR-0019): the attempt, and at its end HashiNet's own
@@ -109,7 +108,7 @@ export class SignIn {
     if (step.next === "done") {
       await this.db.signInAttempt.update({
         where: { id: attempt.id },
-        data: { serviceSession: step.session, credentialId: step.credentialId },
+        data: { serviceSession: step.session },
       });
     }
   }
@@ -207,7 +206,6 @@ export class SignIn {
       }
     }
     const answers = attempt.answers === null ? null : answersShape.parse(attempt.answers);
-    const kept = attempt.passkey === null ? null : passkeyShape.parse(attempt.passkey);
     const signedInWith = methodOf(attempt.factors);
     const fresh = signedInWith !== "password" || attempt.purpose === "invitation";
     const serviceSession = attempt.serviceSession;
@@ -262,19 +260,6 @@ export class SignIn {
           await this.invitations.accept(tx, attempt.invitationId, user, business);
         }
         const now = new Date();
-        if (kept !== null) {
-          await tx.passkey.upsert({
-            where: { id: kept.id },
-            create: { ...kept, userId: user.id, addedAt: now, lastUsedAt: now },
-            update: { lastUsedAt: now },
-          });
-        }
-        if (attempt.credentialId !== null) {
-          await tx.passkey.updateMany({
-            where: { userId: user.id, credentialId: attempt.credentialId },
-            data: { lastUsedAt: now },
-          });
-        }
         // A removed person's sign-in is refused with no invitation to accept; a leaving person signs in to
         // only the page that cancels it (ADR-0020). Read again: an accepted invitation keeps the account.
         const { state, deletesAt } = await tx.user.findUniqueOrThrow({

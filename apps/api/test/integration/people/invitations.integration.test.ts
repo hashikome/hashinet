@@ -238,10 +238,9 @@ describe("accepting an invitation to start a business", () => {
     expect((await finishSignIn(owner, finished)).status).toBe(200);
     const user = await t.db.user.findUniqueOrThrow({ where: { email: "rehema@example.com" } });
     expect(user).toMatchObject({ passkeyCount: 1, hasPassword: false });
-    expect(await t.db.passkey.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
-      name: "Rehema's phone",
-      credentialId: "rehema-phone",
-    });
+    expect(api.auth.accountOf("rehema@example.com")?.passkeys).toMatchObject([
+      { name: "Rehema's phone", credentialId: "rehema-phone" },
+    ]);
     expect(await t.db.session.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
       signedInWith: "passkey",
     });

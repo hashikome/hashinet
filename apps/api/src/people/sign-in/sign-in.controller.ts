@@ -242,14 +242,14 @@ export class SignInController {
     );
   }
 
-  /** A first way in, after an invitation: a passkey, kept to record once signed in. */
+  /** A first way in, after an invitation: a passkey. */
   @Post("setup/passkey/finish")
   @HttpCode(200)
   setupPasskeyFinish(@Req() request: Request, @Body() body: unknown): Promise<SignInAnswer> {
     const input = parseInput(newPasskeyInput, body);
     return this.step(
       request,
-      async (flow, attempt) => {
+      async (flow) => {
         const added = await this.signIn.service.setupPasskeyFinish(
           visitorOf(request),
           flow,
@@ -257,13 +257,6 @@ export class SignInController {
           input.name,
         );
         if (!("flow" in added)) throw attemptExpired();
-        if (added.id !== null) {
-          await this.signIn.attempts.keepPasskey(attempt, {
-            id: added.id,
-            credentialId: added.credentialId ?? String(input.credential.id ?? ""),
-            name: input.name,
-          });
-        }
         return added;
       },
       "passkey",

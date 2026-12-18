@@ -103,14 +103,6 @@ export class Attempts {
     });
   }
 
-  /** A passkey set up on the way, recorded once the person is signed in. */
-  async keepPasskey(
-    attempt: SignInAttempt,
-    passkey: { id: string; credentialId: string; name: string },
-  ): Promise<void> {
-    await this.db.signInAttempt.update({ where: { id: attempt.id }, data: { passkey } });
-  }
-
   /** The attempt the callback's `state` names, taken: a callback finishes it once. */
   async take(state: string): Promise<SignInAttempt | null> {
     const attempt = await this.db.signInAttempt.findUnique({ where: { state } });

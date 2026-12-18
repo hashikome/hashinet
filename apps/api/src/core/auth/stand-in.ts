@@ -31,7 +31,13 @@ interface Account {
   familyName: string;
   password: string | null;
   totpSecret: string | null;
-  passkeys: { id: string; credentialId: string; name: string }[];
+  passkeys: {
+    id: string;
+    credentialId: string;
+    name: string;
+    addedAt: string;
+    lastUsedAt: string;
+  }[];
   member: boolean;
   invite: string | null;
 }
@@ -166,6 +172,8 @@ export class SignInStandIn implements SignInService, Oidc {
         id: `pk-${account.passkeys.length + 1}`,
         credentialId: `cred-${email}`,
         name: "Passkey",
+        addedAt: "",
+        lastUsedAt: "",
       });
     }
     return account;
@@ -350,6 +358,7 @@ export class SignInStandIn implements SignInService, Oidc {
     const used = account?.passkeys.find((p) => p.credentialId === credential.id) ?? null;
     if (!used) refuse("not-recognised");
     flow.factors.add("passkey");
+    if (used) used.lastUsedAt = new Date().toISOString();
     return this.advance(handle, flow, { credentialId: String(credential.id) });
   }
 
@@ -562,7 +571,7 @@ export class SignInStandIn implements SignInService, Oidc {
   async methods(_v: Visitor, handle: string): Promise<Methods> {
     const { account } = this.changeable(handle);
     return {
-      passkeys: account.passkeys.map((p) => ({ id: p.id, name: p.name })),
+      passkeys: account.passkeys.map(({ credentialId: _, ...p }) => p),
       password: { set: account.password !== null, changedAt: "" },
       totp: { set: account.totpSecret !== null },
       person: {
@@ -581,6 +590,7 @@ export class SignInStandIn implements SignInService, Oidc {
       familyName: account.familyName,
       email: account.email,
       passkeys: account.passkeys.length,
+      passkeyList: account.passkeys.map(({ credentialId: _, ...p }) => p),
       password: account.password !== null,
       totp: account.totpSecret !== null,
     };
@@ -648,7 +658,14 @@ export class SignInStandIn implements SignInService, Oidc {
     const { flow, account } = this.changeable(handle);
     if (flow.passkey === null || typeof credential.id !== "string") refuse("invalid");
     const id = flow.passkey ?? "";
-    account.passkeys.push({ id, credentialId: String(credential.id), name });
+    const now = new Date().toISOString();
+    account.passkeys.push({
+      id,
+      credentialId: String(credential.id),
+      name,
+      addedAt: now,
+      lastUsedAt: "",
+    });
     flow.passkey = null;
     if (flow.purpose !== "set-up") return { id, credentialId: String(credential.id) };
     flow.factors.add("new-credential");
