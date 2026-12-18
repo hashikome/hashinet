@@ -15,8 +15,9 @@ replaced.
 This plan sets the order and each slice's acceptance. The detail lives where it already is:
 [business-scopes.md](business-scopes.md) for the schema, the access policy, sign-in protection,
 invitations, packages and the business profile (its M1 to M5); [redesign-admin.md](redesign-admin.md)
-for every screen decision (its H2 to H7); [build-hashinet.md](build-hashinet.md) M6 and M8 for mobile
-money, SMS and the physical router. The prototype is the reference for every screen and workflow;
+for every screen decision (its H2 to H7); [mobile-money-payments](../../backlog/mobile-money-payments.md)
+for mobile money and SMS (slice 6). The physical router's acceptance is each slice's live acceptance on
+it: slice 2 (i), slice 6 and slice 7's real phones. The prototype is the reference for every screen and workflow;
 where the build and the prototype differ, the prototype wins unless this plan records why.
 
 Observable result when the plan completes: a platform admin invites a business; its owner accepts,
@@ -626,11 +627,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
 - [ ] Slice 6: online (held until the providers' credentials exist).
 - [ ] Slice 7: one voucher, devices online at once, through RADIUS (ADR-0015), with its switch PIN.
   Steps (a) to (j) under Plan Of Work. Implemented, reviewed (code, security, simplify) and proved on
-  two simulated routers (28 November 2026); waiting on the owner's go to push, then the release items
-  and real phones.
+  two simulated routers (28 November 2026), and released; accepted live with real phones next.
 - [x] (2026-12-14) Sign-in through auth's sign-in service (ADR-0019, replacing ADR-0018's Better Auth
-  build): released in dce3c37 at hashinet.app, production started fresh; the plan is
-  `sign-in-service.md`.
+  build): released in dce3c37 at hashinet.app, production started fresh; how it works is in ADR-0019
+  and `docs/SECURITY.md`.
 - [ ] No recovery codes; getting back in is what auth (Zitadel) supports (owner, 7 December 2026,
   workspace `plans/shared-identity/README.md`). Released in hashinet-09a341d: recovery codes gone
   from the API, the database and the web; replacing the authenticator takes its current code; a lost
@@ -733,7 +733,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   at once. Replaces Leave HashiNet as built on 14 December (`account/leave`, memberships removed at once).
   HashiNet's invoices and payments for a deleted business stay as issued until the tax retention
   period ends (Paul, 17 December 2026; the period to confirm with the accountant).
-  - [ ] Prototype round (`prototypes/hearth-design/prototype/`, `account.js`, Accounts and the business
+  - [x] (2026-12-18) Prototype round (`prototypes/hearth-design/prototype/`, `account.js`, Accounts and the business
     page): Leave HashiNet on Account and security signs out and says the account is deleted in 30 days,
     cancellable until then; a leaving person's sign-in reaches only "Your account is scheduled for
     deletion in N days" with Cancel deletion; Accounts gains Deactivate (after Confirm it's you) and
@@ -833,7 +833,8 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   9e1daff), held by a test in `tooling/release-config.test.ts`.
   - [x] (2026-12-17) Prototype: 13 journeys, 213 checks, crawl 0 problems on 235 routes; web
     implemented; `bun run verify`; Confirm sale checked in the local app at 390px.
-  - [ ] Reviewed; released; accepted live.
+  - [x] (2026-12-18) Released: ebcf056 and d414fb5 on `main`; `apps/web/lib/submit.ts` (`useSubmit`).
+  - [ ] Reviewed; accepted live.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
 CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
@@ -996,7 +997,7 @@ CI green); deployed (the platform's deploy agent running the new release); accep
   automatically". The script's API password is stored on the router when the script is made, so the
   first build's warning to copy it into a form went.
   Rationale: the setup flow carries over unchanged in slice 1; taking the address by DHCP changes
-  provisioning and is tested on the physical router (build-hashinet M8).
+  provisioning and is tested on the physical router (slice 2's acceptance).
   Date/Author: 2026-11-13 / Claude.
 
 - Decision: slice 1's Help holds the guides for slice 1's journeys only (an owner's printing,
@@ -1179,7 +1180,8 @@ Removed: the first build's admin screens, `staff`, `team`, `@Roles` and every ro
 only they used.
 Accepted live: Paul is invited as the owner of Paul's home, accepts, protects his sign-in with a
 passkey, prints vouchers, and a guest redeems one through `chr-test`. No physical router is installed
-yet (owner, 12 November 2026), so that stays with build-hashinet M8 and does not block the slice.
+yet (owner, 12 November 2026), so that stays with slice 2's acceptance on the first physical router
+and does not block the slice.
 
 **Slice 2, the counter.** For a venue manager and an operator (Daudi, Musa), and the owner.
 A voucher exists only by its sale (ADR-0017): no printed stock, no sale recorded by hand, no price
@@ -1231,10 +1233,12 @@ and sales), the business manager's and venue manager's views (H4: every list and
 Accepted live: the test business adds a second venue with its own price and portal; its business
 manager and venue manager each see what their role allows and nothing else.
 
-**Slice 6, online.** Held until Snippe's and BRIQ's credentials exist (build-hashinet M6).
+**Slice 6, online.** Held until Snippe's and BRIQ's credentials exist
+([mobile-money-payments](../../backlog/mobile-money-payments.md)).
 Self-service purchase on the portal, payouts, SMS credits, and the owner's request for online
-payments with the platform's review. Accepted as build-hashinet M6 says, then live with a real payment
-and a real message (M8). The paid receipt shows the switch PIN once, as the redeem does (built 28
+payments with the platform's review. Accepted as the backlog item's Acceptance says: on the router sim
+with the providers' test environments, then live on a physical router with a real payment and a real
+message. The paid receipt shows the switch PIN once, as the redeem does (built 28
 November 2026, ADR-0015, 4).
 Held whole until the providers' requirements are known (owner, 28 November 2026): the prototype's
 request for online payments is mostly the provider's own checks (the owner's national ID, the
@@ -1372,9 +1376,8 @@ voucher's own columns for them went in `20261128900000_pin_attempts`); the accou
     applied 1 change (the accept above the drop, both above the hotspot's placeholder), then 0;
     `guest-test` 22/22 in 124 s with 12-digit codes.
   - [ ] (j) finish-work done on the branch (code and security reviews fixed, simplify applied, ADR-0008
-    and ADR-0015 widened, the "Setup failed" issue checked in the app); left: the push on the owner's
-    go (the PIN key secret's commit in the secrets repository first), the handbook once pushed, and
-    real phones.
+    and ADR-0015 widened, the "Setup failed" issue checked in the app); pushed and released since (on
+    `main`); left: the handbook, and real phones.
 
 Before the release, outside the code: the host firewall lets `wg0` reach UDP 1812-1813 on the
 platform's tunnel address, which infra's firewall already does, since it accepts everything not on

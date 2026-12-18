@@ -1,6 +1,6 @@
 # ADR-0002: Bun workspaces, NestJS, Prisma and PostgreSQL
 
-Status: accepted, 28 October 2026; widened the same day with email delivery and the queue, and on 29 October with observability.
+Status: accepted, 28 October 2026; widened the same day with email delivery and the queue, on 29 October with observability, and on 19 December with what a queue needs once one is added.
 
 ## Context
 
@@ -31,6 +31,12 @@ Prisma and PostgreSQL, and the shared platform provides PostgreSQL 18.
   router credentials, phone numbers and MAC addresses never reach telemetry unredacted.
 - **BullMQ on Redis** when work needs a queue: PostgreSQL stays authoritative and
   the queue dispatches. A better tool for a specific job may be chosen with its reason recorded.
+  None is needed yet (interval jobs suffice). When one is: BullMQ 6.5.1 or later; producer clients
+  built with `createBunRedisClient` take `autoReconnect: false` (on Bun 1.4.4 they otherwise reconnect
+  without calling `onclose`), with listeners re-attached in a `duplicate()` wrapper and no unbounded
+  retries; workers keep reconnecting and the offline queue, and notice a lost Redis by a bounded
+  periodic read that opens an outage window and exits the worker when it expires, with restarts
+  capped. A test cuts Redis under a running worker and asserts the outage is reported once.
 - Versions start on the newest stable releases that work together and are pinned exactly.
   At adoption that is Bun 1.4.4, NestJS 12, Next.js 16.4 and TypeScript 7.0 (including the
   web: Next.js 16.4 loads TypeScript 7), newer than the siblings' Bun 1.3.14 and NestJS 11.

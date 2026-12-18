@@ -3,7 +3,7 @@
 Use the router sim to run router onboarding, provisioning and verification against real
 RouterOS without hardware. It is a MikroTik Cloud Hosted Router (CHR) in QEMU, driven by the
 same provisioning code the API runs. It proves everything except a phone joining real WiFi,
-which needs a physical board (build plan M8).
+which needs a physical board (the live acceptance of build-in-slices' slices on the first router).
 
 ## Prerequisites
 
@@ -96,7 +96,7 @@ mode (router 1 bootstrapped without `--tunnel`). The guest link puts your browse
 go through RADIUS (ADR-0015), which only reaches HashiNet over the tunnel, so in LAN mode a
 redeem is refused with "the WiFi router has not let you online yet": the demo shows the portal,
 the counter and the admin, not a device getting online. `guest-test` proves that, over the tunnel.
-A browser cannot prove what a phone does: real captive sheets are for M8.
+A browser cannot prove what a phone does: real captive sheets wait for the first physical router.
 
 `demo` shows what launches: selling at the counter, with self-service mobile money held. `demo payments` adds the
 stand-ins (`PAYMENTS_PROVIDER=fake`, `SMS_PROVIDER=outbox`). A fake gateway then approves a purchase after about 6 seconds, a number

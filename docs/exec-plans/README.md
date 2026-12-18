@@ -24,10 +24,6 @@ A plan must make sense with `ref/` empty while it runs.
 
 | Plan | Status |
 | --- | --- |
-| [active/build-in-slices.md](active/build-in-slices.md) | The build order: seven slices from the approved prototype; slices 1 to 5 and 7 released, 6 held for its providers |
-| [active/business-scopes.md](active/business-scopes.md) | Schema, access, sign-in and invitations; built within slices 1 to 3 and 5 |
-| [active/redesign-admin.md](active/redesign-admin.md) | Prototype approved; its screens built within the slices |
-| [active/build-hashinet.md](active/build-hashinet.md) | M1 to M5 done; M6 built, awaiting provider accounts (slice 6) |
-| [active/restructure.md](active/restructure.md) | The code grouped into eight areas: the moves done; the upward imports and large files left |
-| [active/provider-gateways.md](active/provider-gateways.md) | Payment and SMS providers behind gateways, one file each: in progress |
-| [active/sign-in-service.md](active/sign-in-service.md) | Sign-in through auth's sign-in service at hashinet.app, starting fresh (ADR-0019): planned, waiting on auth's setup |
+| [active/build-in-slices.md](active/build-in-slices.md) | The build order: seven slices from the approved prototype; slices 1 to 5 and 7 released, 6 held for its providers; live acceptance open |
+| [active/business-scopes.md](active/business-scopes.md) | Schema, access, sign-in and invitations: M1 to M5 built within slices 1 to 3 and 5; M6, live acceptance, open |
+| [active/redesign-admin.md](active/redesign-admin.md) | Prototype approved; H1 to H3, H5 and H6 built within the slices; H4 (phones) and H7 (design audit) open |

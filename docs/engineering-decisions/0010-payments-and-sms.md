@@ -57,7 +57,8 @@ holding a payment id.
    nothing outside its file, its line in the area's `providers/index.ts` and its settings. The
    provider's name never leaves the API (guests and staff read "mobile money"). Rejected: one
    provider at a time, which would leave payments pending at a switch until they expired. No
-   background queue: PostgreSQL holds the state, so `IntervalJob` is enough.
+   background queue: PostgreSQL holds the state, so `IntervalJob` is enough. Payouts and SMS credits
+   get no interface until they are built.
 9. **Held until set up.** Mobile money is on when a provider is chosen, and SMS likewise; half a
    provider's settings, or a chosen one without them, stops startup. While off, guests see the voucher form and a price list, staff
    see no Payments, and `POST /api/guest/payments` and `/api/sales` answer 503. Nothing here was

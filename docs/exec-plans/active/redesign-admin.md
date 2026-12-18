@@ -35,13 +35,24 @@ and are built by [business-scopes.md](business-scopes.md); branding from
 - [x] (2026-11-12) Full prototype reviewed and approved by the owner (`prototypes/hearth-design/prototype/`),
   after the journey and role review; the finished screens must match it. H2 to H7 are now built
   within the slices of [build-in-slices.md](build-in-slices.md), which sets their order.
-- [ ] H2: the shell: grouped navigation from capabilities, scope filter, account menu, business head.
-- [ ] H3: the overview as "right now", and the Analytics page, both computed by the API.
+- [x] (2026-11-13) H2: the shell: grouped navigation from capabilities, scope filter, account menu, business
+  head. `apps/web/components/app/shell.tsx`, the menu from capabilities in `apps/web/lib/nav.ts`
+  (build-in-slices, slice 1).
+- [x] (2026-11-28) H3: the overview as "right now", and the Analytics page, both computed by the API.
+  `apps/api/src/analytics/` (`today`, `sales`, `usage`, `platform-sales`), the web's `overview` and
+  `analytics` routes (build-in-slices, slice 5 (f)).
 - [ ] H4: lists and forms that work on a phone; named actions; the router edit form.
-- [ ] H5: the captive portal: night top over a white sheet, the logo fallback, the welcome.
-- [ ] H6: the business screens: Team, Packages with a CSV export, Settings, Account and security, Add a business,
+- [x] (2026-11-28) H5: the captive portal: night top over a white sheet, the logo fallback, the welcome.
+  `apps/web/components/guest/portal/`, the portal copied down from the platform to the business to the
+  venue and each logo falling back venue, business, HashiNet (`apps/api/src/guest/portal/`, `guest/brand/`;
+  build-in-slices, slice 1 and slice 5 (e)); the welcome is the portal's content
+  (`guest/portal/portal-input.ts`); `lib/portal-defaults.ts` gone. Not proved: the walled garden against
+  the script Cloudflare injects into guests' pages, which waits for the first physical router.
+- [x] (2026-12-18) H6: the business screens: Team, Packages with a CSV export, Settings, Account and security, Add a business,
   and the platform's Settings (the fees, packages and captive portal every new business starts with); Account and security's
-  Leave, Accounts' Deactivate and a business's hand-over and closing as ADR-0020 sets them.
+  Leave, Accounts' Deactivate and a business's hand-over and closing as ADR-0020 sets them. The web's
+  `team`, `packages` (CSV export, b666800), `settings/general`, `settings/portal`, `fees`, `businesses`,
+  `accounts` and `account` routes; the lifecycle screens in fa13a3c, 8e22c00 and d109085, on `main`.
 - [ ] H7: design-audit on the result, findings fixed; `DESIGN.md`, runbooks and CHANGELOG current.
 
 ## Surprises & Discoveries

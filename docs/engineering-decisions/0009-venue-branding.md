@@ -61,7 +61,7 @@ key is refused at the backups bucket.
 
 ## What remains open
 
-- **Production secrets:** the key reaches a deployment as Docker secrets (`R2_ACCESS_KEY_ID_FILE`,
-  `R2_SECRET_ACCESS_KEY_FILE`) when HashiFi is deployed (M8).
+- **Production secrets:** the key reaches the deployment as Docker secrets (`R2_ACCESS_KEY_ID_FILE`,
+  `R2_SECRET_ACCESS_KEY_FILE`).
 - **Speed on a first load:** the API fetches each file from R2, about 800 ms from a laptop. Phones
   cache it for good afterwards; if venues feel the first load, a cache in front of the route fits.

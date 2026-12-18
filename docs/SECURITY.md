@@ -131,8 +131,8 @@ unexpected failure is a plain 500, reported to Sentry.
 
 HashiNet holds staff emails; for guest devices, the MAC address, device name and type, and
 sessions; a guest's mobile number on a sale (required for mobile money, optional for cash) and on a
-refund by mobile money, with its reference; and from M6, a paying customer's mobile number and
-payments. Venue roles see devices, sales and customers only at their venues; a block or a removal
+refund by mobile money, with its reference; and once mobile money is on (slice 6), a paying customer's mobile number
+and payments. Venue roles see devices, sales and customers only at their venues; a block or a removal
 of a device is its business's own. External telemetry
 never carries personal data unredacted. Development and tests use invented data; real
 customers' data never enters the

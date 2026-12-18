@@ -23,6 +23,7 @@ truly planned.
 
 ## Current items
 
-- [mobile-money-payments.md](mobile-money-payments.md) (ready, planned as M6): selling packages
-  on the portal through Snippe, with a `customers` table: the default way in, in the first release.
+- [mobile-money-payments.md](mobile-money-payments.md) (blocked on provider accounts; slice 6 of
+  build-in-slices): selling packages on the portal by mobile money, built and held until the
+  providers' credentials exist.
 - [technical-debt.md](technical-debt.md): accepted compromises and their follow-up.

@@ -89,4 +89,4 @@ phone's camera offered to join the WiFi from a voucher's QR code (iPhone, 25 Nov
   cookie: inherent to hotspot networks. Nothing here treats a MAC as proof of anything else.
 - **RouterOS 6 is unproven.** The probe decides per board; only 7.25 has been run.
 - **A real phone and an https portal are unproved:** the sim serves http and its guest has no
-  browser. Check in M8, with the captive sheets of iOS and Android, joining from a voucher's QR code.
+  browser. Check on the first physical router, with the captive sheets of iOS and Android, joining from a voucher's QR code.

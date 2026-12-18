@@ -2,8 +2,7 @@
 
 Status: accepted, 13 and 14 December 2026, by the owner (relayed by the workspace session on 13 December;
 the domain and the fresh start on 14 December). Replaces ADR-0018 (sign-in with a passkey or a password on
-Better Auth inside HashiNet), whose methods and rules it keeps (7 to 10 below). Built by
-[the sign-in-service ExecPlan](../exec-plans/active/sign-in-service.md), released with it.
+Better Auth inside HashiNet), whose methods and rules it keeps (7 to 10 below).
 
 ## Context
 
@@ -64,7 +63,9 @@ HashiNet has one real person signing in, its owner (14 December 2026): nothing n
    last name they give, when they set up their way in. The link is signed by auth, which checks it before
    the page names anyone, and opens again until then; auth's ID for the invitation ties it to HashiNet's.
    An address that already has an account signs in instead. An account of auth's without a name is refused,
-   never named after its email.
+   never named after its email. Auth holds one link per new address: a second team's invitation ends the
+   first's link, and the first stays listed, waiting for the person once they sign in, and can be sent
+   again.
 9. **Protection** is ADR-0011's (9): a role that must protect its sign-in acts only from a session that
    used a passkey or the authenticator. A change to the ways in takes a session that proved them within
    10 minutes, or Confirm it's you (4).

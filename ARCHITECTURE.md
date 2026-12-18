@@ -1,7 +1,7 @@
 # Architecture
 
 The stable system map. Evolving detail belongs in [docs/design-docs/](docs/design-docs/README.md).
-The [build plan](docs/exec-plans/active/build-hashinet.md) tracks what is left to build.
+[build-in-slices](docs/exec-plans/active/build-in-slices.md) tracks what is left to build.
 
 ## Purpose
 
@@ -42,7 +42,7 @@ dashboard browser ──► apps/web (Next.js: dashboard + captive portal)
 | `apps/api/src/network` | The routers: the live view's WebSocket hub (`live`), their records and journey (`routers`), the management tunnel's addresses and peers (`tunnel`), provisioning and its dialects, setup versioned so a release's routers are set up again (`provisioning`), the RouterOS client (`mikrotik`), and the live monitor, `RouterSync` and outages (`monitor`); `radius` answers every hotspot login and session report from the routers, relayed by the tunnel service (ADR-0015): the RADIUS codec, who may be online on which voucher, accounting into sessions |
 | `apps/api/src/analytics` | Periods decided by the API (`period.ts`), and the reports over them (`reports.ts`): sales from `revenue_events`, usage from sessions (the devices online in each hour, `online-hours.ts`, shared with today's figures), sales across businesses with HashiNet's fees; a business's day and Payments' received list |
 | `apps/web` | Next.js: sign-in, password resets and invitations, the dashboard (a business's and HashiNet's team's), Account and security, Help, and the captive portal; screens built from `prototypes/hearth-design/prototype/` on its stylesheet (`app/hearth.css`); building blocks in `components/ui/`, the app's frame in `components/app/`, and each area's components in `components/<area>/`, named as the API's areas; the guest portal, shared by `/join` and the editor's preview, in `components/guest/portal/` |
-| `packages/types` | The API's JSON contract, shared by the API and the web: one file per API area (`core.ts` … `analytics.ts`), `index.ts` its entry |
+| `packages/types` | The API's JSON contract, shared by the API and the web: one file per API area (`core.ts` … `analytics.ts`), `index.ts` its entry; the files import each other with `.ts` specifiers (`allowImportingTsExtensions`, every workspace `noEmit`), as the API's NodeNext resolution needs an extension and Turbopack maps no `.js` to `.ts` inside a workspace package |
 | `tooling/router-sim/` | A virtual MikroTik, guest and tunnel hub for testing against real RouterOS: settings and saved state (`sim.ts`), the VM and its serial console (`vm.ts`), onboarding, setup and verify, the guest VM, the guest test, the hub, and the commands (`main.ts`) |
 | `docs/` | Design documents, decisions, plans and runbooks |
 

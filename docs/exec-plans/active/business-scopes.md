@@ -26,11 +26,19 @@ not found.
 - Order: these milestones are built within the slices of [build-in-slices.md](build-in-slices.md)
   (M1, M2, M4 and the owner's invitation in slice 1; business roles in slice 2; platform roles in slice 3;
   M5 in slice 5).
-- [ ] M1: schema: businesses, memberships, membership venues, invitations, business packages;
-  migration of existing rows.
-- [ ] M2: the access policy and the principal; every service scoped through it; the audit log (ADR-0012).
-- [ ] M3: invitations and the people API for both scopes; adding a business for platform staff.
-- [ ] M4: packages per business, the platform defaults and a CSV export.
+- [x] (2026-11-12) M1: schema: businesses, memberships, membership venues, invitations, business packages;
+  migration of existing rows. The baseline migration `20261112150016_baseline` (build-in-slices, slice 1
+  (a)); `Business`, `Membership`, `MembershipVenue`, `Invitation`, `PlatformDefaultPackage` in
+  `apps/api/prisma/schema.prisma`.
+- [x] (2026-11-12) M2: the access policy and the principal; every service scoped through it; the audit
+  log (ADR-0012). `apps/api/src/core/access/` (`policy.ts`, `principal.ts`, `venue-scope.ts`,
+  `access.guard.ts`, `access.test.ts`), `@Can` on the routes (22 files), `AuditLog`, `GET /api/me` with
+  capabilities drawing the web's menu (`apps/web/lib/nav.ts`). Sign-in itself moved to auth (ADR-0019).
+- [x] (2026-11-14) M3: invitations and the people API for both scopes; adding a business for platform
+  staff. `apps/api/src/people/invitations/` and `people/team/` (build-in-slices, slice 1, slice 2 (b),
+  slice 3 (a)); invitations sent by auth since ADR-0019.
+- [x] (2026-11-13) M4: packages per business, the platform defaults and a CSV export.
+  `apps/api/src/venues/packages/`, `PlatformDefaultPackage`, the CSV export in b666800 (slice 1 (e)).
 - [x] (2026-11-28) M5: the business profile: name and logo, stored and served as ADR-0009 says
   (build-in-slices, slice 5 (e)).
 - [ ] M6: live acceptance against production with a test business, once the Hearth screens exist.

@@ -72,8 +72,8 @@ re-establishes the tunnel within about 45 seconds; a router switched between an 
   completes over HTTP (a 25-second request was checked on Bun), but Cloudflare ends a proxied
   request at 100 seconds. If a real board approaches that, setup becomes a job whose progress
   the live view streams.
-- **A physical board.** WireGuard is in RouterOS 7's main package; confirm on the board bought
-  for M8.
+- **A physical board.** WireGuard is in RouterOS 7's main package; confirm on the first physical
+  board.
 - **The IP binding** (`ip-binding-backend`) bypasses the hotspot for the management address,
   which matters only if the API sits on the guest network; to be removed once confirmed with a
   guest client.
