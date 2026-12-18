@@ -782,7 +782,16 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        from the audit log. The third fact, the last 3 digits of the number a business pays HashiNet from,
        isn't recorded yet: it comes with "I've paid" in the business's books, so until then both other
        facts must match.
-    5. The web for all of it, on the approved prototype.
+    5. The web for all of it, on the approved prototype. Built 18 December 2026 in three slices, each
+       walked at 390px against the local API: the person (Confirm it's you as a shared step,
+       `components/people/confirm-its-you.tsx`, opened on top of the action's own dialog and running it
+       again once confirmed; Leave and `/leaving`; the refused sign-in with its day; Accounts' Actions,
+       Deactivate, Reactivate and Verify identity; Team's Remove naming the deletion day), the business
+       (Settings › Close the business; the closed page, with a way to another workspace when there is
+       one) and the platform (the business page's Archive, Restore and Hand over; Businesses marking a
+       closed business). A refusal is said before Confirm it's you is asked (Leave for the only owner or
+       the admin, a mistyped business name, a sole owner's Deactivate). The dialogs name the deletion day
+       from `/api/me` (`deletesIfNow`), not a typed "30 days".
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
     person's sessions and keep their memberships and records, so Cancel and Reactivate restore them;
     Deactivate takes Confirm it's you and may act on another admin; both refused for a sole owner of a
@@ -1120,6 +1129,15 @@ CI green); deployed (the platform's deploy agent running the new release); accep
   protect act. Turning on or replacing the authenticator and new recovery codes ask for the password
   too: Better Auth's own check, which the approved prototype doesn't show.
   Date/Author: 2026-12-07 / owner, built by Claude.
+
+- Decision: Confirm it's you opens on top of the action's own dialog, asked when its button is pressed,
+  and the action runs again by itself once confirmed (owner, 17 December 2026, every product). The
+  lifecycle asks it for Leave, Deactivate, Reactivate, every team removal, Hand over, Archive and Close,
+  and for service access only when it sets Read-only or Suspended, as the approved prototype does;
+  Restore doesn't ask. A refusal the API can already give is given first, so nobody confirms for nothing.
+  The older account flows (name, email, password, passkeys, the authenticator) still ask it as step 1 of
+  2, before their own form: a follow-up to bring them on top.
+  Date/Author: 2026-12-18 / owner, built by Claude.
 
 ## Outcomes & Retrospective
 

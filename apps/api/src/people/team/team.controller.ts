@@ -63,7 +63,7 @@ export class TeamController {
     await this.team.changeRole(staff, membershipId, parseInput(changeRoleInput, body));
   }
 
-  /** Says when their account is deleted, when this took their last role; Confirm it's you first then. */
+  /** Asks Confirm it's you for any removal; says when their account is deleted, when this took their last role. */
   @Delete(":membershipId")
   @HttpCode(200)
   @Can("team.manage")
