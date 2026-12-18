@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Removing someone from a team also withdraws the invitations waiting for them in that workspace, so an
+  old offer can't give the role back. Verify identity's three checks a day hold when several are sent at
+  once.
 - People are no longer deleted at once (ADR-0020). Leave HashiNet takes Confirm it's you, signs the person
   out and deletes their account 30 days later; signing in before then opens only the page to cancel.
   HashiNet's admin deactivates someone in Accounts, with a reason and Confirm it's you: signed out, sign-in

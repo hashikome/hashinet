@@ -61,7 +61,7 @@ describe("HashiNet's team", () => {
     });
   });
 
-  test("removing someone withdraws the invitations they sent", async () => {
+  test("removing someone withdraws what they sent and what waits for them here", async () => {
     const { c } = await staff("admin");
     await platformMember(t.db, { email: "daudi@example.com", name: "Daudi", role: "manager" });
     const daudi = browser(api);
@@ -70,10 +70,26 @@ describe("HashiNet's team", () => {
       email: "juma@example.com",
       role: "operator",
     });
+    // An older offer to Daudi would give back the role just taken away; a business's is its own.
+    const offer = (businessId: string | null) =>
+      t.db.invitation.create({
+        data: {
+          email: "daudi@example.com",
+          scope: businessId === null ? "platform" : "business",
+          businessId,
+          role: businessId === null ? "manager" : "business_manager",
+          expiresAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+    const old = await offer(null);
+    const elsewhere = await offer(await testBusinessId(t.db, "Zuhura Café"));
     const id = (await team(c)).members.find((m) => m.email === "daudi@example.com")?.membershipId;
     expect((await c.request("DELETE", `/api/team/${id}`)).status).toBe(200);
-    const sent = await t.db.invitation.findFirstOrThrow({ where: { email: "juma@example.com" } });
-    expect(sent.revokedAt).not.toBeNull();
+    const revoked = async (where: { id: string } | { email: string }) =>
+      (await t.db.invitation.findFirstOrThrow({ where })).revokedAt !== null;
+    expect(await revoked({ email: "juma@example.com" })).toBe(true);
+    expect(await revoked({ id: old.id })).toBe(true);
+    expect(await revoked({ id: elsewhere.id })).toBe(false);
   });
 
   test("a role change keeps what the person sent, and withdraws what waits for them", async () => {

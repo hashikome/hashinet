@@ -87,6 +87,21 @@ describe("Verify identity", () => {
     );
   });
 
+  test("checks sent at once still stop at three", async () => {
+    const manager = await staff("manager@example.com", "manager");
+    const { id } = await neema();
+    const path = `/api/accounts/${id}/verify`;
+    const sent = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        manager.request("POST", path, { name: "Bahari", paid: "1000" }),
+      ),
+    );
+    expect(sent.filter((r) => r.status === 200 || r.status === 201)).toHaveLength(3);
+    expect(await t.db.auditLog.count({ where: { action: "account.verify", targetId: id } })).toBe(
+      3,
+    );
+  });
+
   test("the admin and managers only, never themselves or anyone at or above them", async () => {
     const admin = await staff("admin@example.com", "admin");
     const manager = await staff("manager@example.com", "manager");

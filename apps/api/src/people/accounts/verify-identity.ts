@@ -5,12 +5,14 @@ import type { Principal } from "../../core/access/principal.js";
 import { outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { businessDayOf } from "../../core/time/business-day.js";
 
 const CHECKS_A_DAY = 3;
 const MATCHES_NEEDED = 2;
+const NO_CHECKS_LEFT = "No checks left today for this account: try again tomorrow.";
 
 const answers = z
   .object({
@@ -92,7 +94,7 @@ export class VerifyIdentity {
           ? `There's too little on record for ${first} to check here. Call them back on the number they gave HashiNet.`
           : `${first} is only on HashiNet's team, so there's nothing on record to check. Confirm it's them in person or by a call.`
         : today >= CHECKS_A_DAY
-          ? "No checks left today for this account: try again tomorrow."
+          ? NO_CHECKS_LEFT
           : null;
     const last = checks[0];
     return {
@@ -118,14 +120,29 @@ export class VerifyIdentity {
     }
     const { facts } = await this.reach(staff, userId);
     const n = matched(facts, typed);
-    await this.audit.record(staff, {
-      action: "account.verify",
-      businessId: null,
-      venueId: null,
-      target: { type: "user", id: userId },
-      change: { before: {}, after: { matched: n } },
+    // Checks sent at once are counted one at a time, so the day's limit holds.
+    const left = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`account.verify:${userId}`}))`;
+      const today = (await this.checks(userId, tx)).filter(
+        (c) => businessDayOf(c.at) === businessDayOf(now),
+      ).length;
+      if (today >= CHECKS_A_DAY) {
+        throw new ForbiddenException(apiError("VERIFY_CLOSED", NO_CHECKS_LEFT));
+      }
+      await this.audit.record(
+        staff,
+        {
+          action: "account.verify",
+          businessId: null,
+          venueId: null,
+          target: { type: "user", id: userId },
+          change: { before: {}, after: { matched: n } },
+        },
+        tx,
+      );
+      return CHECKS_A_DAY - today - 1;
     });
-    return { matched: n, needed: MATCHES_NEEDED, left: state.left - 1 };
+    return { matched: n, needed: MATCHES_NEEDED, left };
   }
 
   /** The account, if the reader may verify it, with the facts its active businesses hold. */
@@ -165,8 +182,8 @@ export class VerifyIdentity {
   }
 
   /** Its checks, newest first, as the audit log keeps them. */
-  private async checks(userId: string) {
-    const rows = await this.db.auditLog.findMany({
+  private async checks(userId: string, db: Pick<Prisma.TransactionClient, "auditLog"> = this.db) {
+    const rows = await db.auditLog.findMany({
       where: { action: "account.verify", targetType: "user", targetId: userId },
       orderBy: { createdAt: "desc" },
       take: 10,
