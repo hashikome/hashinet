@@ -199,7 +199,7 @@ export class InvitationsService {
         tx,
       );
     });
-    if (row !== null) await this.sender.withdraw(visitor, row.email);
+    if (row !== null) await this.sender.withdrawAll(visitor, [row.email]);
   }
 
   /**

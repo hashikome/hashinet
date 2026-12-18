@@ -57,10 +57,16 @@ export class TeamController {
   @Can("team.manage")
   async changeRole(
     @CurrentPrincipal() staff: Principal,
+    @Req() request: Request,
     @Param("membershipId", idParam()) membershipId: string,
     @Body() body: unknown,
   ) {
-    await this.team.changeRole(staff, membershipId, parseInput(changeRoleInput, body));
+    await this.team.changeRole(
+      staff,
+      visitorOf(request),
+      membershipId,
+      parseInput(changeRoleInput, body),
+    );
   }
 
   /** Asks Confirm it's you for any removal; says when their account is deleted, when this took their last role. */

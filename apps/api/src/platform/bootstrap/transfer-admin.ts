@@ -1,9 +1,9 @@
 import { AuditLog } from "../../core/audit/audit-log.js";
 import type { PrismaClient } from "../../core/database/client.js";
-import { withdrawOffersTo } from "../../people/invitations/pending.js";
+import { withdrawInvitations, withdrawOffersTo } from "../../people/invitations/pending.js";
 
 export type TransferResult =
-  | { moved: true; from: string; to: string }
+  | { moved: true; from: string; to: string; withdrawn: string[] }
   | { moved: false; why: "no_admin" | "not_on_team" | "not_active" | "already" };
 
 /**
@@ -32,17 +32,14 @@ export async function transferAdmin(
   if (next.user.state !== "active") return { moved: false, why: "not_active" };
 
   const audit = new AuditLog(db);
-  await db.$transaction(async (tx) => {
+  const withdrawn = await db.$transaction(async (tx) => {
     await tx.membership.update({ where: { id: current.id }, data: { role: "manager" } });
     await tx.membership.update({ where: { id: next.id }, data: { role: "admin" } });
     await tx.session.deleteMany({ where: { activeMembershipId: current.id } });
-    await withdrawOffersTo(tx, [current.userId, next.userId], null);
+    const offers = await withdrawOffersTo(tx, [current.userId, next.userId], null);
     // A waiting admin's invitation would make a second admin on accepting. Every other invitation the
     // old admin sent stays valid: they were admin when they sent it.
-    await tx.invitation.updateMany({
-      where: { scope: "platform", role: "admin", acceptedAt: null, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    const admins = await withdrawInvitations(tx, { scope: "platform", role: "admin" });
     for (const [m, before, after] of [
       [current.id, "admin", "manager"],
       [next.id, next.role, "admin"],
@@ -58,6 +55,7 @@ export async function transferAdmin(
         tx,
       );
     }
+    return [...new Set([...offers, ...admins])];
   });
-  return { moved: true, from: current.user.email, to: email };
+  return { moved: true, from: current.user.email, to: email, withdrawn };
 }

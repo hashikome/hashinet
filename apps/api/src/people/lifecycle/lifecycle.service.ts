@@ -21,6 +21,8 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
+import { InvitationSender } from "../invitations/invitation-sender.js";
+import { withdrawInvitations } from "../invitations/pending.js";
 import {
   activeAgain,
   DAY_MS,
@@ -49,6 +51,7 @@ export class LifecycleService {
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
+    private readonly sender: InvitationSender,
   ) {}
 
   /** Why this person can't leave now, said when Leave is pressed (the prototype's refusal); null if they can. */
@@ -213,13 +216,11 @@ export class LifecycleService {
         tx,
       );
       // What they sent and nobody has accepted goes with them; Reactivate doesn't bring it back.
-      await tx.invitation.updateMany({
-        where: { invitedBy: { userId: user.id }, acceptedAt: null, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      return this.endSessions(tx, user.id);
+      const withdrawn = await withdrawInvitations(tx, { invitedBy: { userId: user.id } });
+      return { sessions: await this.endSessions(tx, user.id), withdrawn };
     });
-    await this.endServiceSessions(visitor, ended);
+    await this.endServiceSessions(visitor, ended.sessions);
+    await this.sender.withdrawAll(visitor, ended.withdrawn);
   }
 
   /** Reactivate, by the platform admin after Confirm it's you: back as they were. */

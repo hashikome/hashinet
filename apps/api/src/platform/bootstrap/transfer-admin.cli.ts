@@ -1,11 +1,15 @@
 import { parseArgs } from "node:util";
 import { loadConfig } from "../../core/config/config.js";
+import { HttpSignInService } from "../../core/auth/sign-in-service.js";
 import { createPrismaClient } from "../../core/database/client.js";
+import { endLinks } from "../../people/invitations/invitation-sender.js";
 import { transferAdmin } from "./transfer-admin.js";
 
 // bun run platform:transfer-admin someone@example.com
 // Moves the admin role to someone already on HashiNet's team. It asks for the address again at the
 // terminal, so it can't run unattended. A first admin is platform:bootstrap-admin's.
+/** The command's own visitor, as the sign-in service's limits count it. */
+const OPERATOR = { ip: "127.0.0.1", agent: "hashinet platform:transfer-admin" };
 const { positionals } = parseArgs({ allowPositionals: true });
 const email = positionals[0]?.trim().toLowerCase() ?? "";
 if (email === "" || positionals.length > 1) {
@@ -23,10 +27,18 @@ if (again !== email) {
   process.stderr.write("The addresses differ: nothing changed.\n");
   process.exit(1);
 }
-const db = createPrismaClient(loadConfig().databaseUrl);
+const config = loadConfig();
+if (config.signIn === null) {
+  process.stderr.write("Sign-in isn't configured: set SIGNIN_URL and the OIDC settings.\n");
+  process.exit(2);
+}
+const signIn = new HttpSignInService(config.signIn);
+const db = createPrismaClient(config.databaseUrl);
 try {
   const result = await transferAdmin(db, { email });
   if (result.moved) {
+    // The invitations it withdrew end at auth too, as Team's Withdraw ends one.
+    await endLinks(db, signIn, OPERATOR, result.withdrawn);
     process.stdout.write(
       `${result.to} is HashiNet's admin. ${result.from} is a manager now, and their sessions have ended.\n`,
     );

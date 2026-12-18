@@ -30,7 +30,7 @@ import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
-import { withdrawOffersTo } from "../invitations/pending.js";
+import { withdrawInvitations, withdrawOffersTo } from "../invitations/pending.js";
 import { removedIfNoRole } from "../lifecycle/rules.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
@@ -226,20 +226,25 @@ export class TeamService {
         tx,
       );
     });
-    await this.sender.withdraw(visitor, current.email);
+    await this.sender.withdrawAll(visitor, [current.email]);
   }
 
   /** Gives someone below the reader another role below the reader's, with its venues. */
-  async changeRole(staff: Principal, membershipId: string, input: z.infer<typeof changeRoleInput>) {
+  async changeRole(
+    staff: Principal,
+    visitor: Visitor,
+    membershipId: string,
+    input: z.infer<typeof changeRoleInput>,
+  ) {
     const member = await this.manageable(staff, membershipId);
     if (!assignableRoles(staff.role).includes(input.role)) throw outranked();
     const venues = await this.venuesFor(staff, input.role, input.venueIds);
     const sameVenues =
       venues.length === member.venueIds.length && venues.every((v) => member.venueIds.includes(v));
     if (member.role === input.role && sameVenues) return;
-    await this.db.$transaction(async (tx) => {
+    const withdrawn = await this.db.$transaction(async (tx) => {
       await tx.membership.update({ where: { id: member.id }, data: { role: input.role } });
-      await withdrawOffersTo(tx, [member.userId], staff.businessId);
+      const offers = await withdrawOffersTo(tx, [member.userId], staff.businessId);
       await tx.membershipVenue.deleteMany({ where: { membershipId: member.id } });
       await tx.membershipVenue.createMany({
         data: venues.map((venueId) => ({ membershipId: member.id, venueId })),
@@ -258,7 +263,9 @@ export class TeamService {
         },
         tx,
       );
+      return offers;
     });
+    await this.sender.withdrawAll(visitor, withdrawn);
   }
 
   /** Takes someone below the reader off the team: their sessions end, and their history stays. */
@@ -273,11 +280,10 @@ export class TeamService {
     const ended = await this.db.$transaction(async (tx) => {
       await tx.membership.update({ where: { id: member.id }, data: { status: "removed" } });
       // What they sent and nobody has accepted goes with them, and so does what waits for them here.
-      await tx.invitation.updateMany({
-        where: { invitedById: member.id, acceptedAt: null, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      await withdrawOffersTo(tx, [member.userId], staff.businessId);
+      const withdrawn = [
+        ...(await withdrawInvitations(tx, { invitedById: member.id })),
+        ...(await withdrawOffersTo(tx, [member.userId], staff.businessId)),
+      ];
       // Their last role gone, their account is deleted in 30 days unless an invitation keeps it, and
       // every session they have ends; otherwise only the sessions acting as this role.
       const from =
@@ -302,9 +308,10 @@ export class TeamService {
         },
         tx,
       );
-      return { sessions: sessions.map((s) => s.serviceSession), deletesAt };
+      return { sessions: sessions.map((s) => s.serviceSession), deletesAt, withdrawn };
     });
     for (const s of ended.sessions) await this.service.signOut(visitor, s).catch(captureFailure);
+    await this.sender.withdrawAll(visitor, ended.withdrawn);
     return { deletesAt: ended.deletesAt?.toISOString() ?? null };
   }
 

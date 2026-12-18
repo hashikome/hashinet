@@ -22,6 +22,23 @@ const AS: Record<MembershipRole, string> = {
   venue_operator: "a venue operator",
 };
 
+/**
+ * After HashiNet withdrew invitations: auth's link for each address ends too, unless another of HashiNet's
+ * invitations to it still waits on it (auth holds one link per address). HashiNet's own refusal already
+ * stands, so a failure here is reported, not answered.
+ */
+export async function endLinks(
+  db: Pick<PrismaService, "invitation">,
+  service: SignInService,
+  visitor: Visitor,
+  emails: string[],
+): Promise<void> {
+  for (const email of emails) {
+    const waiting = await db.invitation.count({ where: { email, ...pending() } });
+    if (waiting === 0) await service.revokeInvitation(visitor, email).catch(captureFailure);
+  }
+}
+
 /** What a sent invitation gives HashiNet back: auth's ID for it, and until when its link works. */
 export interface Sent {
   authInvitationId: string;
@@ -41,15 +58,9 @@ export class InvitationSender {
     private readonly db: PrismaService,
   ) {}
 
-  /**
-   * After HashiNet withdrew an invitation: auth's link ends too, unless another of HashiNet's
-   * invitations to the address still waits on it (auth holds one link per address). HashiNet's own
-   * refusal already stands, so a failure here is reported, not answered.
-   */
-  async withdraw(visitor: Visitor, email: string): Promise<void> {
-    const waiting = await this.db.invitation.count({ where: { email, ...pending() } });
-    if (waiting > 0) return;
-    await this.service.revokeInvitation(visitor, email).catch(captureFailure);
+  /** After HashiNet withdrew invitations to these addresses: their links at auth end too (`endLinks`). */
+  async withdrawAll(visitor: Visitor, emails: string[]): Promise<void> {
+    await endLinks(this.db, this.service, visitor, emails);
   }
 
   /** Sends an invitation for `businessId`'s team (null for HashiNet's own, or a new business). */

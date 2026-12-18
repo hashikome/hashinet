@@ -9,12 +9,16 @@ import {
   NotFoundException,
   Param,
   Post,
+  Req,
 } from "@nestjs/common";
+import type { Request } from "express";
 import { z } from "zod";
 import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { requireConfirmed } from "../../core/auth/confirmed.js";
+import { visitorOf } from "../../core/auth/sessions.js";
+import type { Visitor } from "../../core/auth/sign-in-service.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -26,6 +30,8 @@ import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { RouterSync } from "../../network/monitor/router-sync.js";
 import { RoutersModule } from "../../network/routers/routers.module.js";
+import { InvitationSender } from "../../people/invitations/invitation-sender.js";
+import { InvitationsModule } from "../../people/invitations/invitations.module.js";
 import { withdrawOffersTo } from "../../people/invitations/pending.js";
 import { deletesAtFrom } from "../../people/lifecycle/rules.js";
 import { BusinessDeletion } from "./business-deletion.js";
@@ -64,6 +70,7 @@ class BusinessLifecycle {
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
     private readonly sync: RouterSync,
+    private readonly sender: InvitationSender,
   ) {}
 
   /** Its owner closes it, from Settings, typing its name. */
@@ -131,7 +138,12 @@ class BusinessLifecycle {
    * owners sent stays valid: they held the role when they sent it; the new owner
    * withdraws any they don't want.
    */
-  async handOver(admin: Principal, businessId: string, body: unknown): Promise<void> {
+  async handOver(
+    admin: Principal,
+    visitor: Visitor,
+    businessId: string,
+    body: unknown,
+  ): Promise<void> {
     const { membershipId } = parseInput(handOverInput, body);
     const b = await this.db.business.findUnique({ where: { id: businessId } });
     if (b === null) throw notFound();
@@ -162,12 +174,16 @@ class BusinessLifecycle {
       );
     }
     await requireConfirmed(this.db, admin.sessionId);
-    await this.db.$transaction(async (tx) => {
+    const withdrawn = await this.db.$transaction(async (tx) => {
       const owners = await tx.membership.findMany({
         where: { businessId, role: "owner", status: "active" },
         select: { id: true, userId: true },
       });
-      await withdrawOffersTo(tx, [to.userId, ...owners.map((o) => o.userId)], businessId);
+      const offers = await withdrawOffersTo(
+        tx,
+        [to.userId, ...owners.map((o) => o.userId)],
+        businessId,
+      );
       await tx.membership.updateMany({
         where: { id: { in: owners.map((o) => o.id) } },
         data: { role: "business_manager" },
@@ -188,7 +204,9 @@ class BusinessLifecycle {
         },
         tx,
       );
+      return offers;
     });
+    await this.sender.withdrawAll(visitor, withdrawn);
   }
 
   private async shut(
@@ -280,10 +298,11 @@ class BusinessLifecycleController {
   @Can("business.archive")
   async handOver(
     @CurrentPrincipal() admin: Principal,
+    @Req() request: Request,
     @Param("id", idParam()) id: string,
     @Body() body: unknown,
   ): Promise<void> {
-    await this.lifecycle.handOver(admin, id, body);
+    await this.lifecycle.handOver(admin, visitorOf(request), id, body);
   }
 }
 
@@ -300,7 +319,7 @@ class BusinessJobs extends ScheduledJobs {
 
 /** Closing, archiving, restoring, handing over and deleting a business (ADR-0020, 4 and 5). */
 @Module({
-  imports: [RoutersModule],
+  imports: [RoutersModule, InvitationsModule],
   controllers: [BusinessLifecycleController],
   providers: [BusinessLifecycle, BusinessDeletion, BusinessJobs],
 })

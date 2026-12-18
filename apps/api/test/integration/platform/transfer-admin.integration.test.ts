@@ -35,6 +35,7 @@ describe("platform:transfer-admin", () => {
       moved: true,
       from: "admin@example.com",
       to: "next@example.com",
+      withdrawn: [],
     });
     const role = async (id: string) =>
       (await t.db.membership.findUniqueOrThrow({ where: { id } })).role;

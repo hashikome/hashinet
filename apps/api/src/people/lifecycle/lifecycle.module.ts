@@ -2,6 +2,7 @@ import { Inject, Injectable, Module } from "@nestjs/common";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { IntervalJob, ScheduledJobs } from "../../core/jobs/interval-job.js";
+import { InvitationsModule } from "../invitations/invitations.module.js";
 import { PeopleDeletion } from "./deletion.js";
 import { LifecycleController } from "./lifecycle.controller.js";
 import { LifecycleService } from "./lifecycle.service.js";
@@ -21,6 +22,7 @@ class LifecycleJobs extends ScheduledJobs {
 
 /** A person's lifecycle (ADR-0020): Leave and Cancel, Deactivate and Reactivate, and deletion. */
 @Module({
+  imports: [InvitationsModule],
   controllers: [LifecycleController],
   providers: [LifecycleService, PeopleDeletion, LifecycleJobs],
   exports: [LifecycleService],

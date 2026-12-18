@@ -70,6 +70,7 @@ describe("HashiNet's team", () => {
       email: "juma@example.com",
       role: "operator",
     });
+    const juma = invitationTokenFor(api, "juma@example.com");
     // An older offer to Daudi would give back the role just taken away; a business's is its own.
     const offer = (businessId: string | null) =>
       t.db.invitation.create({
@@ -90,6 +91,13 @@ describe("HashiNet's team", () => {
     expect(await revoked({ email: "juma@example.com" })).toBe(true);
     expect(await revoked({ id: old.id })).toBe(true);
     expect(await revoked({ id: elsewhere.id })).toBe(false);
+    // Auth's link for what Daudi sent ends too, as Team's own Withdraw ends one.
+    const late = await browser(api).request("POST", "/api/auth/invitation/accept", {
+      token: juma,
+      givenName: "Juma",
+      familyName: "Y",
+    });
+    expect(late).toMatchObject({ status: 410, body: { code: "EXPIRED" } });
   });
 
   test("a role change keeps what the person sent, and withdraws what waits for them", async () => {
