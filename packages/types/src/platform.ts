@@ -296,6 +296,8 @@ export interface BusinessSummary {
   }[];
   /** Across its routers: the worst of them, or setting up while none has served. */
   condition: RouterCondition;
+  /** Closed by its owner or archived, and waiting for its day (ADR-0020, 4). */
+  closed: boolean;
   createdAt: Timestamp;
 }
 
@@ -361,6 +363,26 @@ export interface BusinessDetail {
   }[];
   venues: BusinessSummary["venues"];
   serviceAccess: ServiceAccessDetail;
+  closed: {
+    since: Timestamp;
+    /** Who closed it: its owner (Close the business) or HashiNet's admin (Archive). */
+    by: string;
+    byOwner: boolean;
+    reason: string | null;
+    /** When it is deleted with its records, unless restored first. */
+    deletesAt: Timestamp;
+  } | null;
+  /** What the reader may do to it now (ADR-0020, 4 and 5). */
+  lifecycle: {
+    mayArchive: boolean;
+    mayRestore: boolean;
+    /** Why Restore is refused, said when it's pressed: no owner left who can sign in. */
+    restoreRefused: string | null;
+    /** Only while suspended, and only the admin. */
+    mayHandOver: boolean;
+    /** Who it can go to: its members who can sign in, other than its owners, business managers first. */
+    handOverTo: { membershipId: string; name: string; role: MembershipRole }[];
+  };
 }
 
 /** Why a business can't sell: its overdue bill, or a hold by HashiNet's team. */

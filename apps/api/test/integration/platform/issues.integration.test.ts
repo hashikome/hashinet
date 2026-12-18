@@ -346,7 +346,7 @@ describe("Issues", () => {
     const admin = await signedIn("admin@example.com");
     const id = (await issues(admin)).issues[0]?.id ?? "";
     await t.db.issue.update({ where: { id }, data: { holderId: asha.membershipId } });
-    expect((await admin.request("DELETE", `/api/team/${asha.membershipId}`)).status).toBe(204);
+    expect((await admin.request("DELETE", `/api/team/${asha.membershipId}`)).status).toBe(200);
     expect((await issues(admin)).issues[0]?.holder).toBeNull();
 
     await t.db.router.delete({ where: { id: router.id } });

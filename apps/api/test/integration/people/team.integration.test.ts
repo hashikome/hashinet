@@ -71,7 +71,7 @@ describe("HashiNet's team", () => {
       role: "operator",
     });
     const id = (await team(c)).members.find((m) => m.email === "daudi@example.com")?.membershipId;
-    expect((await c.request("DELETE", `/api/team/${id}`)).status).toBe(204);
+    expect((await c.request("DELETE", `/api/team/${id}`)).status).toBe(200);
     const sent = await t.db.invitation.findFirstOrThrow({ where: { email: "juma@example.com" } });
     expect(sent.revokedAt).not.toBeNull();
   });
@@ -172,7 +172,7 @@ describe("HashiNet's team", () => {
       active: { role: "manager" },
     });
 
-    expect((await c.request("DELETE", `/api/team/${id}`)).status).toBe(204);
+    expect((await c.request("DELETE", `/api/team/${id}`)).status).toBe(200);
     expect((await hamisi.request("GET", "/api/me")).status).toBe(401);
     expect((await team(c)).members.map((m) => m.email)).toEqual(["admin@example.com"]);
 

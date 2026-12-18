@@ -140,6 +140,11 @@ export interface TeamMember {
   manageable: boolean;
 }
 
+/** `DELETE /api/team/:id`: when the person's account is deleted, if this took their last role. */
+export interface TeamRemoval {
+  deletesAt: Timestamp | null;
+}
+
 /** `GET /api/team`: the reader's team and its pending invitations. */
 export interface TeamList {
   members: TeamMember[];
@@ -205,6 +210,8 @@ export interface AccountRecord {
   authenticator: boolean;
   /** Whether the reader may sign it out of HashiNet: never themselves or someone at or above them. */
   mayBeSignedOut: boolean;
+  /** Whether the reader may run Verify identity on it (ADR-0020, 6): the same reach as signing out. */
+  mayVerify: boolean;
   state: PersonState;
   /** When `state` took effect, who set it (null when they left themselves), why (Deactivate's reason),
    * and where a removal took their last role; all null while active. */

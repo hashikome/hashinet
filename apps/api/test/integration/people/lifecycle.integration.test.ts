@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AccountList, LeavingState } from "@hashinet/types";
+import { businessDayOf } from "../../../src/core/time/business-day.js";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -158,7 +159,7 @@ describe("deactivating an account", () => {
       (await admin.request("POST", `/api/accounts/${musa.id}/deactivate`, { reason: "Fraud" }))
         .status,
     ).toBe(204);
-    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(204);
+    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(200);
     expect((await userOf("musa@example.com")).state).toBe("deactivated");
     expect(
       (
@@ -231,13 +232,18 @@ describe("removing someone's last role", () => {
     });
 
     const neema = await confirmed("neema@example.com");
-    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(204);
+    const taken = await neema.request("DELETE", `/api/team/${musa.membershipId}`);
     const removed = await userOf("musa@example.com");
+    expect(taken).toMatchObject({
+      status: 200,
+      body: { deletesAt: removed.deletesAt?.toISOString() },
+    });
     expect(removed).toMatchObject({ state: "removed", stateFrom: "Zuhura Café" });
     expect(within(removed.deletesAt, 30 * DAY)).toBe(true);
+    // Their sign-in page names the day.
     expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
       status: 403,
-      body: { problem: "removed" },
+      body: { problem: "removed", on: businessDayOf(removed.deletesAt ?? new Date(0)) },
     });
 
     expect(
@@ -284,7 +290,7 @@ describe("removing someone's last role", () => {
       data: { userId: musa.id, scope: "business", businessId: other, role: "venue_operator" },
     });
     const neema = await confirmed("neema@example.com");
-    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(204);
+    expect((await neema.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(200);
     expect((await userOf("musa@example.com")).state).toBe("active");
 
     // Platform team: the last role taken from someone who only had that one.
@@ -295,7 +301,7 @@ describe("removing someone's last role", () => {
       name: "Hamisi",
       role: "operator",
     });
-    expect((await admin.request("DELETE", `/api/team/${hamisi.membershipId}`)).status).toBe(204);
+    expect((await admin.request("DELETE", `/api/team/${hamisi.membershipId}`)).status).toBe(200);
     expect(await userOf("hamisi@example.com")).toMatchObject({
       state: "removed",
       stateFrom: "HashiNet's team",

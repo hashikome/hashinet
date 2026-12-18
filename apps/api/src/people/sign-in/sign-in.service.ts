@@ -29,6 +29,7 @@ import { SecretBox } from "../../core/crypto/secret-box.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { parseInput } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
+import { businessDayOf } from "../../core/time/business-day.js";
 import type { SignInAttempt } from "../../generated/prisma/client.js";
 import type { SignInPurpose } from "../../generated/prisma/enums.js";
 import {
@@ -49,7 +50,8 @@ type CallbackProblem =
   | "removed";
 
 export type Finished =
-  | { kind: "refused"; problem: CallbackProblem }
+  /** `deletesOn`: a removed person's deletion day in Dar es Salaam, which their page names. */
+  | { kind: "refused"; problem: CallbackProblem; deletesOn: string | null }
   | { kind: "signed-in"; token: string; maxAgeSeconds: number; goTo: string };
 
 /** The account's name, as auth holds it: every account is made with one, so one without is refused. */
@@ -164,7 +166,7 @@ export class SignIn {
       digestOf(browser) !== attempt.tokenDigest ||
       attempt.serviceSession === null
     ) {
-      return { kind: "refused", problem: "expired" };
+      return { kind: "refused", problem: "expired", deletesOn: null };
     }
     const visitor = visitorOf(request);
     let signedIn: Awaited<ReturnType<Oidc["exchange"]>>;
@@ -174,7 +176,7 @@ export class SignIn {
       ways = await this.service.person(visitor, signedIn.sub);
     } catch (error) {
       captureFailure(error);
-      return { kind: "refused", problem: "unavailable" };
+      return { kind: "refused", problem: "unavailable", deletesOn: null };
     }
     const email = signedIn.email.toLowerCase();
     // Someone HashiNet knows by this address under another ID of auth's is the same person only
@@ -189,7 +191,7 @@ export class SignIn {
       } catch (error) {
         if (!(error instanceof SignInRefused && error.reason === "not-recognised")) {
           captureFailure(error);
-          return { kind: "refused", problem: "unavailable" };
+          return { kind: "refused", problem: "unavailable", deletesOn: null };
         }
         other = null;
       }
@@ -201,7 +203,7 @@ export class SignIn {
         });
       } else {
         captureFailure(new Error("Two of auth's accounts give HashiNet the same address"));
-        return { kind: "refused", problem: "unavailable" };
+        return { kind: "refused", problem: "unavailable", deletesOn: null };
       }
     }
     const answers = attempt.answers === null ? null : answersShape.parse(attempt.answers);
@@ -219,7 +221,7 @@ export class SignIn {
           ended: string[];
           leaving: boolean;
         }
-      | { refused: "deactivated" | "removed" }
+      | { refused: "deactivated" | "removed"; deletesAt: Date | null }
       | null;
     try {
       outcome = await this.db.$transaction(async (tx) => {
@@ -233,7 +235,7 @@ export class SignIn {
           passkeyCount: ways.passkeys,
         };
         // Deleted, with auth not yet done deleting the account: nothing of theirs comes back.
-        if (known?.deletedAt) return { refused: "removed" as const };
+        if (known?.deletedAt) return { refused: "removed" as const, deletesAt: null };
         const user = known
           ? await tx.user.update({
               where: { id: known.id },
@@ -253,7 +255,8 @@ export class SignIn {
               },
             });
         // A deactivated person is refused before anything is accepted: no invitation of theirs is used up.
-        if (user.state === "deactivated") return { refused: "deactivated" as const };
+        if (user.state === "deactivated")
+          return { refused: "deactivated" as const, deletesAt: null };
         if (attempt.invitationId !== null) {
           const business = answers?.business ? businessAnswers.parse(answers) : null;
           await this.invitations.accept(tx, attempt.invitationId, user, business);
@@ -274,15 +277,15 @@ export class SignIn {
         }
         // A removed person's sign-in is refused with no invitation to accept; a leaving person signs in to
         // only the page that cancels it (ADR-0020). Read again: an accepted invitation keeps the account.
-        const { state } = await tx.user.findUniqueOrThrow({
+        const { state, deletesAt } = await tx.user.findUniqueOrThrow({
           where: { id: user.id },
-          select: { state: true },
+          select: { state: true, deletesAt: true },
         });
         const members = await tx.membership.count({ where: { userId: user.id, status: "active" } });
         const waiting = await tx.invitation.count({
           where: { email: user.email, ...pending(now) },
         });
-        if (state === "removed" && waiting === 0) return { refused: state };
+        if (state === "removed" && waiting === 0) return { refused: state, deletesAt };
         if (members === 0 && waiting === 0) return null;
         // A reset password ends every session the person had, as a stolen one might be among them.
         const ended =
@@ -316,18 +319,24 @@ export class SignIn {
       // The invitation was used, revoked or replaced while the person set up their way in.
       if (error instanceof NotFoundException) {
         await this.endServiceSession(request, serviceSession);
-        return { kind: "refused", problem: "invitation" };
+        return { kind: "refused", problem: "invitation", deletesOn: null };
       }
       if (error instanceof SignInUnavailable) {
         captureFailure(error);
         await this.endServiceSession(request, serviceSession);
-        return { kind: "refused", problem: "unavailable" };
+        return { kind: "refused", problem: "unavailable", deletesOn: null };
       }
       throw error;
     }
     if (outcome === null || "refused" in outcome) {
       await this.endServiceSession(request, serviceSession);
-      return { kind: "refused", problem: outcome === null ? "no-access" : outcome.refused };
+      return outcome === null
+        ? { kind: "refused", problem: "no-access", deletesOn: null }
+        : {
+            kind: "refused",
+            problem: outcome.refused,
+            deletesOn: outcome.deletesAt ? businessDayOf(outcome.deletesAt) : null,
+          };
     }
     for (const ended of outcome.ended) await this.endServiceSession(request, ended);
     // Someone with no team yet goes to the invitations waiting for them.

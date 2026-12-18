@@ -211,7 +211,7 @@ export async function finishSignIn(c: Client, step: Reply): Promise<Reply> {
   const problem = to.searchParams.get("problem");
   return problem === null
     ? { status: 200, body: { goTo: to.pathname }, headers: landed.headers }
-    : { status: 403, body: { problem }, headers: landed.headers };
+    : { status: 403, body: { problem, on: to.searchParams.get("on") }, headers: landed.headers };
 }
 
 /** Gives the person the test password and signs in with it. */

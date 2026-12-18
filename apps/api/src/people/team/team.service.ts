@@ -1,3 +1,4 @@
+import type { TeamRemoval } from "@hashinet/types";
 import {
   INVITED_ROLES,
   type InvitationRecord,
@@ -259,7 +260,7 @@ export class TeamService {
   }
 
   /** Takes someone below the reader off the team: their sessions end, and their history stays. */
-  async remove(staff: Principal, visitor: Visitor, membershipId: string): Promise<void> {
+  async remove(staff: Principal, visitor: Visitor, membershipId: string): Promise<TeamRemoval> {
     const member = await this.manageable(staff, membershipId);
     // Taking someone's last role schedules their account's deletion, so it asks Confirm it's you first.
     const others = await this.db.membership.count({
@@ -280,7 +281,7 @@ export class TeamService {
           ? "HashiNet's team"
           : (await tx.business.findUniqueOrThrow({ where: { id: staff.businessId } })).name;
       const last = others === 0;
-      if (last) await removedIfNoRole(tx, member.userId, staff.userId, from);
+      const deletesAt = last ? await removedIfNoRole(tx, member.userId, staff.userId, from) : null;
       const where = last ? { userId: member.userId } : { activeMembershipId: member.id };
       const sessions = await tx.session.findMany({ where, select: { serviceSession: true } });
       await tx.session.deleteMany({ where });
@@ -297,9 +298,10 @@ export class TeamService {
         },
         tx,
       );
-      return sessions.map((s) => s.serviceSession);
+      return { sessions: sessions.map((s) => s.serviceSession), deletesAt };
     });
-    for (const s of ended) await this.service.signOut(visitor, s).catch(captureFailure);
+    for (const s of ended.sessions) await this.service.signOut(visitor, s).catch(captureFailure);
+    return { deletesAt: ended.deletesAt?.toISOString() ?? null };
   }
 
   /**

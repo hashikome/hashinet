@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { VerifyCheck, VerifyState } from "@hashinet/types";
+import type { AccountList, VerifyCheck, VerifyState } from "@hashinet/types";
 import { browser, type Client, enrollAuthenticatorFor, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -93,6 +93,15 @@ describe("Verify identity", () => {
     const operator = await staff("operator@example.com", "operator");
     const { id } = await neema();
     expect((await operator.request("GET", `/api/accounts/${id}/verify`)).status).toBe(403);
+    // Accounts says whom the reader may verify: the same reach as signing out.
+    const rows = ((await manager.request("GET", "/api/accounts")).body as AccountList).accounts;
+    const may = Object.fromEntries(rows.map((a) => [a.email, a.mayVerify]));
+    expect(may).toMatchObject({
+      "neema@example.com": true,
+      "operator@example.com": true,
+      "admin@example.com": false,
+      "manager@example.com": false,
+    });
     expect((await admin.request("GET", `/api/accounts/${id}/verify`)).status).toBe(200);
     const ids = new Map(
       (await t.db.user.findMany({ select: { id: true, email: true } })).map((u) => [u.email, u.id]),

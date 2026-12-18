@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Me } from "@hashinet/types";
+import type { BusinessDetail, BusinessList, Me } from "@hashinet/types";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -40,6 +40,8 @@ async function zuhura() {
 }
 
 const business = (id: string) => t.db.business.findUniqueOrThrow({ where: { id } });
+const detail = async (c: Client, id: string) =>
+  (await c.request("GET", `/api/businesses/${id}`)).body as BusinessDetail;
 
 describe("closing a business", () => {
   test("its owner closes it after Confirm it's you, typing its name; its team then reaches only Account", async () => {
@@ -137,6 +139,15 @@ describe("archiving and restoring", () => {
     });
     const me = (await z.manager.request("GET", "/api/me")).body as Me;
     expect(me.active.business?.closed).toMatchObject({ byOwner: null });
+    // Its page says who archived it, why and when it goes; only the admin restores it.
+    expect(await detail(admin, z.businessId)).toMatchObject({
+      closed: { by: "Paul", byOwner: false, reason: "Contract ended" },
+      lifecycle: { mayArchive: false, mayRestore: true, restoreRefused: null, mayHandOver: false },
+    });
+    expect((await detail(staff, z.businessId)).lifecycle).toMatchObject({
+      mayArchive: false,
+      mayRestore: false,
+    });
 
     expect((await admin.request("POST", `${path}/restore`)).status).toBe(204);
     expect(await business(z.businessId)).toMatchObject({ status: "active", deletesAt: null });
@@ -152,6 +163,7 @@ describe("archiving and restoring", () => {
     await z.owner.request("POST", "/api/business/close", { name: "Zuhura Café" });
     // Closed, it no longer holds its owner: Neema may leave.
     expect((await z.owner.request("POST", "/api/me/leave")).status).toBe(204);
+    expect((await detail(admin, z.businessId)).lifecycle.restoreRefused).toContain("no owner left");
     expect(await admin.request("POST", `/api/businesses/${z.businessId}/restore`)).toMatchObject({
       status: 409,
       body: { code: "NO_OWNER" },
@@ -171,7 +183,15 @@ describe("handing a business over", () => {
         body: { code: "NOT_SUSPENDED" },
       },
     );
+    expect((await detail(admin, z.businessId)).lifecycle).toMatchObject({
+      mayHandOver: false,
+      handOverTo: [],
+    });
     await t.db.business.update({ where: { id: z.businessId }, data: { access: "suspended" } });
+    expect((await detail(admin, z.businessId)).lifecycle).toMatchObject({
+      mayHandOver: true,
+      handOverTo: [{ membershipId: z.grace.membershipId, name: "Grace", role: "business_manager" }],
+    });
     expect(await admin.request("POST", path, { membershipId: z.neema.membershipId })).toMatchObject(
       {
         status: 409,
@@ -276,6 +296,11 @@ describe("deleting a closed business on its day", () => {
       "../../../src/platform/businesses/business-deletion.js"
     );
     await api.app.get(BusinessDeletion).sweep();
+    // Gone from Businesses: its row is a tombstone for HashiNet's invoices only.
+    const admin = await confirmed("admin@example.com");
+    expect((await admin.request("GET", `/api/businesses/${z.businessId}`)).status).toBe(404);
+    const listed = (await admin.request("GET", "/api/businesses")).body as BusinessList;
+    expect(listed.businesses.map((b) => b.id)).not.toContain(z.businessId);
 
     const row = await business(z.businessId);
     expect(row).toMatchObject({ name: "Zuhura Café", status: "closed", logoKey: null });

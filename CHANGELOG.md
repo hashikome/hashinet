@@ -22,6 +22,12 @@
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
+- What the screens need to draw the lifecycle, from the API: a business's page says when and by whom it
+  was closed, its deletion day, and whether the reader may archive, restore (and why not) or hand it over,
+  with whom it can go to; a deleted business leaves Businesses and reports, kept only for its invoices;
+  Accounts says whom the reader may verify; removing someone's last role answers their deletion day; and
+  a removed person's refused sign-in names it. Saving a business's service access now asks Confirm it's
+  you and Restore doesn't, as the approved prototype says.
 - Verify identity, for HashiNet's admin and managers before support resets someone's sign-in: the answers
   the person wrote are compared with what their businesses hold, and only how many matched comes back; two
   must, 3 checks per account a day, each audited, never on yourself or anyone at or above you. Someone with

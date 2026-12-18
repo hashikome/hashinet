@@ -166,7 +166,7 @@ export class AnalyticsReports {
     const [rows, businesses] = await Promise.all([
       this.events(period, only),
       this.db.business.findMany({
-        where: query.businessId === null ? {} : { id: query.businessId },
+        where: { deletedAt: null, ...(query.businessId === null ? {} : { id: query.businessId }) },
         select: {
           id: true,
           name: true,

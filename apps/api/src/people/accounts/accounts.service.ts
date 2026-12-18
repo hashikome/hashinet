@@ -62,6 +62,7 @@ export class AccountsService {
       select: { id: true, name: true },
     });
     const mayDeactivate = allows(staff.role, "account.deactivate");
+    const verifies = allows(staff.role, "account.verify");
     const refusals = new Map<string, string>();
     if (mayDeactivate) {
       for (const u of users) {
@@ -104,6 +105,7 @@ export class AccountsService {
         passkeys: u.passkeyCount,
         authenticator: u.hasAuthenticator,
         mayBeSignedOut: u.state === "active" && mayReach(staff, u.id, team),
+        mayVerify: verifies && u.state === "active" && mayReach(staff, u.id, team),
         state: u.state,
         stateSince: u.stateSince?.toISOString() ?? null,
         stateBy: setters.find((s) => s.id === u.stateByUserId)?.name ?? null,

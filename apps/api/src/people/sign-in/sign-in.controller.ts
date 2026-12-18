@@ -371,7 +371,8 @@ export class SignInController {
     const finished = await this.signIn.finish(request, code, state);
     clearCookie(response, this.secure, ATTEMPT_COOKIE, "/api/auth");
     if (finished.kind === "refused") {
-      response.redirect(303, `${web}/sign-in?problem=${finished.problem}`);
+      const on = finished.deletesOn ? `&on=${finished.deletesOn}` : "";
+      response.redirect(303, `${web}/sign-in?problem=${finished.problem}${on}`);
       return;
     }
     setCookie(response, this.secure, SESSION_COOKIE, finished.token, finished.maxAgeSeconds);

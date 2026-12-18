@@ -56,6 +56,7 @@ export class BusinessesController {
   async list(): Promise<BusinessList> {
     const [rows, counts] = await Promise.all([
       this.db.business.findMany({
+        where: { deletedAt: null },
         orderBy: { name: "asc" },
         include: listed,
       }),
@@ -73,6 +74,7 @@ export class BusinessesController {
           venues,
           // The worst of its routers: a venue with none adds nothing.
           condition: worstCondition(venues.filter((v) => v.routers > 0).map((v) => v.condition)),
+          closed: b.status === "closed",
           createdAt: b.createdAt.toISOString(),
         };
       }),
@@ -149,8 +151,8 @@ export class BusinessesController {
     @Param("id", idParam()) id: string,
   ): Promise<BusinessDetail> {
     const [b, counts] = await Promise.all([
-      this.db.business.findUnique({
-        where: { id },
+      this.db.business.findFirst({
+        where: { id, deletedAt: null },
         include: {
           memberships: {
             // Its owners and managers; its operators are the business's own (ADR-0014, 1).
@@ -173,6 +175,15 @@ export class BusinessesController {
     // Money is the admin's and managers' (billing is theirs): an operator sees the state, not sums.
     const serviceAccess = await this.access.detail(id, allows(staff.role, "billing.overview"));
     const owner = b.memberships.find((m) => m.role === "owner");
+    const admin = allows(staff.role, "business.archive");
+    const closed = b.status === "closed";
+    const ownerLeft = await this.db.membership.count({
+      where: { businessId: id, role: "owner", status: "active", user: { state: "active" } },
+    });
+    const closer = b.closedByUserId
+      ? await this.db.user.findUnique({ where: { id: b.closedByUserId }, select: { name: true } })
+      : null;
+    const pool = admin && !closed && b.access === "suspended" ? await this.handOverPool(id) : [];
     return {
       id: b.id,
       name: b.name,
@@ -189,7 +200,40 @@ export class BusinessesController {
       })),
       venues: b.venues.map((v) => venueOf(v, counts)),
       serviceAccess,
+      closed:
+        closed && b.closedAt && b.deletesAt
+          ? {
+              since: b.closedAt.toISOString(),
+              by: closer?.name ?? "HashiNet",
+              byOwner: b.closedReason === null,
+              reason: b.closedReason,
+              deletesAt: b.deletesAt.toISOString(),
+            }
+          : null,
+      lifecycle: {
+        mayArchive: admin && !closed,
+        mayRestore: admin && closed,
+        restoreRefused:
+          closed && ownerLeft === 0
+            ? `${b.name} has no owner left who can sign in, so restoring it would leave nobody to run it.`
+            : null,
+        mayHandOver: admin && !closed && b.access === "suspended",
+        handOverTo: pool,
+      },
     };
+  }
+
+  /** Its members who can sign in, other than its owners: business managers first, as they run it all already. */
+  private async handOverPool(businessId: string) {
+    const rows = await this.db.membership.findMany({
+      where: { businessId, status: "active", role: { not: "owner" }, user: { state: "active" } },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, role: true, user: { select: { name: true } } },
+    });
+    const rank = (r: string) => (r === "business_manager" ? 0 : 1);
+    return rows
+      .sort((x, y) => rank(x.role) - rank(y.role))
+      .map((m) => ({ membershipId: m.id, name: m.user.name, role: m.role }));
   }
 
   /** HashiNet's team holds a business's access by hand, or gives it back to its bills (ADR-0014, 4). */

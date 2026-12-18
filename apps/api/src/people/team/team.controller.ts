@@ -1,4 +1,4 @@
-import type { InvitationRecord, TeamList } from "@hashinet/types";
+import type { InvitationRecord, TeamList, TeamRemoval } from "@hashinet/types";
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
@@ -63,14 +63,15 @@ export class TeamController {
     await this.team.changeRole(staff, membershipId, parseInput(changeRoleInput, body));
   }
 
+  /** Says when their account is deleted, when this took their last role; Confirm it's you first then. */
   @Delete(":membershipId")
-  @HttpCode(204)
+  @HttpCode(200)
   @Can("team.manage")
-  async remove(
+  remove(
     @CurrentPrincipal() staff: Principal,
     @Req() request: Request,
     @Param("membershipId", idParam()) membershipId: string,
-  ) {
-    await this.team.remove(staff, visitorOf(request), membershipId);
+  ): Promise<TeamRemoval> {
+    return this.team.remove(staff, visitorOf(request), membershipId);
   }
 }
