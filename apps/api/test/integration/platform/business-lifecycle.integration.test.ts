@@ -198,9 +198,27 @@ describe("handing a business over", () => {
         body: { code: "NOT_A_MEMBER" },
       },
     );
+    // Neema's invitation stays; an older offer waiting for Grace is withdrawn.
+    await z.owner.request("POST", "/api/team/invitations", {
+      email: "juma@example.com",
+      role: "business_manager",
+    });
+    const offer = await t.db.invitation.create({
+      data: {
+        email: "grace@example.com",
+        scope: "business",
+        businessId: z.businessId,
+        role: "business_manager",
+        expiresAt: new Date(Date.now() + DAY),
+      },
+    });
     expect((await admin.request("POST", path, { membershipId: z.grace.membershipId })).status).toBe(
       204,
     );
+    const revoked = async (where: { id: string } | { email: string }) =>
+      (await t.db.invitation.findFirstOrThrow({ where })).revokedAt !== null;
+    expect(await revoked({ email: "juma@example.com" })).toBe(false);
+    expect(await revoked({ id: offer.id })).toBe(true);
     const role = async (id: string) =>
       (await t.db.membership.findUniqueOrThrow({ where: { id } })).role;
     expect(await role(z.grace.membershipId)).toBe("owner");

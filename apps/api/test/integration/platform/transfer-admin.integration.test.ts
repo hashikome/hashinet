@@ -63,10 +63,22 @@ describe("platform:transfer-admin", () => {
         expiresAt: new Date(Date.now() + 86_400_000),
       },
     });
+    // An older offer waiting for the old admin can't give back the role.
+    const offer = await t.db.invitation.create({
+      data: {
+        email: "admin@example.com",
+        scope: "platform",
+        role: "manager",
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
     expect((await transferAdmin(t.db, { email: "next@example.com" })).moved).toBe(true);
     expect(
       (await t.db.invitation.findUniqueOrThrow({ where: { id: invited.id } })).revokedAt,
     ).toBeNull();
+    expect(
+      (await t.db.invitation.findUniqueOrThrow({ where: { id: offer.id } })).revokedAt,
+    ).not.toBeNull();
   });
 
   test("refuses anyone not on HashiNet's team, and changes nothing", async () => {

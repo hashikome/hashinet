@@ -30,6 +30,7 @@ import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
+import { withdrawOffersTo } from "../invitations/pending.js";
 import { removedIfNoRole } from "../lifecycle/lifecycle.service.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
@@ -238,6 +239,7 @@ export class TeamService {
     if (member.role === input.role && sameVenues) return;
     await this.db.$transaction(async (tx) => {
       await tx.membership.update({ where: { id: member.id }, data: { role: input.role } });
+      await withdrawOffersTo(tx, [member.userId], staff.businessId);
       await tx.membershipVenue.deleteMany({ where: { membershipId: member.id } });
       await tx.membershipVenue.createMany({
         data: venues.map((venueId) => ({ membershipId: member.id, venueId })),

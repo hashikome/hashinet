@@ -1,5 +1,6 @@
 import { AuditLog } from "../../core/audit/audit-log.js";
 import type { PrismaClient } from "../../core/database/client.js";
+import { withdrawOffersTo } from "../../people/invitations/pending.js";
 
 export type TransferResult =
   | { moved: true; from: string; to: string }
@@ -35,6 +36,7 @@ export async function transferAdmin(
     await tx.membership.update({ where: { id: current.id }, data: { role: "manager" } });
     await tx.membership.update({ where: { id: next.id }, data: { role: "admin" } });
     await tx.session.deleteMany({ where: { activeMembershipId: current.id } });
+    await withdrawOffersTo(tx, [current.userId, next.userId], null);
     // A waiting admin's invitation would make a second admin on accepting. Every other invitation the
     // old admin sent stays valid: they were admin when they sent it (Paul, 18 December 2026).
     await tx.invitation.updateMany({

@@ -22,6 +22,9 @@
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
+- Every role change (Change role, a venue role's venues, a hand-over, moving the admin role) keeps the
+  invitations the person sent and withdraws those waiting for them in that workspace, so an old offer
+  can't give back a role just taken away.
 - What the screens need to draw the lifecycle, from the API: a business's page says when and by whom it
   was closed, its deletion day, and whether the reader may archive, restore (and why not) or hand it over,
   with whom it can go to; a deleted business leaves Businesses and reports, kept only for its invoices;
