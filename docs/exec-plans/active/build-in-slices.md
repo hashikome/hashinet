@@ -770,7 +770,11 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        December 2026: RADIUS refuses a closed business's sign-ins and its guests online are ended through
        the routers' existing path, with no router setting changed; selling, the monthly bill, router issues
        and invitations stop with it; Restore needs an owner who can still sign in. Its emails (hand-over,
-       closing) wait for prototype screens. Still to build: deleting a closed business on its day.
+       closing) wait for prototype screens. Deleting a closed business on its day built the same day: the
+       row stays with its name and address for HashiNet's invoices, credit notes and payments, and so do
+       the audit rows HashiNet's team and the system wrote about it; its own team's rows go (ADR-0012:
+       kept while the business exists). Not built: deleting those invoices when the tax retention period
+       ends, until the accountant confirms the period (about five years, ADR-0020).
        Invitations (Paul, 18 December 2026, workspace 509707f): moving the admin role or a business's
        ownership keeps every invitation the old holder sent; removing or deactivating someone withdraws
        theirs. Leaving keeps them, as the person may cancel within 30 days (Paul, 18 December 2026).

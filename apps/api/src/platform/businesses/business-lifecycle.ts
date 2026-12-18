@@ -3,6 +3,7 @@ import {
   ConflictException,
   Controller,
   HttpCode,
+  Inject,
   Injectable,
   Module,
   NotFoundException,
@@ -14,14 +15,18 @@ import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { requireConfirmed } from "../../core/auth/confirmed.js";
+import type { AppConfig } from "../../core/config/config.js";
+import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
+import { IntervalJob, ScheduledJobs } from "../../core/jobs/interval-job.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { RouterSync } from "../../network/monitor/router-sync.js";
 import { RoutersModule } from "../../network/routers/routers.module.js";
+import { BusinessDeletion } from "./business-deletion.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DELETE_AFTER_DAYS = 30;
@@ -279,10 +284,21 @@ class BusinessLifecycleController {
   }
 }
 
-/** Closing, archiving, restoring and handing over a business (ADR-0020, 4 and 5). */
+/** Deletes closed businesses on their day. */
+@Injectable()
+class BusinessJobs extends ScheduledJobs {
+  protected readonly jobs: IntervalJob[];
+
+  constructor(@Inject(APP_CONFIG) config: AppConfig, deletion: BusinessDeletion) {
+    super(config.jobsEnabled);
+    this.jobs = [new IntervalJob("businesses.deletion", 3_600_000, () => deletion.sweep())];
+  }
+}
+
+/** Closing, archiving, restoring, handing over and deleting a business (ADR-0020, 4 and 5). */
 @Module({
   imports: [RoutersModule],
   controllers: [BusinessLifecycleController],
-  providers: [BusinessLifecycle],
+  providers: [BusinessLifecycle, BusinessDeletion, BusinessJobs],
 })
 export class BusinessLifecycleModule {}

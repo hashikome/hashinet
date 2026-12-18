@@ -16,7 +16,9 @@
   its guests online are signed out, it sells nothing and gets no monthly bill, an invitation to it can't be
   accepted, and its team reaches only Account and security; no router setting changes, so Restore brings
   it back as it was, provided an owner can still sign in. The admin hands a suspended business to another
-  member: they become its owner, its owners business managers.
+  member: they become its owner, its owners business managers. On its day, an hourly job deletes a closed
+  business with its records (venues, routers, packages, vouchers, guests' payments and sessions, its team's
+  audit rows); HashiNet's invoices, credit notes and payments for it stay as issued, under its name.
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.

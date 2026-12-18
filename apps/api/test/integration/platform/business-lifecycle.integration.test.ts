@@ -189,3 +189,143 @@ describe("handing a business over", () => {
     expect(await t.db.auditLog.count({ where: { action: "business.hand_over" } })).toBe(1);
   });
 });
+
+describe("deleting a closed business on its day", () => {
+  async function closedOn(businessId: string, daysAgo: number) {
+    await t.db.business.update({
+      where: { id: businessId },
+      data: {
+        status: "closed",
+        closedAt: new Date(Date.now() - daysAgo * DAY),
+        deletesAt: new Date(Date.now() - (daysAgo - 30) * DAY),
+      },
+    });
+  }
+
+  test("its records go; HashiNet's invoices and the row with its name stay; its members are removed", async () => {
+    const z = await zuhura();
+    await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
+    // Grace works in another business too, so she keeps her account.
+    await t.db.membership.create({
+      data: {
+        userId: z.grace.id,
+        scope: "business",
+        businessId: await testBusinessId(t.db, "Bahari Lodge"),
+        role: "business_manager",
+      },
+    });
+    const venue = await t.db.venue.create({
+      data: {
+        businessId: z.businessId,
+        name: "Zuhura Garden",
+        region: "Dar es Salaam",
+        area: "Sinza",
+      },
+    });
+    await t.db.router.create({
+      data: { venueId: venue.id, name: "Lobby", ipAddress: "192.168.88.2" },
+    });
+    const pkg = await t.db.package.create({
+      data: {
+        businessId: z.businessId,
+        name: "Day",
+        durationMinutes: 1440,
+        downloadSpeedMbps: 10,
+        priceTsh: 2000,
+        deviceLimit: 1,
+      },
+    });
+    await t.db.voucher.create({
+      data: {
+        venueId: venue.id,
+        packageId: pkg.id,
+        code: "482716936518",
+        durationMinutes: 1440,
+        priceTsh: 2000,
+      },
+    });
+    const invoice = await t.db.invoice.create({
+      data: {
+        number: "INV-2026-10-0901",
+        businessId: z.businessId,
+        kind: "monthly_fees",
+        period: new Date("2026-09-01T00:00:00Z"),
+        issuedAt: new Date("2026-10-01T06:00:00Z"),
+        dueOn: new Date("2026-10-07T00:00:00Z"),
+        totalTsh: 5000,
+        lines: {
+          create: [{ position: 0, label: "Zuhura Garden", venueId: venue.id, amountTsh: 5000 }],
+        },
+      },
+    });
+    // The owner closes it (its team's own audit row), then 31 days pass.
+    await z.owner.request("POST", "/api/business/close", { name: "Zuhura Café" });
+    await t.db.auditLog.create({
+      data: {
+        action: "business.access",
+        category: "change",
+        outcome: "success",
+        targetType: "business",
+        targetId: z.businessId,
+        businessId: z.businessId,
+      },
+    });
+    await closedOn(z.businessId, 31);
+
+    const { BusinessDeletion } = await import(
+      "../../../src/platform/businesses/business-deletion.js"
+    );
+    await api.app.get(BusinessDeletion).sweep();
+
+    const row = await business(z.businessId);
+    expect(row).toMatchObject({ name: "Zuhura Café", status: "closed", logoKey: null });
+    expect(row.deletedAt).not.toBeNull();
+    expect(await t.db.venue.count({ where: { businessId: z.businessId } })).toBe(0);
+    expect(await t.db.router.count()).toBe(0);
+    expect(await t.db.voucher.count()).toBe(0);
+    expect(await t.db.package.count({ where: { businessId: z.businessId } })).toBe(0);
+    const kept = await t.db.invoice.findUniqueOrThrow({
+      where: { id: invoice.id },
+      include: { lines: true },
+    });
+    expect(kept).toMatchObject({
+      totalTsh: 5000,
+      lines: [{ label: "Zuhura Garden", venueId: null }],
+    });
+    // Its team's own audit rows go; the system's about it stay, with the deletion itself.
+    const audit = (await t.db.auditLog.findMany({ where: { businessId: z.businessId } })).map(
+      (a) => a.action,
+    );
+    expect(audit).not.toContain("business.close");
+    expect(audit).toEqual(expect.arrayContaining(["business.access", "business.delete"]));
+
+    expect(await t.db.user.findUniqueOrThrow({ where: { id: z.neema.id } })).toMatchObject({
+      state: "removed",
+      stateFrom: "Zuhura Café",
+    });
+    expect((await t.db.user.findUniqueOrThrow({ where: { id: z.grace.id } })).state).toBe("active");
+    expect(
+      await t.db.membership.count({ where: { businessId: z.businessId, status: "active" } }),
+    ).toBe(0);
+  });
+
+  test("one restored after the sweep read it, or not yet due, is left alone", async () => {
+    const z = await zuhura();
+    await closedOn(z.businessId, 29);
+    const { BusinessDeletion } = await import(
+      "../../../src/platform/businesses/business-deletion.js"
+    );
+    await api.app.get(BusinessDeletion).sweep();
+    expect((await business(z.businessId)).deletedAt).toBeNull();
+    await closedOn(z.businessId, 31);
+    await t.db.business.update({
+      where: { id: z.businessId },
+      data: { status: "active", closedAt: null, deletesAt: null },
+    });
+    const deletion = api.app.get(BusinessDeletion) as unknown as {
+      deleteOne: (tx: unknown, id: string, now: Date) => Promise<void>;
+    };
+    await t.db.$transaction((tx) => deletion.deleteOne(tx, z.businessId, new Date()));
+    expect(await business(z.businessId)).toMatchObject({ status: "active", deletedAt: null });
+  });
+});

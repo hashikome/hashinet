@@ -14,6 +14,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "business.archive": "Archived a business",
   "business.restore": "Restored a business",
   "business.hand_over": "Handed a business to a new owner",
+  "business.delete": "Business deleted, 30 days after closing",
   "profile.update": "Updated their profile",
   "authenticator.add": "Set up their authenticator",
   "authenticator.remove": "Removed their authenticator",

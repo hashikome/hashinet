@@ -306,7 +306,7 @@ const notOnHashiNet = () =>
 export async function removedIfNoRole(
   tx: Tx,
   userId: string,
-  by: string,
+  by: string | null,
   from: string,
 ): Promise<Date | null> {
   const left = await tx.membership.count({ where: { userId, status: "active" } });

@@ -355,6 +355,9 @@ model Business {
   closedByUserId       String?        @map("closed_by_user_id") @db.Uuid
   closedReason         String?        @map("closed_reason") @db.VarChar(200)
   deletesAt            DateTime?      @map("deletes_at") @db.Timestamptz(3)
+  /// When it was deleted with its records; the row stays, with its name and address, for HashiNet's
+  /// invoices and payments, which stay as issued (ADR-0020, 4).
+  deletedAt            DateTime?      @map("deleted_at") @db.Timestamptz(3)
   /// Its own copy of HashiNet's fee terms, made when it was added (ADR-0013, 3): a change to the
   /// platform's terms reaches only businesses added after it. Rates in basis points (500 is 5%).
   feeRateBp            Int            @default(500) @map("fee_rate_bp")

@@ -37,6 +37,7 @@ export const AUDIT_ACTIONS = [
   "business.archive",
   "business.restore",
   "business.hand_over",
+  "business.delete",
   "account.sign_out",
   "venue.create",
   "venue.update",
