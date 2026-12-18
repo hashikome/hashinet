@@ -394,6 +394,25 @@ describe("the deletion job", () => {
     expect(await t.db.auditLog.count({ where: { action: "account.delete" } })).toBe(1);
   });
 
+  test("someone who cancelled after the sweep read them is left alone", async () => {
+    const { PeopleDeletion } = await import("../../../src/people/lifecycle/deletion.js");
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "venue_operator",
+    });
+    await due(musa.id, "leaving", 31);
+    const deletion = api.app.get(PeopleDeletion) as unknown as {
+      deleteOne: (id: string, now: Date) => Promise<void>;
+    };
+    await t.db.user.update({
+      where: { id: musa.id },
+      data: { state: "active", stateSince: null, deletesAt: null },
+    });
+    await deletion.deleteOne(musa.id, new Date());
+    expect(await userOf("musa@example.com")).toMatchObject({ deletedAt: null, state: "active" });
+  });
+
   test("never deletes HashiNet's admin or a business's only owner", async () => {
     const { PeopleDeletion } = await import("../../../src/people/lifecycle/deletion.js");
     const admin = await platformMember(t.db, { email: "admin@example.com", name: "Paul" });

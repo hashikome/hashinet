@@ -62,6 +62,13 @@ export class PeopleDeletion {
       return;
     }
     await this.db.$transaction(async (tx) => {
+      // Claimed first, on the facts that made them due: someone who cancelled, was reactivated or
+      // accepted an invitation since the sweep read them matches nothing, and is left alone.
+      const claimed = await tx.user.updateMany({
+        where: { id: userId, state: { not: "active" }, deletedAt: null, deletesAt: { lte: now } },
+        data: { deletedAt: now },
+      });
+      if (claimed.count === 0) return;
       await tx.membership.updateMany({
         where: { userId, status: "active" },
         data: { status: "removed" },
@@ -78,7 +85,6 @@ export class PeopleDeletion {
           hasAuthenticator: false,
           passkeyCount: 0,
           lastSignedInAt: null,
-          deletedAt: now,
         },
       });
       await this.audit.atServer(
