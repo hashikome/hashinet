@@ -21,48 +21,21 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-
-/**
- * A person's data is deleted this many days after they leave, are deactivated or are removed, and a
- * business's records this many days after it closes (ADR-0020).
- */
-const DELETE_AFTER_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
-export const deletesAtFrom = (since: Date) =>
-  new Date(since.getTime() + DELETE_AFTER_DAYS * DAY_MS);
+import {
+  activeAgain,
+  DAY_MS,
+  deactivateRefusal,
+  deletesAtFrom,
+  leaveRefusal,
+  lockOwnerships,
+  soleHolder,
+} from "./rules.js";
 
 const reasonInput = z.object({
   reason: z.string().trim().min(1, "Say why: it's kept in the audit log.").max(200),
 });
 
 type Tx = Prisma.TransactionClient;
-
-/**
- * The only holder of a role that can't be left empty: a business's only owner, or HashiNet's admin. The
- * admin role moves only at the server (`platform:transfer-admin`); an owner's business is handed to
- * another member by HashiNet's team, or closed (ADR-0020, 5).
- */
-export async function soleHolder(db: Tx | PrismaService, userId: string) {
-  const held = await db.membership.findMany({
-    where: { userId, status: "active", role: { in: ["owner", "admin"] } },
-    include: { business: { select: { name: true, status: true } } },
-  });
-  for (const m of held) {
-    if (m.role === "admin") return { role: "admin" as const, of: "HashiNet" };
-    if (m.business?.status === "closed") continue;
-    const others = await db.membership.count({
-      where: {
-        businessId: m.businessId,
-        role: "owner",
-        status: "active",
-        id: { not: m.id },
-        user: { state: "active" },
-      },
-    });
-    if (others === 0) return { role: "owner" as const, of: m.business?.name ?? "" };
-  }
-  return null;
-}
 
 /**
  * A person's lifecycle (ADR-0020): HashiNet creates its people, so it removes them, and nothing is deleted
@@ -81,10 +54,7 @@ export class LifecycleService {
   /** Why this person can't leave now, said when Leave is pressed (the prototype's refusal); null if they can. */
   async leaveRefused(principal: Principal): Promise<string | null> {
     const sole = await soleHolder(this.db, principal.userId);
-    if (sole === null) return null;
-    return sole.role === "admin"
-      ? "You're HashiNet's admin. The role moves to someone on HashiNet's team at the server first; once it has, you can leave."
-      : `You're the only owner of ${sole.of}. Ask HashiNet's team to hand it to another member, or close the business in Settings, first.`;
+    return sole === null ? null : leaveRefusal(sole);
   }
 
   /**
@@ -98,6 +68,7 @@ export class LifecycleService {
     await requireConfirmed(this.db, principal.sessionId);
     const now = new Date();
     const ended = await this.db.$transaction(async (tx) => {
+      await lockOwnerships(tx, principal.userId, leaveRefusal);
       await tx.user.update({
         where: { id: principal.userId },
         data: {
@@ -210,24 +181,15 @@ export class LifecycleService {
     }
     const sole = await soleHolder(this.db, user.id);
     if (sole?.role === "admin") {
-      throw new ForbiddenException(
-        apiError(
-          "OUT_OF_REACH",
-          "HashiNet's admin isn't deactivated here: the role moves only at the server.",
-        ),
-      );
+      throw new ForbiddenException(apiError("OUT_OF_REACH", deactivateRefusal(user.name, sole)));
     }
     if (sole?.role === "owner") {
-      throw new ConflictException(
-        apiError(
-          "ONLY_OWNER",
-          `${user.name} is the only owner of ${sole.of}. Suspend ${sole.of} on its page, then hand it to another member or close it.`,
-        ),
-      );
+      throw new ConflictException(apiError("ONLY_OWNER", deactivateRefusal(user.name, sole)));
     }
     await requireConfirmed(this.db, staff.sessionId);
     const now = new Date();
     const ended = await this.db.$transaction(async (tx) => {
+      await lockOwnerships(tx, user.id, (sole) => deactivateRefusal(user.name, sole));
       await tx.user.update({
         where: { id: user.id },
         data: {
@@ -308,59 +270,5 @@ export class LifecycleService {
   }
 }
 
-const activeAgain = {
-  state: "active",
-  stateSince: null,
-  stateByUserId: null,
-  stateReason: null,
-  stateFrom: null,
-  deletesAt: null,
-} as const;
-
 const notOnHashiNet = () =>
   new NotFoundException(apiError("NOT_FOUND", "That account isn't on HashiNet."));
-
-/**
- * After a membership is removed: someone left with no role is removed too, so their account is deleted 30
- * days on unless they accept an invitation before then (ADR-0020, 3). Runs in the removal's transaction.
- * Someone leaving is removed on the day they already have; someone deactivated stays deactivated, so only
- * the admin restores them. Returns the deletion day when it was set now, else null.
- */
-export async function removedIfNoRole(
-  tx: Tx,
-  userId: string,
-  by: string | null,
-  from: string,
-): Promise<Date | null> {
-  const left = await tx.membership.count({ where: { userId, status: "active" } });
-  if (left > 0) return null;
-  const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-  // Deactivated stays deactivated (only the admin undoes it), but where the last role went is kept for
-  // the day they're reactivated with none.
-  if (user.state === "deactivated") {
-    await tx.user.update({ where: { id: userId }, data: { stateFrom: from } });
-    return null;
-  }
-  if (user.state === "removed") return null;
-  const now = new Date();
-  const since = user.state === "leaving" && user.stateSince !== null ? user.stateSince : now;
-  const deletesAt =
-    user.state === "leaving" && user.deletesAt !== null ? user.deletesAt : deletesAtFrom(now);
-  await tx.user.update({
-    where: { id: userId },
-    data: {
-      state: "removed",
-      stateSince: since,
-      stateByUserId: by,
-      stateReason: null,
-      stateFrom: from,
-      deletesAt,
-    },
-  });
-  return user.state === "active" ? deletesAt : null;
-}
-
-/** An invitation accepted by someone removed keeps their account: they're active again. */
-export async function keptByInvitation(tx: Tx, userId: string): Promise<void> {
-  await tx.user.updateMany({ where: { id: userId, state: "removed" }, data: activeAgain });
-}

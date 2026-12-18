@@ -27,7 +27,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { RouterSync } from "../../network/monitor/router-sync.js";
 import { RoutersModule } from "../../network/routers/routers.module.js";
 import { withdrawOffersTo } from "../../people/invitations/pending.js";
-import { deletesAtFrom } from "../../people/lifecycle/lifecycle.service.js";
+import { deletesAtFrom } from "../../people/lifecycle/rules.js";
 import { BusinessDeletion } from "./business-deletion.js";
 
 const HOUR = 60 * 60 * 1000;

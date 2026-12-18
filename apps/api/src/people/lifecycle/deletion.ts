@@ -3,7 +3,7 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { SIGN_IN_SERVICE, type SignInService } from "../../core/auth/sign-in-service.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
-import { soleHolder } from "./lifecycle.service.js";
+import { soleHolder } from "./rules.js";
 
 /** The job asks auth as the server, not on a visitor's behalf. */
 const SERVER = { ip: "127.0.0.1", agent: "hashinet people.deletion" };

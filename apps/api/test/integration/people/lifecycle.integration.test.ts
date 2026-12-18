@@ -89,6 +89,26 @@ describe("leaving HashiNet", () => {
     });
     expect(await t.db.user.count({ where: { state: { not: "active" } } })).toBe(0);
   });
+
+  test("two co-owners leaving at the same moment leave one owner behind", async () => {
+    const businessId = await testBusinessId(t.db, "Zuhura Café");
+    for (const [email, name] of [
+      ["neema@example.com", "Neema"],
+      ["juma@example.com", "Juma"],
+    ] as const) {
+      await businessMember(t.db, { email, name, role: "owner", businessId });
+    }
+    const [neema, juma] = [
+      await confirmed("neema@example.com"),
+      await confirmed("juma@example.com"),
+    ];
+    const answers = await Promise.all([
+      neema.request("POST", "/api/me/leave"),
+      juma.request("POST", "/api/me/leave"),
+    ]);
+    expect(answers.map((a) => a.status).sort()).toEqual([204, 409]);
+    expect(await t.db.user.count({ where: { state: "active" } })).toBe(1);
+  });
 });
 
 describe("deactivating an account", () => {

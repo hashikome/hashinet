@@ -13,7 +13,7 @@ import { normalizeTzPhone } from "../../core/phone.js";
 import { copyToBusiness, copyToVenue } from "../../guest/portal/copy-down.js";
 import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing-settings.js";
 import { OnboardingService } from "../../platform/onboarding/onboarding.service.js";
-import { keptByInvitation } from "../lifecycle/lifecycle.service.js";
+import { keptByInvitation } from "../lifecycle/rules.js";
 import { InvitationSender } from "./invitation-sender.js";
 import { pending } from "./pending.js";
 

@@ -31,7 +31,7 @@ import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
 import { withdrawOffersTo } from "../invitations/pending.js";
-import { removedIfNoRole } from "../lifecycle/lifecycle.service.js";
+import { removedIfNoRole } from "../lifecycle/rules.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
 

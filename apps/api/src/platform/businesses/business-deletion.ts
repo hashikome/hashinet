@@ -3,7 +3,7 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { businessDayOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-import { removedIfNoRole } from "../../people/lifecycle/lifecycle.service.js";
+import { removedIfNoRole } from "../../people/lifecycle/rules.js";
 import { BILLING_STARTS } from "../billing/invoices.js";
 
 type Tx = Prisma.TransactionClient;

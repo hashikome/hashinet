@@ -14,7 +14,7 @@ import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { logoUrl } from "../../guest/brand/logos.js";
-import { deletesAtFrom } from "../lifecycle/lifecycle.service.js";
+import { deletesAtFrom } from "../lifecycle/rules.js";
 
 const profileInput = z.object({ theme: z.enum(THEME_PREFERENCES) });
 

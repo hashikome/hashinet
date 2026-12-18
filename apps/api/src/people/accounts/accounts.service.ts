@@ -19,7 +19,7 @@ import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import { listed } from "../invitations/invitations.service.js";
-import { soleHolder } from "../lifecycle/lifecycle.service.js";
+import { deactivateRefusal, soleHolders } from "../lifecycle/rules.js";
 
 const isVenueRole = (role: MembershipRole) => (VENUE_ROLES as readonly string[]).includes(role);
 
@@ -65,16 +65,14 @@ export class AccountsService {
     const verifies = allows(staff.role, "account.verify");
     const refusals = new Map<string, string>();
     if (mayDeactivate) {
-      for (const u of users) {
-        if (u.state !== "active" || u.id === staff.userId) continue;
-        const sole = await soleHolder(this.db, u.id);
-        if (sole)
-          refusals.set(
-            u.id,
-            sole.role === "admin"
-              ? "HashiNet's admin isn't deactivated here: the role moves only at the server."
-              : `${u.name} is the only owner of ${sole.of}. Suspend ${sole.of} on its page, then hand it to another member or close it.`,
-          );
+      const reachable = users.filter((u) => u.state === "active" && u.id !== staff.userId);
+      const sole = await soleHolders(
+        this.db,
+        reachable.map((u) => u.id),
+      );
+      for (const u of reachable) {
+        const held = sole.get(u.id);
+        if (held) refusals.set(u.id, deactivateRefusal(u.name, held));
       }
     }
     const accounts = users.map((u): AccountRecord => {
