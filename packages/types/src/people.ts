@@ -171,6 +171,25 @@ export interface LeavingState {
   deletesAt: Timestamp | null;
 }
 
+/** Whether Verify identity can check an account now, and its last check (ADR-0020, 6). */
+export interface VerifyState {
+  open: boolean;
+  /** Why it can't, in a sentence: too little on record, or no checks left today. */
+  why: string | null;
+  /** Checks left today, of 3. */
+  left: number;
+  last: { at: Timestamp; matched: number } | null;
+  /** How many must match: 2. */
+  needed: number;
+}
+
+/** A check's answer: how many matched, never what is on record. */
+export interface VerifyCheck {
+  matched: number;
+  needed: number;
+  left: number;
+}
+
 export interface AccountRecord {
   id: string;
   name: string;

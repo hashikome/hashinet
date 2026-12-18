@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = [
   "account.deactivate",
   "account.reactivate",
   "account.delete",
+  "account.verify",
   "business.close",
   "business.archive",
   "business.restore",

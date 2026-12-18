@@ -10,6 +10,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "account.deactivate": "Deactivated an account",
   "account.reactivate": "Reactivated an account",
   "account.delete": "Account deleted, 30 days on",
+  "account.verify": "Verified an identity",
   "business.close": "Closed the business",
   "business.archive": "Archived a business",
   "business.restore": "Restored a business",

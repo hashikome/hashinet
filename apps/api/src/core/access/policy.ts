@@ -99,6 +99,8 @@ const POLICY = {
   "account.sign_out": PLATFORM_STAFF,
   // Only the admin ends or restores someone's access (ADR-0020, 3).
   "account.deactivate": ["admin"],
+  // Verify identity: the admin and managers, before support resets a sign-in (ADR-0020, 6).
+  "account.verify": PLATFORM_STAFF,
   // A business's own profile, its name, address and logo (ADR-0009, 1): those who reach the whole
   // business read it; its owner alone changes it.
   "business.profile.read": WHOLE_BUSINESS,

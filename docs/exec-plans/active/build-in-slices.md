@@ -778,7 +778,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        Invitations (Paul, 18 December 2026, workspace 509707f): moving the admin role or a business's
        ownership keeps every invitation the old holder sent; removing or deactivating someone withdraws
        theirs. Leaving keeps them, as the person may cancel within 30 days (Paul, 18 December 2026).
-    4. Verify identity.
+    4. Verify identity. Built 18 December 2026 in the API (`/api/accounts/:id/verify`), its checks counted
+       from the audit log. The third fact, the last 3 digits of the number a business pays HashiNet from,
+       isn't recorded yet: it comes with "I've paid" in the business's books, so until then both other
+       facts must match.
     5. The web for all of it, on the approved prototype.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
     person's sessions and keep their memberships and records, so Cancel and Reactivate restore them;
