@@ -232,6 +232,8 @@ export class SignIn {
           hasAuthenticator: ways.totp,
           passkeyCount: ways.passkeys,
         };
+        // Deleted, with auth not yet done deleting the account: nothing of theirs comes back.
+        if (known?.deletedAt) return { refused: "removed" as const };
         const user = known
           ? await tx.user.update({
               where: { id: known.id },

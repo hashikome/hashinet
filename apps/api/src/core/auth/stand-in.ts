@@ -142,6 +142,8 @@ export class SignInStandIn implements SignInService, Oidc {
     this.sessions.clear();
     this.unreachable.clear();
     this.sent.length = 0;
+    this.removed.length = 0;
+    this.failRemovals = 0;
   }
 
   /** An account with HashiNet's role and the given ways in; `sub` matches a person HashiNet has. */

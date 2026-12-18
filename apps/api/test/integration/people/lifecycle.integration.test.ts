@@ -316,3 +316,96 @@ describe("the migration's backfill", () => {
     expect(kept.id).toEqual(expect.any(String));
   });
 });
+
+describe("the deletion job", () => {
+  const due = (id: string, state: "leaving" | "deactivated" | "removed", daysAgo: number) =>
+    t.db.user.update({
+      where: { id },
+      data: {
+        state,
+        stateSince: new Date(Date.now() - daysAgo * DAY),
+        deletesAt: new Date(Date.now() - (daysAgo - 30) * DAY),
+      },
+    });
+
+  test("deletes their own data on the day, keeps their name on records, and asks auth until it answers", async () => {
+    const { PeopleDeletion } = await import("../../../src/people/lifecycle/deletion.js");
+    const deletion = api.app.get(PeopleDeletion);
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa Ally",
+      role: "venue_operator",
+    });
+    await signIn(api, browser(api), "musa@example.com");
+    const asha = await businessMember(t.db, {
+      email: "asha@example.com",
+      name: "Asha",
+      role: "venue_operator",
+    });
+    await t.db.auditLog.create({
+      data: {
+        action: "voucher.sell",
+        category: "change",
+        actorUserId: musa.id,
+        actorMembershipId: musa.membershipId,
+        targetType: "voucher",
+        targetId: "v1",
+        outcome: "success",
+      },
+    });
+    await due(musa.id, "leaving", 31);
+    await due(asha.id, "removed", 29);
+    const { subject } = await userOf("musa@example.com");
+
+    api.auth.failRemovals = 1;
+    await deletion.sweep();
+    // Auth hasn't deleted the account yet: signing in with it brings nothing back.
+    expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
+      status: 403,
+      body: { problem: "removed" },
+    });
+    const gone = await t.db.user.findUniqueOrThrow({ where: { id: musa.id } });
+    expect(gone).toMatchObject({
+      name: "Musa Ally",
+      phone: null,
+      hasPassword: false,
+      removedFromAuthAt: null,
+    });
+    expect(gone.email).not.toContain("musa");
+    expect(gone.deletedAt).not.toBeNull();
+    expect(await t.db.session.count({ where: { userId: musa.id } })).toBe(0);
+    expect(await t.db.membership.count({ where: { userId: musa.id, status: "active" } })).toBe(0);
+    const record = await t.db.auditLog.findFirstOrThrow({
+      where: { action: "voucher.sell" },
+      include: { actorMembership: { select: { user: { select: { name: true } } } } },
+    });
+    expect(record.actorMembership?.user.name).toBe("Musa Ally");
+    expect(api.auth.removed).toEqual([]);
+
+    await deletion.sweep();
+    expect(api.auth.removed).toEqual([subject]);
+    expect(
+      (await t.db.user.findUniqueOrThrow({ where: { id: musa.id } })).removedFromAuthAt,
+    ).not.toBeNull();
+    await deletion.sweep();
+    expect(api.auth.removed).toEqual([subject]);
+    // Asha has a day left.
+    expect(await userOf("asha@example.com")).toMatchObject({ deletedAt: null });
+    expect(await t.db.auditLog.count({ where: { action: "account.delete" } })).toBe(1);
+  });
+
+  test("never deletes HashiNet's admin or a business's only owner", async () => {
+    const { PeopleDeletion } = await import("../../../src/people/lifecycle/deletion.js");
+    const admin = await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
+    const owner = await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+    });
+    await due(admin.id, "leaving", 31);
+    await due(owner.id, "deactivated", 31);
+    await api.app.get(PeopleDeletion).sweep();
+    expect(await t.db.user.count({ where: { deletedAt: { not: null } } })).toBe(0);
+    expect(await t.db.membership.count({ where: { status: "active" } })).toBe(2);
+  });
+});

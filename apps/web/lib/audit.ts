@@ -9,6 +9,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "account.leave_cancel": "Cancelled leaving HashiNet",
   "account.deactivate": "Deactivated an account",
   "account.reactivate": "Reactivated an account",
+  "account.delete": "Account deleted, 30 days on",
   "profile.update": "Updated their profile",
   "authenticator.add": "Set up their authenticator",
   "authenticator.remove": "Removed their authenticator",

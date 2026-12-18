@@ -130,7 +130,7 @@ export class LifecycleService {
   /** Cancel deletion: a leaving person is back as they were, with their memberships. */
   async cancel(person: SignedInPerson): Promise<void> {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: person.userId } });
-    if (user.state !== "leaving") {
+    if (user.state !== "leaving" || user.deletedAt !== null) {
       throw new ConflictException(
         apiError("NOT_LEAVING", "Your account isn't scheduled for deletion."),
       );

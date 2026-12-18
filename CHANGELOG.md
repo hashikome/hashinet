@@ -11,6 +11,8 @@
   account. Accounts lists everyone in these states, with since when, by whom and why. People who lost
   their last role before this are counted from that day. `platform:transfer-admin` refuses someone
   leaving or deactivated.
+- On their day, an hourly job deletes the person's own details, sessions, passkeys and roles, keeping their
+  name on the books and the Audit log, then asks auth to delete the account until it has.
 - The first admin is invited with `platform:bootstrap-admin <email>` (it was `platform:bootstrap --email`),
   and `platform:transfer-admin <email>` moves the admin role at a terminal, after the address is typed
   again, to someone already on HashiNet's team. The old admin becomes a manager and their sessions end; the
