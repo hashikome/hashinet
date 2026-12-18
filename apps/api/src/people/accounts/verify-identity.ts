@@ -35,17 +35,33 @@ interface Facts {
 const onRecord = (f: Facts) =>
   [f.names.length > 0, f.amount !== null, f.digits !== null].filter(Boolean).length;
 
-/** The whole numbers in what was typed, "TSh 45,000 on 3 Nov" giving 45000, 3. */
-const numbersIn = (t: string) =>
-  (t.replace(/(\d)[,\s](?=\d{3}\b)/g, "$1").match(/\d+/g) ?? []).map(Number);
+/** A name as compared: lower case, letters and digits only, single spaces. */
+const plain = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 
+/**
+ * The one amount in what was typed ("TSh 45,000 on 4 Nov" gives 45000): numbers under 1,000 are the
+ * date's. More than one amount gives none, so listing guesses never matches.
+ */
+function amountIn(t: string): number | null {
+  const amounts = (t.replace(/(\d)[,\s.](?=\d{3}\b)/g, "$1").match(/\d+/g) ?? [])
+    .map(Number)
+    .filter((n) => n >= 1000);
+  return amounts.length === 1 ? (amounts[0] ?? null) : null;
+}
+
+/** Each fact matches one exact value: the whole name of the business or a venue, the one amount, the digits. */
 function matched(f: Facts, a: { name: string; paid: string; digits: string }): number {
-  const name = a.name.toLowerCase();
+  const name = plain(a.name);
   const digits = a.digits.replace(/\D/g, "");
   return [
-    name.length >= 3 && f.names.some((n) => n === name || (name.length >= 4 && n.includes(name))),
-    f.amount !== null && numbersIn(a.paid).includes(f.amount),
-    f.digits !== null && digits.length >= 3 && digits.slice(-3) === f.digits,
+    name.length > 0 && f.names.some((n) => plain(n) === name),
+    f.amount !== null && amountIn(a.paid) === f.amount,
+    f.digits !== null && digits.length === 3 && digits === f.digits,
   ].filter(Boolean).length;
 }
 

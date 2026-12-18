@@ -63,10 +63,12 @@ describe("Verify identity", () => {
     expect(JSON.stringify(both.body)).not.toMatch(/Zuhura|45000|Neema/);
     const one = await manager.request("POST", path, { name: "Bahari", paid: "45000" });
     expect((one.body as VerifyCheck).matched).toBe(1);
-    // The older payment isn't the last one.
+    // Guesses don't add up: a part of a name, or several amounts at once, match nothing.
     expect(
-      ((await manager.request("POST", path, { name: "Bahari", paid: "30000" })).body as VerifyCheck)
-        .matched,
+      (
+        (await manager.request("POST", path, { name: "Zuhura", paid: "30000 or 45000" }))
+          .body as VerifyCheck
+      ).matched,
     ).toBe(0);
 
     expect(
