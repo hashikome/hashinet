@@ -46,10 +46,14 @@ const detail = async (c: Client, id: string) =>
 describe("closing a business", () => {
   test("its owner closes it after Confirm it's you, typing its name; its team then reaches only Account", async () => {
     const z = await zuhura();
-    // Confirm it's you lapsed: refused until it's done again.
+    // Confirm it's you lapsed: refused until it's done again; a mistyped name is said before that.
     await t.db.session.updateMany({
       where: { user: { email: "neema@example.com" } },
       data: { changesUntil: new Date(Date.now() - 1000) },
+    });
+    expect(await z.owner.request("POST", "/api/business/close", { name: "Zuhura" })).toMatchObject({
+      status: 409,
+      body: { code: "NAME_MISMATCH" },
     });
     expect(
       await z.owner.request("POST", "/api/business/close", { name: "Zuhura Café" }),
@@ -84,6 +88,23 @@ describe("closing a business", () => {
       expect(me.active.business?.closed).toMatchObject({ byOwner: "Neema" });
     }
     expect(await t.db.auditLog.count({ where: { action: "business.close" } })).toBe(1);
+  });
+
+  test("someone with another workspace goes to it from the closed page", async () => {
+    const z = await zuhura();
+    const bahari = await testBusinessId(t.db, "Bahari Lodge");
+    const other = await t.db.membership.create({
+      data: { userId: z.grace.id, scope: "business", businessId: bahari, role: "business_manager" },
+    });
+    expect(
+      (await z.owner.request("POST", "/api/business/close", { name: "Zuhura Café" })).status,
+    ).toBe(204);
+    const me = (await z.manager.request("GET", "/api/me")).body as Me;
+    expect(me.active.business?.closed).not.toBeNull();
+    expect(
+      (await z.manager.request("POST", "/api/me/membership", { membershipId: other.id })).status,
+    ).toBeLessThan(300);
+    expect((await z.manager.request("GET", "/api/team")).status).toBe(200);
   });
 
   test("an invitation to a closed business can't be accepted", async () => {

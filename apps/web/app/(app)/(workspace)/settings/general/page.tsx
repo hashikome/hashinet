@@ -8,6 +8,7 @@ import { BusinessMark } from "@/components/ui/business-mark";
 import { Dialog } from "@/components/ui/dialog";
 import { Button, Field, Head, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
+import { longDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useCan, useSession } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
@@ -46,11 +47,11 @@ export default function GeneralSettingsPage() {
 
 /**
  * Close the business (ADR-0020, 4; prototype `bizCloseDialog`): only its owner. It reads as closed at
- * once, its hotspots off and its team shut out; HashiNet's team can restore it for 30 days, then it's
+ * once, its hotspots off and its team shut out; HashiNet's team can restore it for its 30 days, then it's
  * deleted with its records. Typing its name confirms it; Confirm it's you opens on top when asked.
  */
 function CloseBusiness({ name }: { name: string }) {
-  const { refresh } = useSession();
+  const { me, refresh } = useSession();
   const { guard, overlay } = useStepUp();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -97,8 +98,8 @@ function CloseBusiness({ name }: { name: string }) {
           >
             <p className="muted">
               Its hotspots switch off and your team loses access. HashiNet&apos;s team can restore
-              it for 30 days; then it&apos;s deleted with its records, HashiNet&apos;s invoices to
-              you kept as issued.
+              it until {longDate(me.deletesIfNow)}; then it&apos;s deleted with its records,
+              HashiNet&apos;s invoices to you kept as issued.
             </p>
             <Field id="bcn" label="Type the business's name to confirm" error={error}>
               <input

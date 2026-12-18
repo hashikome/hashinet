@@ -63,8 +63,19 @@ describe("leaving HashiNet", () => {
     expect(actions).toEqual(expect.arrayContaining(["account.leave", "account.leave_cancel"]));
   });
 
-  test("a business's only owner and HashiNet's admin can't leave", async () => {
+  test("a business's only owner and HashiNet's admin can't leave, and hear why before Confirm it's you", async () => {
     await businessMember(t.db, { email: "neema@example.com", name: "Neema", role: "owner" });
+    // Signed in with a password only: the refusal comes first, so nothing is confirmed for nothing.
+    const neemaPassword = browser(api);
+    expect((await signIn(api, neemaPassword, "neema@example.com")).status).toBe(200);
+    expect(await neemaPassword.request("GET", "/api/me/leave")).toMatchObject({
+      status: 200,
+      body: { refused: expect.stringContaining("only owner") },
+    });
+    expect(await neemaPassword.request("POST", "/api/me/leave")).toMatchObject({
+      status: 409,
+      body: { code: "ONLY_OWNER" },
+    });
     const neema = await confirmed("neema@example.com");
     expect(await neema.request("POST", "/api/me/leave")).toMatchObject({
       status: 409,
@@ -229,6 +240,22 @@ describe("removing someone's last role", () => {
     expect(await withPassword.request("DELETE", `/api/team/${musa.membershipId}`)).toMatchObject({
       status: 410,
       body: { code: "CONFIRM_REQUIRED" },
+    });
+    // Any removal asks it, not only a last role: Musa in a second business is still asked for.
+    await t.db.membership.create({
+      data: {
+        userId: musa.id,
+        scope: "business",
+        businessId: await testBusinessId(t.db, "Bahari Lodge"),
+        role: "business_manager",
+      },
+    });
+    expect(await withPassword.request("DELETE", `/api/team/${musa.membershipId}`)).toMatchObject({
+      status: 410,
+      body: { code: "CONFIRM_REQUIRED" },
+    });
+    await t.db.membership.deleteMany({
+      where: { userId: musa.id, businessId: { not: businessId } },
     });
 
     const neema = await confirmed("neema@example.com");

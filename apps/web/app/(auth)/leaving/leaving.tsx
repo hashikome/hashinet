@@ -54,7 +54,8 @@ export function Leaving() {
           <b>
             Deleted on {longDate(on)}, in {days} {days === 1 ? "day" : "days"}.
           </b>{" "}
-          Then your account and your details go. What you recorded stays in your team&apos;s books,
+          Then your account and your details go. What you recorded stays in{" "}
+          {state?.books.length ? state.books.map((b) => `${b}'s`).join(" and ") : "the"} books,
           under your name.
         </p>
       ) : null}

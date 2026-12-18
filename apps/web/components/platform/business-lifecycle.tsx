@@ -8,6 +8,7 @@ import { Attention, Button, Field, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import { ROLE_NAME } from "@/lib/nav";
+import { useSession } from "@/lib/session";
 
 /**
  * Archive and Hand over, on a business's profile (ADR-0020, 4 and 5; prototype `business`): only HashiNet's
@@ -109,6 +110,7 @@ function Archive({
   onChanged: () => Promise<unknown>;
 }) {
   const toast = useToast();
+  const { me } = useSession();
   const { guard, overlay } = useStepUp();
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
@@ -127,7 +129,7 @@ function Archive({
         await api.post(`/api/businesses/${b.id}/archive`, { name: typed, reason: reason.trim() });
         onClose();
         await onChanged();
-        toast(`${b.name} archived. Restore it from its page for 30 days.`);
+        toast(`${b.name} archived. Restore it from its page until ${longDate(me.deletesIfNow)}.`);
       },
       (e) => setErrors({ reason: "", name: messageOf(e) }),
     );
@@ -146,9 +148,9 @@ function Archive({
           }}
         >
           <p className="muted">
-            It reads as closed and its hotspots let nobody in. You can restore it for 30 days; then
-            it&apos;s deleted with its records. HashiNet&apos;s invoices and payments for it are
-            kept as issued.
+            It reads as closed and its hotspots let nobody in. You can restore it until{" "}
+            {longDate(me.deletesIfNow)}; then it&apos;s deleted with its records. HashiNet&apos;s
+            invoices and payments for it are kept as issued.
           </p>
           <Field id="xr" label="Reason" hint="Kept in the audit log" error={errors.reason}>
             <input

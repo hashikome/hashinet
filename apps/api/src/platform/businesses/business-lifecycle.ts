@@ -27,10 +27,8 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { RouterSync } from "../../network/monitor/router-sync.js";
 import { RoutersModule } from "../../network/routers/routers.module.js";
 import { withdrawOffersTo } from "../../people/invitations/pending.js";
+import { deletesAtFrom } from "../../people/lifecycle/lifecycle.service.js";
 import { BusinessDeletion } from "./business-deletion.js";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const DELETE_AFTER_DAYS = 30;
 
 const typedName = z.object({
   name: z.string().trim().min(1, "Type the business's name to confirm."),
@@ -215,7 +213,7 @@ class BusinessLifecycle {
           closedAt: now,
           closedByUserId: actor.userId,
           closedReason: reason,
-          deletesAt: new Date(now.getTime() + DELETE_AFTER_DAYS * DAY_MS),
+          deletesAt: deletesAtFrom(now),
         },
       });
       await this.audit.record(

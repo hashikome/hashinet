@@ -1,10 +1,12 @@
 "use client";
 
+import type { LeaveState } from "@hashinet/types";
 import { useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { Dialog } from "@/components/ui/dialog";
-import { Button, Panel, SettingRow } from "@/components/ui/ui";
+import { Button, Panel, SettingRow, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
+import { longDate } from "@/lib/dates";
 import { useSession } from "@/lib/session";
 import { useAccountFlow } from "./use-account-flow";
 
@@ -15,7 +17,8 @@ import { useAccountFlow } from "./use-account-flow";
 export default function ProfilePage() {
   const { me } = useSession();
   const { methods, dialog, start } = useAccountFlow();
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState<LeaveState | null>(null);
+  const toast = useToast();
   const owner = me.memberships.some((m) => m.role === "owner");
   const official =
     methods && (methods.givenName || methods.familyName)
@@ -43,20 +46,44 @@ export default function ProfilePage() {
           Deletes your account and sign-in.
           {owner ? " An owner hands the business to another owner first." : ""}
         </p>
-        <Button kind="danger" onClick={() => setLeaving(true)}>
+        <Button
+          kind="danger"
+          onClick={async () => {
+            // The only owner, or the admin, hears why not when they press it (the prototype's refusal).
+            try {
+              const { refused } = await api.get<LeaveState>("/api/me/leave");
+              setLeaving({ refused });
+            } catch (e) {
+              toast(messageOf(e));
+            }
+          }}
+        >
           Leave HashiNet
         </Button>
       </Panel>
-      {leaving ? <Leave onClose={() => setLeaving(false)} /> : null}
+      {leaving?.refused ? (
+        <Dialog label="Leave HashiNet" onClose={() => setLeaving(null)}>
+          <h2>Leave HashiNet</h2>
+          <p className="muted">{leaving.refused}</p>
+          <div className="dialog-actions">
+            <Button kind="primary" onClick={() => setLeaving(null)}>
+              Close
+            </Button>
+          </div>
+        </Dialog>
+      ) : leaving ? (
+        <Leave onClose={() => setLeaving(null)} />
+      ) : null}
     </>
   );
 }
 
 /**
  * Leave HashiNet (ADR-0020, 1): its own dialog first, then Confirm it's you on top when the API asks
- * (Paul, 17 December 2026). Signed out at once, deleted in 30 days unless they sign in and cancel.
+ * (Paul, 17 December 2026). Signed out at once, deleted on its day unless they sign in and cancel.
  */
 function Leave({ onClose }: { onClose: () => void }) {
+  const { me } = useSession();
   const { guard, overlay } = useStepUp();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,8 +92,9 @@ function Leave({ onClose }: { onClose: () => void }) {
       <Dialog label="Leave HashiNet" alert onClose={onClose}>
         <h2>Leave HashiNet</h2>
         <p className="muted">
-          You&apos;re signed out, and your account and details are deleted in 30 days; until then,
-          sign in to cancel. What you recorded keeps your name.
+          You&apos;re signed out, and your account and details are deleted on{" "}
+          {longDate(me.deletesIfNow)}; until then, sign in to cancel. What you recorded keeps your
+          name.
         </p>
         {error ? (
           <p className="danger" role="alert">

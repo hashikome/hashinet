@@ -39,6 +39,8 @@ export interface Me {
   name: string;
   /** Kept per person, so it follows them in every workspace and on every device. */
   theme: ThemePreference;
+  /** The day an account or business left, deactivated, removed or closed now is deleted (ADR-0020). */
+  deletesIfNow: Timestamp;
   memberships: MembershipSummary[];
   active: MembershipSummary & {
     /** The venues of a venue manager or operator; null when the role reaches every venue. */
@@ -169,11 +171,18 @@ export interface AccountSeat {
 /** A person's lifecycle (ADR-0020): every state but active is deleted on its day unless undone. */
 export type PersonState = "active" | "leaving" | "deactivated" | "removed";
 
+/** `GET /api/me/leave`: why Leave is refused now (the only owner, or the admin); null when it can go. */
+export interface LeaveState {
+  refused: string | null;
+}
+
 /** What a leaving person's one page shows. */
 export interface LeavingState {
   state: PersonState;
   /** When their data is deleted; null while active. */
   deletesAt: Timestamp | null;
+  /** Whose books keep what they recorded, by name: their businesses', or HashiNet for its own team. */
+  books: string[];
 }
 
 /** Whether Verify identity can check an account now, and its last check (ADR-0020, 6). */

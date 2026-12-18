@@ -1,4 +1,4 @@
-import type { LeavingState } from "@hashinet/types";
+import type { LeaveState, LeavingState } from "@hashinet/types";
 import { Controller, Get, HttpCode, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import {
@@ -23,6 +23,13 @@ export class LifecycleController {
   @HttpCode(204)
   async leave(@CurrentPrincipal() p: Principal, @Req() r: Request): Promise<void> {
     await this.lifecycle.leave(p, visitorOf(r));
+  }
+
+  /** Whether Leave can go through now; why not, in the person's words, when it can't. */
+  @Get("leave")
+  @AccountRoute()
+  async leaveState(@CurrentPrincipal() p: Principal): Promise<LeaveState> {
+    return { refused: await this.lifecycle.leaveRefused(p) };
   }
 
   @Get("leaving")

@@ -230,7 +230,14 @@ export function Accounts({ opened }: { opened: string | null }) {
         <Reactivate
           a={open.a}
           onClose={close}
-          onDone={() => done(() => `${first(open.a)} can sign in again.`)}
+          onDone={() =>
+            done((next) => {
+              const now = next.accounts.find((x) => x.id === open.a.id);
+              return now?.state === "removed" && now.deletesAt
+                ? `${first(open.a)} is no longer deactivated, but has no role left: their account is deleted on ${longDate(now.deletesAt)} unless they accept an invitation before then.`
+                : `${first(open.a)} can sign in again.`;
+            })
+          }
         />
       ) : null}
       {open?.kind === "verify" ? (
@@ -438,7 +445,7 @@ function Actions({
   );
 }
 
-/** Deactivate (admin only): signed out, refused at sign-in, deleted in 30 days unless reactivated. */
+/** Deactivate (admin only): signed out, refused at sign-in, deleted on its day unless reactivated. */
 function Deactivate({
   a,
   onClose,
@@ -448,6 +455,7 @@ function Deactivate({
   onClose: () => void;
   onDone: () => Promise<void>;
 }) {
+  const { me } = useSession();
   const { guard, overlay } = useStepUp();
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -479,7 +487,8 @@ function Deactivate({
         >
           <p className="muted">
             {a.name} is signed out and can&apos;t sign in; what they recorded stays, under their
-            name. Unless an admin reactivates them, their details are deleted in 30 days.
+            name. Unless an admin reactivates them, their details are deleted on{" "}
+            {longDate(me.deletesIfNow)}.
           </p>
           <Field id="acc-why" label="Reason" hint="Kept in the audit log" error={error}>
             <input
@@ -524,8 +533,9 @@ function Reactivate({
       <Dialog label={`Reactivate ${a.name}`} alert onClose={onClose}>
         <h2>Reactivate {a.name}?</h2>
         <p className="muted">
-          {first(a)} can sign in again, with the same ways in and roles as before, and isn&apos;t
-          deleted.
+          {a.team || a.businesses.length
+            ? `${first(a)} can sign in again, with the same ways in and roles as before, and isn't deleted.`
+            : `${first(a)} has no role left, so they still can't sign in: their account is deleted on its day unless they accept an invitation before then.`}
         </p>
         <div className="dialog-actions">
           <Button

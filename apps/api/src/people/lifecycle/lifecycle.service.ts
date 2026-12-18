@@ -22,10 +22,14 @@ import { parseInput } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
-/** A person's data is deleted this many days after they leave, are deactivated or are removed. */
+/**
+ * A person's data is deleted this many days after they leave, are deactivated or are removed, and a
+ * business's records this many days after it closes (ADR-0020).
+ */
 const DELETE_AFTER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const deletesAtFrom = (since: Date) => new Date(since.getTime() + DELETE_AFTER_DAYS * DAY_MS);
+export const deletesAtFrom = (since: Date) =>
+  new Date(since.getTime() + DELETE_AFTER_DAYS * DAY_MS);
 
 const reasonInput = z.object({
   reason: z.string().trim().min(1, "Say why: it's kept in the audit log.").max(200),
@@ -78,19 +82,20 @@ export class LifecycleService {
    * Leave HashiNet: signed out at once; within 30 days they can sign in and cancel. The invitations they
    * sent stay valid, unlike on a removal or Deactivate (Paul, 18 December 2026).
    */
-  async leave(principal: Principal, visitor: Visitor): Promise<void> {
-    await requireConfirmed(this.db, principal.sessionId);
+  /** Why this person can't leave now, said when Leave is pressed (the prototype's refusal); null if they can. */
+  async leaveRefused(principal: Principal): Promise<string | null> {
     const sole = await soleHolder(this.db, principal.userId);
-    if (sole !== null) {
-      throw new ConflictException(
-        apiError(
-          "ONLY_OWNER",
-          sole.role === "admin"
-            ? "You're HashiNet's admin. The role moves to someone on HashiNet's team at the server first; once it has, you can leave."
-            : `You're the only owner of ${sole.of}. Ask HashiNet's team to hand it to another member, or close the business in Settings, first.`,
-        ),
-      );
-    }
+    if (sole === null) return null;
+    return sole.role === "admin"
+      ? "You're HashiNet's admin. The role moves to someone on HashiNet's team at the server first; once it has, you can leave."
+      : `You're the only owner of ${sole.of}. Ask HashiNet's team to hand it to another member, or close the business in Settings, first.`;
+  }
+
+  async leave(principal: Principal, visitor: Visitor): Promise<void> {
+    // A refusal is said first: Confirm it's you is asked only for what would go through.
+    const refused = await this.leaveRefused(principal);
+    if (refused !== null) throw new ConflictException(apiError("ONLY_OWNER", refused));
+    await requireConfirmed(this.db, principal.sessionId);
     const now = new Date();
     const ended = await this.db.$transaction(async (tx) => {
       await tx.user.update({
@@ -123,10 +128,23 @@ export class LifecycleService {
 
   /** What a leaving person's one page shows. */
   async leaving(person: SignedInPerson): Promise<LeavingState> {
-    const user = await this.db.user.findUniqueOrThrow({ where: { id: person.userId } });
+    const user = await this.db.user.findUniqueOrThrow({
+      where: { id: person.userId },
+      include: {
+        memberships: {
+          where: { status: "active" },
+          include: { business: { select: { name: true } } },
+        },
+      },
+    });
+    // Whose books keep what they recorded: their businesses', or HashiNet's for its own team.
+    const books = [
+      ...new Set(user.memberships.map((m) => (m.business ? m.business.name : "HashiNet"))),
+    ];
     return {
       state: user.state,
       deletesAt: user.deletesAt?.toISOString() ?? null,
+      books,
     };
   }
 
@@ -174,7 +192,6 @@ export class LifecycleService {
     body: unknown,
   ): Promise<void> {
     const { reason } = parseInput(reasonInput, body);
-    await requireConfirmed(this.db, staff.sessionId);
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (user === null || user.deletedAt !== null) throw notOnHashiNet();
     if (user.id === staff.userId) {
@@ -204,6 +221,7 @@ export class LifecycleService {
         ),
       );
     }
+    await requireConfirmed(this.db, staff.sessionId);
     const now = new Date();
     const ended = await this.db.$transaction(async (tx) => {
       await tx.user.update({
