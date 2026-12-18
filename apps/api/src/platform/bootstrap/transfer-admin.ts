@@ -35,7 +35,8 @@ export async function transferAdmin(
     await tx.membership.update({ where: { id: current.id }, data: { role: "manager" } });
     await tx.membership.update({ where: { id: next.id }, data: { role: "admin" } });
     await tx.session.deleteMany({ where: { activeMembershipId: current.id } });
-    // A waiting admin's invitation would make a second admin on accepting.
+    // A waiting admin's invitation would make a second admin on accepting. Every other invitation the
+    // old admin sent stays valid: they were admin when they sent it (Paul, 18 December 2026).
     await tx.invitation.updateMany({
       where: { scope: "platform", role: "admin", acceptedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },

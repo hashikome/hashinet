@@ -35,6 +35,47 @@ async function team(c: Client): Promise<Team> {
 }
 
 describe("HashiNet's team", () => {
+  test("a manager invited by the old admin still accepts after the admin role moves", async () => {
+    const { c } = await staff("admin");
+    await platformMember(t.db, { email: "next@example.com", name: "Next", role: "manager" });
+    await c.request("POST", "/api/team/invitations", {
+      email: "asha@example.com",
+      role: "manager",
+    });
+    const { transferAdmin } = await import("../../../src/platform/bootstrap/transfer-admin.js");
+    expect((await transferAdmin(t.db, { email: "next@example.com" })).moved).toBe(true);
+    const accepted = await acceptInvitation(
+      browser(api),
+      invitationTokenFor(api, "asha@example.com"),
+      {
+        givenName: "Asha",
+        familyName: "Komba",
+      },
+    );
+    expect(accepted).toMatchObject({ status: 200, body: { goTo: "/" } });
+    expect(
+      await t.db.membership.findFirst({ where: { user: { email: "asha@example.com" } } }),
+    ).toMatchObject({
+      role: "manager",
+      status: "active",
+    });
+  });
+
+  test("removing someone withdraws the invitations they sent", async () => {
+    const { c } = await staff("admin");
+    await platformMember(t.db, { email: "daudi@example.com", name: "Daudi", role: "manager" });
+    const daudi = browser(api);
+    await enrollAuthenticatorFor(api, daudi, "daudi@example.com");
+    await daudi.request("POST", "/api/team/invitations", {
+      email: "juma@example.com",
+      role: "operator",
+    });
+    const id = (await team(c)).members.find((m) => m.email === "daudi@example.com")?.membershipId;
+    expect((await c.request("DELETE", `/api/team/${id}`)).status).toBe(204);
+    const sent = await t.db.invitation.findFirstOrThrow({ where: { email: "juma@example.com" } });
+    expect(sent.revokedAt).not.toBeNull();
+  });
+
   test("the admin invites a manager, who accepts with a name and signs in to the platform", async () => {
     const { c } = await staff("admin");
     expect((await team(c)).assignable).toEqual(["manager", "operator"]);

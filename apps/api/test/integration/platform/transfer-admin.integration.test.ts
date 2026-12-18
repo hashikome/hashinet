@@ -51,6 +51,24 @@ describe("platform:transfer-admin", () => {
     );
   });
 
+  test("keeps the manager invitations the old admin sent, and their acceptance stays open", async () => {
+    const admin = await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
+    await platformMember(t.db, { email: "next@example.com", name: "Next", role: "manager" });
+    const invited = await t.db.invitation.create({
+      data: {
+        email: "asha@example.com",
+        scope: "platform",
+        role: "manager",
+        invitedById: admin.membershipId,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    expect((await transferAdmin(t.db, { email: "next@example.com" })).moved).toBe(true);
+    expect(
+      (await t.db.invitation.findUniqueOrThrow({ where: { id: invited.id } })).revokedAt,
+    ).toBeNull();
+  });
+
   test("refuses anyone not on HashiNet's team, and changes nothing", async () => {
     const admin = await platformMember(t.db, { email: "admin@example.com", name: "Admin" });
     await businessMember(t.db, { email: "owner@example.com", name: "Owner", role: "owner" });

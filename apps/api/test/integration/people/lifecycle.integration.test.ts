@@ -93,6 +93,16 @@ describe("deactivating an account", () => {
     const musaIn = browser(api);
     expect((await signIn(api, musaIn, "musa@example.com")).status).toBe(200);
     const path = `/api/accounts/${musa.id}`;
+    await t.db.invitation.create({
+      data: {
+        email: "sent@example.com",
+        scope: "business",
+        businessId: await testBusinessId(t.db),
+        role: "business_manager",
+        invitedById: musa.membershipId,
+        expiresAt: new Date(Date.now() + DAY),
+      },
+    });
 
     expect((await manager.request("POST", `${path}/deactivate`, { reason: "x" })).status).toBe(403);
     expect((await admin.request("POST", `${path}/deactivate`, { reason: " " })).status).toBe(400);
@@ -119,6 +129,10 @@ describe("deactivating an account", () => {
 
     expect((await admin.request("POST", `${path}/reactivate`)).status).toBe(204);
     expect((await signIn(api, browser(api), "musa@example.com")).status).toBe(200);
+    // What he had sent was withdrawn on Deactivate, and stays withdrawn.
+    expect(
+      (await t.db.invitation.findFirstOrThrow({ where: { email: "sent@example.com" } })).revokedAt,
+    ).not.toBeNull();
     expect((await userOf("musa@example.com")).state).toBe("active");
   });
 

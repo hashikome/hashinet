@@ -268,6 +268,11 @@ export class TeamService {
     if (others === 0) await requireConfirmed(this.db, staff.sessionId);
     const ended = await this.db.$transaction(async (tx) => {
       await tx.membership.update({ where: { id: member.id }, data: { status: "removed" } });
+      // What they sent and nobody has accepted goes with them (Paul, 18 December 2026).
+      await tx.invitation.updateMany({
+        where: { invitedById: member.id, acceptedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       // Their last role gone, their account is deleted in 30 days unless an invitation keeps it, and
       // every session they have ends; otherwise only the sessions acting as this role.
       const from =

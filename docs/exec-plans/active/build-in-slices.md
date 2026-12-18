@@ -771,6 +771,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        the routers' existing path, with no router setting changed; selling, the monthly bill, router issues
        and invitations stop with it; Restore needs an owner who can still sign in. Its emails (hand-over,
        closing) wait for prototype screens. Still to build: deleting a closed business on its day.
+       Invitations (Paul, 18 December 2026, workspace 509707f): moving the admin role or a business's
+       ownership keeps every invitation the old holder sent; removing or deactivating someone withdraws
+       theirs.
     4. Verify identity.
     5. The web for all of it, on the approved prototype.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the

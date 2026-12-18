@@ -122,7 +122,9 @@ class BusinessLifecycle {
 
   /**
    * Hands a suspended business to another of its members (ADR-0020, 5): they become its owner, its owners
-   * become business managers. It stays suspended until its service access is changed.
+   * become business managers. It stays suspended until its service access is changed. Every invitation its
+   * owners sent stays valid: they held the role when they sent it (Paul, 18 December 2026); the new owner
+   * withdraws any they don't want.
    */
   async handOver(admin: Principal, businessId: string, body: unknown): Promise<void> {
     const { membershipId } = parseInput(handOverInput, body);
@@ -166,11 +168,6 @@ class BusinessLifecycle {
       });
       await tx.membershipVenue.deleteMany({ where: { membershipId: to.id } });
       await tx.membership.update({ where: { id: to.id }, data: { role: "owner" } });
-      // A waiting invitation to own it would make another owner on accepting.
-      await tx.invitation.updateMany({
-        where: { businessId, role: "owner", acceptedAt: null, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
       await this.audit.record(
         admin,
         {

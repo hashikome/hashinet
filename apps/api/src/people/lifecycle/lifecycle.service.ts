@@ -225,6 +225,11 @@ export class LifecycleService {
         },
         tx,
       );
+      // What they sent and nobody has accepted goes with them; Reactivate doesn't bring it back.
+      await tx.invitation.updateMany({
+        where: { invitedBy: { userId: user.id }, acceptedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       return this.endSessions(tx, user.id);
     });
     await this.endServiceSessions(visitor, ended);
