@@ -19,7 +19,7 @@
   member: they become its owner, its owners business managers.
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
-  deactivating someone withdraws the ones they sent that nobody has accepted.
+  deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
 - On their day, an hourly job deletes the person's own details, sessions, passkeys and roles, keeping their
   name on the books and the Audit log, then asks auth to delete the account until it has.
 - The first admin is invited with `platform:bootstrap-admin <email>` (it was `platform:bootstrap --email`),

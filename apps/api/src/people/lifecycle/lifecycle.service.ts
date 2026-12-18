@@ -74,7 +74,10 @@ export class LifecycleService {
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
   ) {}
 
-  /** Leave HashiNet: signed out at once; within 30 days they can sign in and cancel. */
+  /**
+   * Leave HashiNet: signed out at once; within 30 days they can sign in and cancel. The invitations they
+   * sent stay valid, unlike on a removal or Deactivate (Paul, 18 December 2026).
+   */
   async leave(principal: Principal, visitor: Visitor): Promise<void> {
     await requireConfirmed(this.db, principal.sessionId);
     const sole = await soleHolder(this.db, principal.userId);

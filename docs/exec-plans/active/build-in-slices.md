@@ -773,7 +773,7 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        closing) wait for prototype screens. Still to build: deleting a closed business on its day.
        Invitations (Paul, 18 December 2026, workspace 509707f): moving the admin role or a business's
        ownership keeps every invitation the old holder sent; removing or deactivating someone withdraws
-       theirs.
+       theirs. Leaving keeps them, as the person may cancel within 30 days (Paul, 18 December 2026).
     4. Verify identity.
     5. The web for all of it, on the approved prototype.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the
