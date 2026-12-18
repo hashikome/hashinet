@@ -235,7 +235,7 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 
 - A short form opens a dialog over the page it started from: recording a payment, selling a voucher, adding a
   site, buying credits, adding a package, adding or editing a venue, the team recording a router. Every dialog has one layout: title, a line of
-  context, stacked fields, then the action and Cancel at the left. No form sits on a page waiting.
+  context, stacked fields, then Cancel and the action at the bottom right, the action rightmost. No form sits on a page waiting.
 - A page is for what has steps to follow, a preview or a result to check: getting a venue online, setting up
   a router, printing vouchers. Settings pages are forms by nature. So a long flow starts
   with a short popup that collects the basics, and its steps then have a page.
@@ -284,8 +284,8 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
   Sell with no router serving guests or mobile money with no way to pay, looks muted (`paused`,
   `aria-disabled`), and pressing it says why. A required field carries no mark. An optional field says so in its label, as "Guest's mobile
   number (optional)"; its hint, if any, says only what goes there.
-- Buttons that finish a form sit on its left edge, in a dialog or on a page, with the main action first and
-  Cancel next. Buttons that start something, like Invite or Add a router, stay at the right. Voucher issued is
+- Buttons that finish a form on a page sit on its left edge, main action first. In a dialog they sit at the
+  bottom right, Cancel then the action, the action rightmost. Buttons that start something, like Invite or Add a router, stay at the right. Voucher issued is
   the one exception: it is shown to a guest across a counter, so all of it is centred, with Sell another first.
 - Save closes the form it saves: at the end of the form, on its left edge, inside its panel, never in the
   page head. What adds to a list stays at the head of the list. Buttons at the right on a laptop stay at the

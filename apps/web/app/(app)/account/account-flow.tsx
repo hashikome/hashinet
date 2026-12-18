@@ -3,10 +3,10 @@
 import type { AuthenticatorSetup, SignInAnswer } from "@hashinet/types";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
-import { ConfirmItsYou, confirmFirst } from "@/components/people/confirm-its-you";
+import { useStepUp } from "@/components/people/confirm-its-you";
 import { StepDialog } from "@/components/ui/dialog";
 import { Button, CopyText, OtpBoxes, otpComplete } from "@/components/ui/ui";
-import { ApiRequestError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import {
   alreadyOnDevice,
   cancelled,
@@ -45,15 +45,13 @@ const SETTINGS = "/api/me/sign-in";
 
 const step = (path: string, body: unknown = {}) =>
   api.post<SignInAnswer>(`${SETTINGS}/${path}`, body);
-/** Turning off the authenticator needs a passkey's Confirm it's you, whatever the sign-in proved. */
-const needsPasskey = (e: unknown) => e instanceof ApiRequestError && e.code === "NEEDS_PASSKEY";
 
 /**
- * One change, as a dialog in steps: Confirm it's you first unless the session may change its sign-in
- * now (`fresh`: its sign-in's own 10 minutes, or a Confirm it's you just done), then the change.
- * Confirm it's you offers what the service says the person holds, strongest first: a passkey or the
- * authenticator's code; someone with neither gives the password, then a code auth emails. Replacing
- * the authenticator starts from the current app's code, which is the confirmation too.
+ * One change, as a dialog: its own form first, and Confirm it's you on top when the button is pressed,
+ * unless the session may change its sign-in now (its sign-in's own 10 minutes, or a Confirm it's you just
+ * done); once confirmed, the change runs by itself. Turning off the authenticator takes a passkey's.
+ * Replacing the authenticator starts from the current app's code, which is the confirmation too, as
+ * Step 1 of 2.
  */
 export function AccountFlow({
   kind,
@@ -67,98 +65,79 @@ export function AccountFlow({
   /** The passkey a removal is for. */
   passkey: { id: string; name: string } | null;
   email: string;
+  /** Whether the session may change its sign-in now, without confirming. */
   fresh: boolean;
   onClose: () => void;
   /** After the change: what to tell the person. */
   onDone: (said: string) => Promise<void>;
 }) {
   const replacing = kind === "tfa-replace";
-  const [at, setAt] = useState<"confirm" | "old" | "change">(
-    replacing ? "old" : fresh ? "change" : "confirm",
-  );
-  const confirming = !fresh || replacing;
+  const [at, setAt] = useState<"old" | "change">(replacing ? "old" : "change");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   /** The authenticator's new secret, once asked for. */
   const [setup, setSetup] = useState<AuthenticatorSetup | null>(null);
+  const { guard, overlay } = useStepUp();
 
-  /** Runs one call; a flow that let go confirms again, a refusal is shown, a cancel is quiet. */
+  /** Runs one call; Confirm it's you opens on top when it's needed, a refusal is shown, a cancel is quiet. */
   async function run(work: () => Promise<void>) {
     setBusy(true);
     setError("");
-    try {
-      await work();
-    } catch (e) {
-      if (confirmFirst(e) || needsPasskey(e)) {
-        // Replacing starts again from the current app's code, which confirms it's them too.
-        setAt(replacing ? "old" : "confirm");
-        setError(
-          needsPasskey(e)
-            ? "Confirm it's you with your passkey to turn off the authenticator app."
-            : "Confirm it's you again to make this change.",
-        );
-      } else if (alreadyOnDevice(e)) {
-        setError(
-          "This device already has a passkey for you. Use it, or add one on another device.",
-        );
-      } else if (!cancelled(e)) setError(refusalOf(e));
-    } finally {
-      setBusy(false);
-    }
+    await guard(
+      work,
+      (e) => {
+        if (alreadyOnDevice(e)) {
+          setError(
+            "This device already has a passkey for you. Use it, or add one on another device.",
+          );
+        } else if (!cancelled(e)) setError(refusalOf(e));
+      },
+      kind === "tfa-off",
+    );
+    setBusy(false);
   }
 
-  const total = confirming ? 2 : 1;
-  const stepAt = at === "change" ? total : 1;
-
   return (
-    <StepDialog
-      title={FLOW_TITLE[kind]}
-      step={total > 1 ? { at: stepAt, of: total } : null}
-      onClose={onClose}
-      className="acct-flow"
-    >
-      {at === "old" ? (
-        <OldCode
-          busy={busy}
-          error={error}
-          onCode={(code) =>
-            run(async () => {
-              // The current app's code confirms it's you, then stands for the old app at the switch.
-              if (!fresh) {
-                await step("confirm/start");
-                await step("confirm/totp", { code });
-              }
-              // The new secret first: a refused code stays here, to be typed again.
-              await scan(code);
-              setAt("change");
-            })
-          }
-        />
-      ) : at === "confirm" ? (
-        <ConfirmItsYou
-          key={error}
-          email={email}
-          passkeyOnly={kind === "tfa-off"}
-          notice={error}
-          onConfirmed={() => {
-            setError("");
-            setAt("change");
-          }}
-        />
-      ) : (
-        <Change
-          kind={kind}
-          passkey={passkey}
-          email={email}
-          busy={busy}
-          error={error}
-          run={run}
-          setup={setup}
-          onSetup={setSetup}
-          onDone={onDone}
-        />
-      )}
-    </StepDialog>
+    <>
+      <StepDialog
+        title={FLOW_TITLE[kind]}
+        step={replacing ? { at: at === "old" ? 1 : 2, of: 2 } : null}
+        onClose={onClose}
+        className="acct-flow"
+      >
+        {at === "old" ? (
+          <OldCode
+            busy={busy}
+            error={error}
+            onCode={(code) =>
+              run(async () => {
+                // The current app's code confirms it's you, then stands for the old app at the switch.
+                if (!fresh) {
+                  await step("confirm/start");
+                  await step("confirm/totp", { code });
+                }
+                // The new secret first: a refused code stays here, to be typed again.
+                await scan(code);
+                setAt("change");
+              })
+            }
+          />
+        ) : (
+          <Change
+            kind={kind}
+            passkey={passkey}
+            email={email}
+            busy={busy}
+            error={error}
+            run={run}
+            setup={setup}
+            onSetup={setSetup}
+            onDone={onDone}
+          />
+        )}
+      </StepDialog>
+      {overlay}
+    </>
   );
 
   /** The authenticator's new secret, after the current app's code (or none, setting one up). */

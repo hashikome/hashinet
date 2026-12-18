@@ -25,15 +25,16 @@ const step = (path: string, body: unknown = {}) =>
   api.post<SignInAnswer>(`/api/me/sign-in/${path}`, body);
 
 /** The API asks Confirm it's you again: the session's 10 minutes have passed. */
-export const confirmFirst = (e: unknown) =>
-  e instanceof ApiRequestError && e.code === "CONFIRM_REQUIRED";
+const confirmFirst = (e: unknown) => e instanceof ApiRequestError && e.code === "CONFIRM_REQUIRED";
+/** Turning off the authenticator needs a passkey's Confirm it's you, whatever the sign-in proved. */
+const needsPasskey = (e: unknown) => e instanceof ApiRequestError && e.code === "NEEDS_PASSKEY";
 
 /**
  * Confirm it's you, as its own step: it offers what the service says the person holds, strongest first
  * (a passkey or the authenticator's code); someone with neither gives the password, then a code auth
  * emails. `passkeyOnly` is for turning off the authenticator, which only a passkey confirms.
  */
-export function ConfirmItsYou({
+function ConfirmItsYou({
   email,
   passkeyOnly = false,
   notice = "",
@@ -132,13 +133,20 @@ export function useStepUp() {
   const [waiting, setWaiting] = useState<{
     work: () => Promise<void>;
     onError: (e: unknown) => void;
+    passkeyOnly: boolean;
   } | null>(null);
-  const guard = async (work: () => Promise<void>, onError: (e: unknown) => void) => {
+  /** `passkeyOnly`: only a passkey confirms this action (turning off the authenticator). */
+  const guard = async (
+    work: () => Promise<void>,
+    onError: (e: unknown) => void,
+    passkeyOnly = false,
+  ) => {
     try {
       await work();
     } catch (e) {
-      if (confirmFirst(e)) setWaiting({ work, onError });
-      else onError(e);
+      if (confirmFirst(e) || needsPasskey(e)) {
+        setWaiting({ work, onError, passkeyOnly: passkeyOnly || needsPasskey(e) });
+      } else onError(e);
     }
   };
   const overlay = waiting ? (
@@ -150,10 +158,11 @@ export function useStepUp() {
           email={me.email}
           titled={false}
           autoStart
+          passkeyOnly={waiting.passkeyOnly}
           onConfirmed={() => {
-            const { work, onError } = waiting;
+            const { work, onError, passkeyOnly } = waiting;
             setWaiting(null);
-            void guard(work, onError);
+            void guard(work, onError, passkeyOnly);
           }}
         />
       </Dialog>

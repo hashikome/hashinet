@@ -8,16 +8,14 @@ import { AuthFrame, SUPPORT_EMAIL } from "./auth-frame";
 /**
  * A closed business's team reaches only this, and Account and security (ADR-0020, 4; prototype
  * `closedBizPage`): who closed it and when, the day it's deleted with its records, and for its owner
- * that HashiNet's team can restore it until then. Someone with another workspace can go to it.
+ * that HashiNet's team can restore it until then. Someone with another workspace
+ * switches to it from Account and security.
  */
 export function ClosedBusiness() {
-  const { me, switchTo } = useSession();
+  const { me } = useSession();
   const business = me.active.business;
   const closed = business?.closed ?? null;
   if (business === null || closed === null) return null;
-  const others = me.memberships.filter(
-    (m) => m.id !== me.active.id && (m.business === null || m.business.closed === null),
-  );
   return (
     <>
       <AlwaysDark />
@@ -37,16 +35,6 @@ export function ClosedBusiness() {
         >
           Contact support
         </a>
-        {others.map((m) => (
-          <button
-            key={m.id}
-            className="btn secondary big"
-            type="button"
-            onClick={() => void switchTo(m.id)}
-          >
-            Go to {m.business?.name ?? "HashiNet's team"}
-          </button>
-        ))}
         <p className="auth-terms auth-rule">
           <a href="/account">Account and security</a>
         </p>

@@ -1092,9 +1092,11 @@ pre.csv {
 .form .form-save {
   margin-top: 0;
 }
-/* Buttons that finish a form sit on its left edge, main action first. */
+/* In a dialog the buttons sit at the bottom right, Cancel then the action, the action rightmost:
+   written action-first, drawn reversed. */
 .dialog-actions {
   display: flex;
+  flex-direction: row-reverse;
   justify-content: flex-start;
   gap: 8px;
   margin-top: 4px;
