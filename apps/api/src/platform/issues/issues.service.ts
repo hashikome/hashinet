@@ -277,12 +277,14 @@ export class IssuesService {
 
   private async releaseHeld(holder: Prisma.IssueWhereInput, by: Principal, db: Db): Promise<void> {
     const where = { ...holder, status: "open" } satisfies Prisma.IssueWhereInput;
-    const held = await db.issue.findMany({ where, select: { id: true } });
-    if (held.length === 0) return;
-    await db.issue.updateMany({
-      where: { id: { in: held.map((i) => i.id) } },
+    // Cleared on the same facts it was found by, in one statement: an issue claimed or resolved meanwhile
+    // keeps its new holder, and only what was released gets an event.
+    const held = await db.issue.updateManyAndReturn({
+      where,
       data: { holderId: null },
+      select: { id: true },
     });
+    if (held.length === 0) return;
     await db.issueEvent.createMany({
       data: held.map((i) => ({
         issueId: i.id,
