@@ -3,6 +3,7 @@
 import type { BusinessDetail, IssueList } from "@hashinet/types";
 import Link from "next/link";
 import { use, useEffect } from "react";
+import { BusinessActions, ClosedNotice } from "@/components/platform/business-lifecycle";
 import { AccessFact, ServiceAccessPanels } from "@/components/platform/service-access";
 import { BusinessMark } from "@/components/ui/business-mark";
 import { CopyText, Panel, Pill, Table } from "@/components/ui/ui";
@@ -90,8 +91,10 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
             </div>
             <AccessFact access={b.serviceAccess} />
           </dl>
+          <BusinessActions b={b} onChanged={data.reload} />
         </div>
       </aside>
+      <ClosedNotice b={b} onChanged={data.reload} />
       {open.length ? (
         <Panel title={`Needs someone · ${open.length}`}>
           <Table

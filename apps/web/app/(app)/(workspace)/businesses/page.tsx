@@ -103,7 +103,10 @@ export default function BusinessesPage() {
                   ["Routers", true],
                 ]}
                 rows={businesses.map((b) => {
-                  const [state, kind] = CONDITION[b.condition];
+                  // A closed business reads as closed before anything its routers say.
+                  const [state, kind] = b.closed
+                    ? (["Closed", "bad"] as const)
+                    : CONDITION[b.condition];
                   return {
                     key: b.id,
                     href: `/businesses/${b.id}`,
