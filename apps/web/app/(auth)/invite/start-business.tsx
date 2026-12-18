@@ -171,7 +171,7 @@ export function StartBusiness({
             </>
           }
           email={invite.email}
-          submitWords="Create business and sign in"
+          submitWords="Create business"
           filled={() => true}
           accept={send}
           closed={closed}
