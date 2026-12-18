@@ -1,12 +1,29 @@
 import { Injectable } from "@nestjs/common";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
-import { businessDayOf } from "../../core/time/business-day.js";
+import {
+  businessDayOf,
+  businessDayStart,
+  monthOf,
+  nextMonth,
+} from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-import { removedIfNoRole } from "../../people/lifecycle/rules.js";
+import { deletesAtFrom, removedIfNoRole } from "../../people/lifecycle/rules.js";
 import { BILLING_STARTS } from "../billing/invoices.js";
 
 type Tx = Prisma.TransactionClient;
+
+/**
+ * The day a business closed at `closedAt` is deleted: 30 days on, and not before the month it closed in
+ * has been invoiced, which the invoice run does as the next month begins (ADR-0020, 4).
+ */
+export function businessDeletesAt(closedAt: Date): Date {
+  const thirty = deletesAtFrom(closedAt);
+  const period = monthOf(businessDayOf(closedAt));
+  if (period < BILLING_STARTS) return thirty;
+  const invoiced = businessDayStart(nextMonth(period));
+  return invoiced > thirty ? invoiced : thirty;
+}
 
 /**
  * Deletes a closed business with its records on its day (ADR-0020, 4; ADR-0014, 5): its venues and their

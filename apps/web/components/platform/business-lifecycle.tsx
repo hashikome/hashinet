@@ -130,7 +130,9 @@ function Archive({
         await api.post(`/api/businesses/${b.id}/archive`, { name: typed, reason: reason.trim() });
         onClose();
         await onChanged();
-        toast(`${b.name} archived. Restore it from its page until ${longDate(me.deletesIfNow)}.`);
+        toast(
+          `${b.name} archived. Restore it from its page until ${longDate(me.businessDeletesIfNow)}.`,
+        );
       },
       (e) => setErrors({ reason: "", name: messageOf(e) }),
     );
@@ -150,8 +152,8 @@ function Archive({
         >
           <p className="muted">
             It reads as closed and its hotspots let nobody in. You can restore it until{" "}
-            {longDate(me.deletesIfNow)}; then it&apos;s deleted with its records. HashiNet&apos;s
-            invoices and payments for it are kept as issued.
+            {longDate(me.businessDeletesIfNow)}; then it&apos;s deleted with its records.
+            HashiNet&apos;s invoices and payments for it are kept as issued.
           </p>
           <Field id="xr" label="Reason" hint="Kept in the audit log" error={errors.reason}>
             <input

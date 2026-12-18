@@ -98,7 +98,7 @@ function CloseBusiness({ name }: { name: string }) {
           >
             <p className="muted">
               Its hotspots switch off and your team loses access. HashiNet&apos;s team can restore
-              it until {longDate(me.deletesIfNow)}; then it&apos;s deleted with its records,
+              it until {longDate(me.businessDeletesIfNow)}; then it&apos;s deleted with its records,
               HashiNet&apos;s invoices to you kept as issued.
             </p>
             <Field id="bcn" label="Type the business's name to confirm" error={error}>

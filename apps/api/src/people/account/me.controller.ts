@@ -14,6 +14,7 @@ import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { logoUrl } from "../../guest/brand/logos.js";
+import { businessDeletesAt } from "../../platform/businesses/business-deletion.js";
 import { deletesAtFrom } from "../lifecycle/rules.js";
 
 const profileInput = z.object({ theme: z.enum(THEME_PREFERENCES) });
@@ -101,6 +102,7 @@ export class MeController {
               closedAt: true,
               deletesAt: true,
               closedByUserId: true,
+              closedReason: true,
             },
           },
         },
@@ -113,14 +115,15 @@ export class MeController {
         select: { changesUntil: true },
       }),
     ]);
-    const closers = await this.db.membership.findMany({
+    const closers = await this.db.user.findMany({
       where: {
-        role: "owner",
-        businessId: {
-          in: memberships.flatMap((m) => (m.business?.closedByUserId ? [m.business.id] : [])),
+        id: {
+          in: memberships.flatMap((m) =>
+            m.business?.closedByUserId ? [m.business.closedByUserId] : [],
+          ),
         },
       },
-      select: { businessId: true, userId: true, user: { select: { name: true } } },
+      select: { id: true, name: true },
     });
     const changesUntil =
       session.changesUntil !== null && session.changesUntil.getTime() > Date.now()
@@ -148,6 +151,7 @@ export class MeController {
       name: principal.name,
       theme: preference?.theme ?? "system",
       deletesIfNow: deletesAtFrom(new Date()).toISOString(),
+      businessDeletesIfNow: businessDeletesAt(new Date()).toISOString(),
       memberships: summaries,
       active: {
         ...active,
@@ -179,22 +183,28 @@ export class MeController {
   }
 }
 
-/** A closed business as its team's page says it: by its owner, or archived by HashiNet's team. */
+/**
+ * A closed business as its team's page says it: closed by its owner, who gives no reason, or archived by
+ * HashiNet's admin, who always does (as the platform's business page decides it).
+ */
 function closedOf(
   b: {
-    id: string;
     status: string;
     closedAt: Date | null;
     deletesAt: Date | null;
     closedByUserId: string | null;
+    closedReason: string | null;
   },
-  owners: { businessId: string | null; userId: string; user: { name: string } }[],
+  closers: { id: string; name: string }[],
 ): ClosedBusiness | null {
   if (b.status !== "closed" || b.closedAt === null || b.deletesAt === null) return null;
-  const owner = owners.find((o) => o.businessId === b.id && o.userId === b.closedByUserId);
+  const closer = closers.find((c) => c.id === b.closedByUserId);
+  if (b.closedReason === null && closer === undefined) {
+    throw new Error("A business its owner closed has no closer on record");
+  }
   return {
     since: b.closedAt.toISOString(),
-    byOwner: owner?.user.name ?? null,
+    byOwner: b.closedReason === null ? (closer?.name ?? null) : null,
     deletesAt: b.deletesAt.toISOString(),
   };
 }

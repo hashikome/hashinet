@@ -39,8 +39,10 @@ export interface Me {
   name: string;
   /** Kept per person, so it follows them in every workspace and on every device. */
   theme: ThemePreference;
-  /** The day an account or business left, deactivated, removed or closed now is deleted (ADR-0020). */
+  /** The day an account left, deactivated or removed now is deleted (ADR-0020). */
   deletesIfNow: Timestamp;
+  /** The day a business closed or archived now is deleted: 30 days on, once its month is invoiced. */
+  businessDeletesIfNow: Timestamp;
   memberships: MembershipSummary[];
   active: MembershipSummary & {
     /** The venues of a venue manager or operator; null when the role reaches every venue. */

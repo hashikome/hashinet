@@ -33,8 +33,7 @@ import { RoutersModule } from "../../network/routers/routers.module.js";
 import { InvitationSender } from "../../people/invitations/invitation-sender.js";
 import { InvitationsModule } from "../../people/invitations/invitations.module.js";
 import { withdrawOffersTo } from "../../people/invitations/pending.js";
-import { deletesAtFrom } from "../../people/lifecycle/rules.js";
-import { BusinessDeletion } from "./business-deletion.js";
+import { BusinessDeletion, businessDeletesAt } from "./business-deletion.js";
 
 const HOUR = 60 * 60 * 1000;
 const typedName = z.object({
@@ -232,7 +231,7 @@ class BusinessLifecycle {
           closedAt: now,
           closedByUserId: actor.userId,
           closedReason: reason,
-          deletesAt: deletesAtFrom(now),
+          deletesAt: businessDeletesAt(now),
         },
       });
       await this.audit.record(
