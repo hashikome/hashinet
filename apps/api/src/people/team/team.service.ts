@@ -264,11 +264,12 @@ export class TeamService {
   /** Takes someone below the reader off the team: their sessions end, and their history stays. */
   async remove(staff: Principal, visitor: Visitor, membershipId: string): Promise<TeamRemoval> {
     const member = await this.manageable(staff, membershipId);
-    // Taking someone's last role schedules their account's deletion, so it asks Confirm it's you first.
+    // Removing someone shuts them out (and a last role schedules their account's deletion), so it asks
+    // Confirm it's you first (Paul, 17 December 2026), whether or not it is their last role.
+    await requireConfirmed(this.db, staff.sessionId);
     const others = await this.db.membership.count({
       where: { userId: member.userId, status: "active", id: { not: member.id } },
     });
-    if (others === 0) await requireConfirmed(this.db, staff.sessionId);
     const ended = await this.db.$transaction(async (tx) => {
       await tx.membership.update({ where: { id: member.id }, data: { status: "removed" } });
       // What they sent and nobody has accepted goes with them (Paul, 18 December 2026).

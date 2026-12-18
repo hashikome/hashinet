@@ -7,14 +7,15 @@ import type {
   ServiceAccessState,
 } from "@hashinet/types";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, messageOf } from "@/lib/api";
 import { fullDay as day } from "@/lib/billing";
 import { calendarDay, shortDate, when } from "@/lib/dates";
 import { tsh } from "@/lib/money";
 import { useCan } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
+import { useStepUp } from "../people/confirm-its-you";
 import { Dialog } from "../ui/dialog";
-import { Attention, Button, Field, Panel, Pill, type PillKind, Table } from "../ui/ui";
+import { Attention, Button, Field, Panel, Pill, type PillKind, Table, useToast } from "../ui/ui";
 
 export const ACCESS: Record<ServiceAccess, [string, PillKind]> = {
   enabled: ["Enabled", "ok"],
@@ -187,6 +188,8 @@ function ChangeDialog({
   onDone: () => void;
 }) {
   const { busy, errors, missing, check, clear, run } = useSubmit();
+  const { guard, overlay } = useStepUp();
+  const toast = useToast();
   const options: [SetBy, string][] = [
     ["bills", "By its bills"],
     ["enabled", "Enabled"],
@@ -201,116 +204,125 @@ function ChangeDialog({
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   return (
-    <Dialog label="Change service access" onClose={onClose}>
-      <form
-        className="form"
-        noValidate
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!check([["an", note.trim() ? null : "Write a note for the team."]])) return;
-          const ok = await run(
-            () =>
-              api.put(
-                `/api/businesses/${businessId}/service-access`,
-                setBy === "bills"
-                  ? { mode: "bills", reason, note, message }
-                  : {
-                      mode: "hold",
-                      access: setBy,
-                      days: days ? Number(days) : null,
-                      reason,
-                      note,
-                      message,
-                    },
-              ),
-            `${name}'s service access changed. Its owners have been emailed.`,
-          );
-          if (ok) onDone();
-        }}
-      >
-        <h2>Change service access</h2>
-        <p className="muted">
-          {name} is {ACCESS[access.access][0].toLowerCase()},{" "}
-          {access.held ? "set by hand" : "by its bills"}. Its owners get an email with the reason
-          and your message, never the note.
-        </p>
-        <Field label="Set by" id="as">
-          <select
-            id="as"
-            className="input"
-            value={setBy}
-            onChange={(e) => setSetBy(e.target.value as SetBy)}
-          >
-            {options.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {setBy === "bills" ? null : (
-          <Field label="For" id="ag" hint="Then it follows its bills again." error={errors.days}>
+    <>
+      <Dialog label="Change service access" onClose={onClose}>
+        <form
+          className="form"
+          noValidate
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!check([["an", note.trim() ? null : "Write a note for the team."]])) return;
+            // Read-only or suspended shuts it out: Confirm it's you opens on top when the API asks.
+            await guard(
+              async () => {
+                const ok = await run(
+                  () =>
+                    api.put(
+                      `/api/businesses/${businessId}/service-access`,
+                      setBy === "bills"
+                        ? { mode: "bills", reason, note, message }
+                        : {
+                            mode: "hold",
+                            access: setBy,
+                            days: days ? Number(days) : null,
+                            reason,
+                            note,
+                            message,
+                          },
+                    ),
+                  `${name}'s service access changed. Its owners have been emailed.`,
+                );
+                if (ok) onDone();
+              },
+              (e) => toast(messageOf(e)),
+            );
+          }}
+        >
+          <h2>Change service access</h2>
+          <p className="muted">
+            {name} is {ACCESS[access.access][0].toLowerCase()},{" "}
+            {access.held ? "set by hand" : "by its bills"}. Its owners get an email with the reason
+            and your message, never the note.
+          </p>
+          <Field label="Set by" id="as">
             <select
-              id="ag"
+              id="as"
               className="input"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
+              value={setBy}
+              onChange={(e) => setSetBy(e.target.value as SetBy)}
             >
-              {FOR.map(([value, label]) => (
+              {options.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
             </select>
           </Field>
-        )}
-        <Field label="Reason" id="ar">
-          <select
-            id="ar"
-            className="input"
-            value={reason}
-            onChange={(e) => setReason(e.target.value as ServiceAccessReason)}
-          >
-            {(Object.keys(REASON) as ServiceAccessReason[]).map((r) => (
-              <option key={r} value={r}>
-                {REASON[r]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="Note for the team"
-          id="an"
-          hint="Kept in its history only."
-          error={missing.an ?? (errors.note ? `The note ${errors.note}.` : undefined)}
-        >
-          <input
+          {setBy === "bills" ? null : (
+            <Field label="For" id="ag" hint="Then it follows its bills again." error={errors.days}>
+              <select
+                id="ag"
+                className="input"
+                value={days}
+                onChange={(e) => setDays(e.target.value)}
+              >
+                {FOR.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field label="Reason" id="ar">
+            <select
+              id="ar"
+              className="input"
+              value={reason}
+              onChange={(e) => setReason(e.target.value as ServiceAccessReason)}
+            >
+              {(Object.keys(REASON) as ServiceAccessReason[]).map((r) => (
+                <option key={r} value={r}>
+                  {REASON[r]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="Note for the team"
             id="an"
-            className="input"
-            type="text"
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-              clear("an");
-            }}
-          />
-        </Field>
-        <Field label="Message to the owners (optional)" id="am" error={errors.message}>
-          <input
-            id="am"
-            className="input"
-            type="text"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </Field>
-        <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy}>
-            Change access
-          </Button>
-          <Button onClick={onClose}>Cancel</Button>
-        </div>
-      </form>
-    </Dialog>
+            hint="Kept in its history only."
+            error={missing.an ?? (errors.note ? `The note ${errors.note}.` : undefined)}
+          >
+            <input
+              id="an"
+              className="input"
+              type="text"
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value);
+                clear("an");
+              }}
+            />
+          </Field>
+          <Field label="Message to the owners (optional)" id="am" error={errors.message}>
+            <input
+              id="am"
+              className="input"
+              type="text"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </Field>
+          <div className="dialog-actions">
+            <Button kind="primary" type="submit" busy={busy}>
+              Change access
+            </Button>
+            <Button onClick={onClose}>Cancel</Button>
+          </div>
+        </form>
+      </Dialog>
+      {overlay}
+    </>
   );
 }

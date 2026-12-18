@@ -239,16 +239,17 @@ export class BusinessesController {
   /** HashiNet's team holds a business's access by hand, or gives it back to its bills (ADR-0014, 4). */
   @Put(":id/service-access")
   @Can("business.access")
-  changeAccess(
+  async changeAccess(
     @CurrentPrincipal() staff: Principal,
     @Param("id", idParam()) id: string,
     @Body() body: unknown,
   ): Promise<ServiceAccessDetail> {
     const input = parseInput(accessChangeInput, body);
-    // It can stop a business selling, so it takes Confirm it's you, as the prototype's step-up does.
-    return requireConfirmed(this.db, staff.sessionId).then(() =>
-      this.access.change(staff, id, input),
-    );
+    // Shutting a business out or stopping it recording takes Confirm it's you (Paul, 17 December 2026).
+    if (input.mode === "hold" && (input.access === "suspended" || input.access === "read_only")) {
+      await requireConfirmed(this.db, staff.sessionId);
+    }
+    return this.access.change(staff, id, input);
   }
 
   /**

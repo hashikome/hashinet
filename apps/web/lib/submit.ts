@@ -43,6 +43,8 @@ export function useSubmit() {
       if (done) toast(done);
       return true;
     } catch (e) {
+      // Confirm it's you is the caller's to ask, on top of its dialog (`useStepUp`), then it runs again.
+      if (e instanceof ApiRequestError && e.code === "CONFIRM_REQUIRED") throw e;
       if (e instanceof ApiRequestError && e.details) setErrors(e.details);
       else toast(messageOf(e));
       return false;

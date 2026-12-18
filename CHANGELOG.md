@@ -22,6 +22,14 @@
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
+- The person's lifecycle on screen: Leave is its own dialog; someone leaving who signs in reaches only
+  their page, with the day and Cancel deletion; a deactivated or removed person's sign-in has its own
+  page, a removed person's with their deletion day. Accounts shows each account's state, and offers
+  Verify identity, and for the admin Deactivate (with a reason) and Reactivate. Team's Remove names the
+  deletion day when it took a last role. Confirm it's you opens on top of an action's own dialog when
+  the API asks for it, then the action runs again by itself: Leave, Deactivate, Reactivate, Remove, and
+  service access when it sets read-only or suspended (Paul, 17 December 2026). Every removal from a
+  team asks Confirm it's you, not only a last role.
 - Every role change (Change role, a venue role's venues, a hand-over, moving the admin role) keeps the
   invitations the person sent and withdraws those waiting for them in that workspace, so an old offer
   can't give back a role just taken away.

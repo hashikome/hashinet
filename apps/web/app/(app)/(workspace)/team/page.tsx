@@ -4,15 +4,17 @@ import {
   type MembershipRole,
   type TeamList,
   type TeamMember,
+  type TeamRemoval,
   VENUE_ROLES,
   type VenueRecord,
 } from "@hashinet/types";
 import { type FormEvent, useState } from "react";
+import { useStepUp } from "@/components/people/confirm-its-you";
 import { InvitationRows } from "@/components/people/invitation-rows";
 import { Dialog } from "@/components/ui/dialog";
 import { Button, CopyText, Field, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
-import { shortDate, when } from "@/lib/dates";
+import { longDate, shortDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { ROLE_NAME } from "@/lib/nav";
 import { matchesSearch } from "@/lib/search";
@@ -45,6 +47,8 @@ export default function TeamPage() {
   const can = useCan();
   const toast = useToast();
   const [ask, setAsk] = useState<Ask>(null);
+  const [removing, setRemoving] = useState(false);
+  const { guard, overlay } = useStepUp();
   const [search, setSearch] = useState("");
   const team = useLoad("team", () => api.get<TeamList>("/api/team"), [me.active.id]);
   const { all: venues } = useVenues();
@@ -202,12 +206,26 @@ export default function TeamPage() {
           <div className="dialog-actions">
             <Button
               kind="danger"
-              onClick={() =>
-                act(
-                  () => api.delete(`/api/team/${ask.person.membershipId}`),
-                  `${ask.person.name} is removed.`,
-                ).then(() => setAsk(null))
-              }
+              busy={removing}
+              onClick={async () => {
+                const person = ask.person;
+                setRemoving(true);
+                // It shuts them out, so Confirm it's you opens on top when the API asks for it.
+                await guard(
+                  async () => {
+                    const r = await api.delete<TeamRemoval>(`/api/team/${person.membershipId}`);
+                    setAsk(null);
+                    await team.reload();
+                    toast(
+                      r.deletesAt
+                        ? `${person.name} is removed. Their account is deleted on ${longDate(r.deletesAt)} unless they accept an invitation before then.`
+                        : `${person.name} is removed.`,
+                    );
+                  },
+                  (e) => toast(messageOf(e)),
+                );
+                setRemoving(false);
+              }}
             >
               Remove
             </Button>
@@ -217,6 +235,7 @@ export default function TeamPage() {
           </div>
         </Dialog>
       ) : null}
+      {overlay}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
 import { KEY_ICON } from "@/components/people/key-icon";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { api } from "@/lib/api";
+import { calendarDay, longDate } from "@/lib/dates";
 import { cancelled, passkeyAssertion, passkeyOptionsOf, passkeysSupported } from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
 import {
@@ -45,6 +46,7 @@ export function SignIn() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState(CALLBACK_PROBLEMS[params.get("problem") ?? ""] ?? "");
+  const [refusedPage, setRefusedPage] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const go = (to: Screen) => {
@@ -387,6 +389,37 @@ export function SignIn() {
             Save and sign in
           </button>
         </form>
+      </AuthFrame>
+    );
+  }
+
+  // A deactivated or removed account is refused after its checks pass: a page of its own, not a form.
+  const problem = params.get("problem");
+  if (refusedPage && (problem === "deactivated" || problem === "removed")) {
+    const on = params.get("on");
+    return (
+      <AuthFrame>
+        <h1>You can&apos;t sign in to HashiNet</h1>
+        <p className="lead">
+          {problem === "removed"
+            ? `This account isn't on a HashiNet team any more${
+                on && /^\d{4}-\d{2}-\d{2}$/.test(on)
+                  ? `, and it's deleted on ${longDate(calendarDay(on))}`
+                  : ""
+              }. To keep it, ask whoever invited you to invite you again before then.`
+            : "HashiNet's team has deactivated your account. If you think that's a mistake, contact support."}
+        </p>
+        <a
+          className="btn primary big"
+          href={`mailto:${SUPPORT_EMAIL}?subject=Help%20with%20HashiNet`}
+        >
+          Contact support
+        </a>
+        <p className="auth-terms auth-rule">
+          <button className="link" type="button" onClick={() => setRefusedPage(false)}>
+            Back to sign in
+          </button>
+        </p>
       </AuthFrame>
     );
   }

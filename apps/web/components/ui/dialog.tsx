@@ -38,6 +38,9 @@ export function Dialog({
         root?.querySelector<HTMLElement>("button"));
     first?.focus();
     const keys = (e: KeyboardEvent) => {
+      // Only the dialog on top answers the keyboard: Confirm it's you opens over an action's dialog.
+      const wraps = document.querySelectorAll(".dialog-wrap");
+      if (wraps[wraps.length - 1] !== root?.parentElement) return;
       if (e.key === "Escape") return close.current();
       if (e.key !== "Tab" || !root) return;
       const all = [

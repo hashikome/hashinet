@@ -1,8 +1,9 @@
 "use client";
 
-import type { AuthenticatorSetup, ConfirmWay, SignInAnswer } from "@hashinet/types";
+import type { AuthenticatorSetup, SignInAnswer } from "@hashinet/types";
 import { QRCodeSVG } from "qrcode.react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import { ConfirmItsYou, confirmFirst } from "@/components/people/confirm-its-you";
 import { StepDialog } from "@/components/ui/dialog";
 import { Button, CopyText, OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { ApiRequestError, api } from "@/lib/api";
@@ -10,7 +11,6 @@ import {
   alreadyOnDevice,
   cancelled,
   deviceName,
-  passkeyAssertion,
   passkeyCreation,
   passkeyOptionsOf,
 } from "@/lib/passkeys";
@@ -26,8 +26,7 @@ export type FlowKind =
   | "tfa"
   | "tfa-replace"
   | "tfa-off"
-  | "pk-rm"
-  | "leave";
+  | "pk-rm";
 
 const FLOW_TITLE: Record<FlowKind, string> = {
   name: "Change your name",
@@ -38,7 +37,6 @@ const FLOW_TITLE: Record<FlowKind, string> = {
   "tfa-replace": "Replace the authenticator app",
   "tfa-off": "Turn off the authenticator app",
   "pk-rm": "Remove a passkey",
-  leave: "Leave HashiNet",
 };
 
 /** Where a lost authenticator goes: auth's support checks it's the person, then removes the app. */
@@ -47,7 +45,6 @@ const SETTINGS = "/api/me/sign-in";
 
 const step = (path: string, body: unknown = {}) =>
   api.post<SignInAnswer>(`${SETTINGS}/${path}`, body);
-const confirmFirst = (e: unknown) => e instanceof ApiRequestError && e.code === "CONFIRM_REQUIRED";
 /** Turning off the authenticator needs a passkey's Confirm it's you, whatever the sign-in proved. */
 const needsPasskey = (e: unknown) => e instanceof ApiRequestError && e.code === "NEEDS_PASSKEY";
 
@@ -80,8 +77,6 @@ export function AccountFlow({
     replacing ? "old" : fresh ? "change" : "confirm",
   );
   const confirming = !fresh || replacing;
-  const [answer, setAnswer] = useState<SignInAnswer | null>(null);
-  const [how, setHow] = useState<ConfirmWay | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   /** The authenticator's new secret, once asked for. */
@@ -96,7 +91,6 @@ export function AccountFlow({
     } catch (e) {
       if (confirmFirst(e) || needsPasskey(e)) {
         // Replacing starts again from the current app's code, which confirms it's them too.
-        setAnswer(null);
         setAt(replacing ? "old" : "confirm");
         setError(
           needsPasskey(e)
@@ -112,20 +106,6 @@ export function AccountFlow({
       setBusy(false);
     }
   }
-
-  /** Starts Confirm it's you with the session; a removed account or a signed-out one ends here. */
-  async function begin(): Promise<SignInAnswer> {
-    const started = await step("confirm/start");
-    setAnswer(started);
-    const ways = started.ways ?? ["password"];
-    setHow(kind === "tfa-off" ? "passkey" : (ways[0] ?? "password"));
-    return started;
-  }
-
-  const confirmed = (next: SignInAnswer) => {
-    setAnswer(next);
-    if (next.step === "confirmed") setAt("change");
-  };
 
   const total = confirming ? 2 : 1;
   const stepAt = at === "change" ? total : 1;
@@ -145,49 +125,25 @@ export function AccountFlow({
             run(async () => {
               // The current app's code confirms it's you, then stands for the old app at the switch.
               if (!fresh) {
-                await begin();
-                setAnswer(await step("confirm/totp", { code }));
+                await step("confirm/start");
+                await step("confirm/totp", { code });
               }
               // The new secret first: a refused code stays here, to be typed again.
               await scan(code);
               setAt("change");
-              setAnswer(null);
-              setHow(null);
             })
           }
         />
       ) : at === "confirm" ? (
-        <Confirm
-          answer={answer}
-          how={how}
-          kind={kind}
+        <ConfirmItsYou
+          key={error}
           email={email}
-          busy={busy}
-          error={error}
-          onStart={() => run(async () => void (await begin()))}
-          onHow={setHow}
-          onPasskey={() =>
-            run(async () => {
-              const options = passkeyOptionsOf(await step("confirm/passkey/begin"));
-              const credential = await passkeyAssertion(options);
-              confirmed(await step("confirm/passkey/finish", { credential }));
-            })
-          }
-          onCode={(code) =>
-            run(async () => {
-              const path = answer?.step === "email-code" ? "confirm/email/confirm" : "confirm/totp";
-              confirmed(await step(path, { code }));
-            })
-          }
-          onPassword={(password) =>
-            run(async () => {
-              const next = await step("confirm/password", { password });
-              setAnswer(next);
-              setHow(next.step === "totp" ? "totp" : "password");
-              confirmed(next);
-            })
-          }
-          onResend={() => run(async () => setAnswer(await step("confirm/email/send-code")))}
+          passkeyOnly={kind === "tfa-off"}
+          notice={error}
+          onConfirmed={() => {
+            setError("");
+            setAt("change");
+          }}
         />
       ) : (
         <Change
@@ -211,171 +167,6 @@ export function AccountFlow({
       await api.post<AuthenticatorSetup>(`${SETTINGS}/authenticator/begin`, { currentCode }),
     );
   }
-}
-
-/** Confirm it's you: the way offered first, and the others as links. */
-function Confirm({
-  answer,
-  how,
-  kind,
-  email,
-  busy,
-  error,
-  onStart,
-  onHow,
-  onPasskey,
-  onCode,
-  onPassword,
-  onResend,
-}: {
-  answer: SignInAnswer | null;
-  how: ConfirmWay | null;
-  kind: FlowKind;
-  email: string;
-  busy: boolean;
-  error: string;
-  onStart: () => void;
-  onHow: (way: ConfirmWay) => void;
-  onPasskey: () => void;
-  onCode: (code: string) => void;
-  onPassword: (password: string) => void;
-  onResend: () => void;
-}) {
-  const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
-  if (answer === null) {
-    return (
-      <>
-        <p className="acc-sub">
-          <b>Confirm it&apos;s you</b>
-        </p>
-        <p className="muted">This changes your account, so we check it&apos;s really you.</p>
-        {error ? (
-          <p className="danger" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="dialog-actions">
-          <Button kind="primary" busy={busy} onClick={onStart}>
-            Continue
-          </Button>
-        </div>
-      </>
-    );
-  }
-  const ways: ConfirmWay[] = answer.ways ?? ["password"];
-  // The password and the inbox never stand in for the authenticator: its holders use it or a passkey.
-  const offered: ConfirmWay[] =
-    kind === "tfa-off" ? [] : ways.includes("totp") ? ways : [...ways, "password"];
-  const others = offered.filter((w, i, all) => w !== how && all.indexOf(w) === i);
-  const label: Record<ConfirmWay, string> = {
-    passkey: "Use your passkey instead",
-    totp: "Use your authenticator app instead",
-    password: "Use my password instead",
-  };
-  const submitCode = (e: FormEvent) => {
-    e.preventDefault();
-    if (otpComplete(code)) onCode(code);
-  };
-  const emailed = answer.step === "email-code";
-  return (
-    <>
-      <p className="acc-sub">
-        <b>Confirm it&apos;s you</b>
-      </p>
-      {emailed || how === "totp" ? (
-        <form noValidate onSubmit={submitCode} className="form">
-          <p className="muted">
-            {emailed
-              ? `We emailed a six-digit code to ${email}. It works for 10 minutes.`
-              : "Enter the six digits your app shows."}
-          </p>
-          <OtpBoxes
-            label={emailed ? "Code from the email" : "Code from your authenticator app"}
-            value={code}
-            onChange={setCode}
-            error={error}
-          />
-          {emailed ? (
-            <p className="muted small">
-              No email?{" "}
-              <button className="link" type="button" onClick={onResend} disabled={busy}>
-                Send another code
-              </button>
-            </p>
-          ) : null}
-          <div className="dialog-actions">
-            <Button kind="primary" type="submit" busy={busy}>
-              Confirm
-            </Button>
-          </div>
-        </form>
-      ) : how === "passkey" ? (
-        <>
-          <p className="muted">
-            {kind === "tfa-off"
-              ? "Turning off the authenticator app takes your passkey."
-              : "Use your passkey to carry on."}
-          </p>
-          {error ? (
-            <p className="danger" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="dialog-actions">
-            <Button kind="primary" busy={busy} onClick={onPasskey}>
-              Use your passkey
-            </Button>
-          </div>
-        </>
-      ) : (
-        <form
-          className="form"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (password) onPassword(password);
-          }}
-        >
-          <p className="muted">Enter your password to carry on.</p>
-          <div className="field">
-            <label htmlFor="acc-pw">Password</label>
-            <input
-              id="acc-pw"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "acc-pw-error" : undefined}
-            />
-            {error ? (
-              <div className="hint danger" id="acc-pw-error" role="alert">
-                {error}
-              </div>
-            ) : null}
-          </div>
-          <div className="dialog-actions">
-            <Button kind="primary" type="submit" busy={busy}>
-              Continue
-            </Button>
-          </div>
-        </form>
-      )}
-      {!emailed && others.length ? (
-        <div className="tfa-alt">
-          {others.map((w) => (
-            <p key={w}>
-              <button className="link" type="button" onClick={() => onHow(w)}>
-                {label[w]}
-              </button>
-            </p>
-          ))}
-        </div>
-      ) : null}
-    </>
-  );
 }
 
 /** Replacing the app: a code from the current one first; a lost app goes to a passkey or support. */
@@ -715,24 +506,7 @@ function Change({
     );
   }
 
-  return (
-    <>
-      <p className="muted">
-        You're signed out, and your account and details are deleted in 30 days; until then, sign in
-        to cancel. What you recorded keeps your name.
-      </p>
-      {failure}
-      {actions(
-        "Leave HashiNet",
-        () =>
-          run(async () => {
-            await api.post("/api/me/leave");
-            window.location.assign("/sign-in");
-          }),
-        true,
-      )}
-    </>
-  );
+  return null;
 }
 
 /** The new secret as a QR code and a setup key, then its first code to turn it on. */

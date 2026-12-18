@@ -1,16 +1,24 @@
 "use client";
 
-import type { AccountInvitation, AccountList, AccountRecord } from "@hashinet/types";
+import type {
+  AccountInvitation,
+  AccountList,
+  AccountRecord,
+  VerifyCheck,
+  VerifyState,
+} from "@hashinet/types";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useStepUp } from "@/components/people/confirm-its-you";
 import { Dialog } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icons";
-import { Button, Head, Panel, Pill, useToast } from "@/components/ui/ui";
-import { api, messageOf } from "@/lib/api";
-import { when } from "@/lib/dates";
+import { Button, Field, Head, Panel, Pill, type PillKind, useToast } from "@/components/ui/ui";
+import { ApiRequestError, api, messageOf } from "@/lib/api";
+import { longDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { ROLE_NAME } from "@/lib/nav";
 import { matchesSearch } from "@/lib/search";
+import { useSession } from "@/lib/session";
 
 /** "Password · 2 passkeys · Authenticator": how someone signs in, as auth last said. */
 const waysIn = (a: AccountRecord) =>
@@ -29,6 +37,45 @@ function expiresIn(at: string): string {
   return days <= 1 ? "expires within a day" : `expires in ${days} days`;
 }
 
+const first = (a: AccountRecord) => a.name.split(" ")[0] ?? a.name;
+
+/** An account's state, as its pill and its row's line say it (ADR-0020). */
+const STATE: Record<AccountRecord["state"], [string, PillKind]> = {
+  active: ["Active", "ok"],
+  leaving: ["Leaving", "bad"],
+  deactivated: ["Deactivated", "bad"],
+  removed: ["Removed", "bad"],
+};
+
+/** What the row says of a state other than active: since when, by whom, and the day it's deleted. */
+function stateSaid(a: AccountRecord): string | null {
+  const since = a.stateSince ? longDate(a.stateSince) : "";
+  const on = a.deletesAt ? longDate(a.deletesAt) : "";
+  if (a.state === "leaving")
+    return `${first(a)} left on ${since}. They can cancel by signing in before ${on}.`;
+  if (a.state === "removed")
+    return `Removed from ${a.stateFrom ?? "their team"}${a.stateBy ? ` by ${a.stateBy}` : ""} on ${since}, their last role. Their account is deleted on ${on} unless they accept an invitation before then.`;
+  if (a.state === "deactivated")
+    return `Deactivated by ${a.stateBy ?? "HashiNet's team"} on ${since}. Their details are deleted on ${on}; what they recorded keeps their name.`;
+  return null;
+}
+
+/** "Last check today: 1 of 3 matched. 2 checks left today." */
+function lastCheck(v: VerifyState): string {
+  if (v.last === null) return "";
+  const day = longDate(v.last.at) === longDate(new Date()) ? "today" : longDate(v.last.at);
+  const left =
+    v.left > 0 ? `${v.left} check${v.left === 1 ? "" : "s"} left today.` : "No checks left today.";
+  return `Last check ${day}: ${v.last.matched} of 3 matched. ${left}`;
+}
+
+type Open =
+  | { kind: "sign-out"; a: AccountRecord }
+  | { kind: "deactivate"; a: AccountRecord }
+  | { kind: "reactivate"; a: AccountRecord }
+  | { kind: "verify"; a: AccountRecord; state: VerifyState }
+  | { kind: "refused"; title: string; why: string };
+
 /** Where someone works, in a row's line: HashiNet's team first, then each business. */
 const placesOf = (a: AccountRecord) =>
   [...(a.team ? ["HashiNet's team"] : []), ...a.businesses.map((b) => b.business)].join(", ");
@@ -36,13 +83,15 @@ const placesOf = (a: AccountRecord) =>
 /**
  * Accounts (prototype `accounts`): everyone who signs in to HashiNet, for its admin and managers to
  * find a person and see where they work and how they sign in. Each opens in place, its address in
- * the URL. A search also shows a waiting invitation to that address. The one action is HashiNet's
- * own, Sign out of HashiNet; changing the account is auth's console's.
+ * the URL. A search also shows a waiting invitation to that address. HashiNet's own actions are here:
+ * Sign out of HashiNet, Verify identity, and for the admin Deactivate and Reactivate (ADR-0020); changing
+ * the account itself is the sign-in service's.
  */
 export function Accounts({ opened }: { opened: string | null }) {
   const toast = useToast();
   const [search, setSearch] = useState("");
-  const [ask, setAsk] = useState<AccountRecord | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
+  const close = () => setOpen(null);
   const list = useLoad("accounts", () => api.get<AccountList>("/api/accounts"), []);
   const all = list.data?.accounts ?? [];
   const accounts = all.filter((a) => matchesSearch(search, a.name, a.email, placesOf(a)));
@@ -53,11 +102,40 @@ export function Accounts({ opened }: { opened: string | null }) {
   const signOut = async (a: AccountRecord) => {
     try {
       await api.post(`/api/accounts/${a.id}/sign-out`, {});
-      setAsk(null);
+      close();
       toast(`${a.name} is signed out of HashiNet.`);
     } catch (e) {
       toast(messageOf(e));
     }
+  };
+
+  /** Verify identity opens only when it can check; why not is said when it's pressed. */
+  const startVerify = async (a: AccountRecord) => {
+    try {
+      const state = await api.get<VerifyState>(`/api/accounts/${a.id}/verify`);
+      setOpen(
+        state.open
+          ? { kind: "verify", a, state }
+          : { kind: "refused", title: "Verify identity", why: state.why ?? "" },
+      );
+    } catch (e) {
+      toast(messageOf(e));
+    }
+  };
+
+  const act = (a: AccountRecord, kind: "deactivate" | "reactivate" | "verify" | "sign-out") => {
+    if (kind === "verify") return void startVerify(a);
+    if (kind === "deactivate" && a.deactivateRefused)
+      return setOpen({ kind: "refused", title: `Deactivate ${a.name}`, why: a.deactivateRefused });
+    setOpen({ kind, a });
+  };
+
+  /** After a change, the list again; what to say once it's back. */
+  const done = async (say: (list: AccountList) => string) => {
+    close();
+    const next = await api.get<AccountList>("/api/accounts");
+    list.set(next);
+    toast(say(next));
   };
 
   return (
@@ -92,7 +170,7 @@ export function Accounts({ opened }: { opened: string | null }) {
             {accounts.length || invitations.length ? (
               <ul className="rows acct-rows">
                 {accounts.map((a) => (
-                  <AccountRow key={a.id} a={a} open={opened === a.id} onSignOut={setAsk} />
+                  <AccountRow key={a.id} a={a} open={opened === a.id} onAct={act} />
                 ))}
                 {invitations.map((i) => (
                   <InvitationRow key={i.id} i={i} />
@@ -104,23 +182,67 @@ export function Accounts({ opened }: { opened: string | null }) {
           </Panel>
         </>
       ) : null}
-      {ask ? (
-        <Dialog label={`Sign ${ask.name} out of HashiNet`} alert onClose={() => setAsk(null)}>
-          <h2>Sign {ask.name} out of HashiNet</h2>
+      {open?.kind === "sign-out" ? (
+        <Dialog label={`Sign ${open.a.name} out of HashiNet`} alert onClose={close}>
+          <h2>Sign {open.a.name} out of HashiNet</h2>
           <p className="muted">
-            Every HashiNet session of {ask.name.split(" ")[0]}&apos;s ends now, on every device.
-            They can sign in again; their account and other products are untouched. It&apos;s in the
-            audit log.
+            Every HashiNet session of {first(open.a)}&apos;s ends now, on every device. They can
+            sign in again; their account and other products are untouched. It&apos;s in the audit
+            log.
           </p>
           <div className="dialog-actions">
-            <Button kind="danger" onClick={() => signOut(ask)}>
+            <Button kind="danger" onClick={() => signOut(open.a)}>
               Sign out of HashiNet
             </Button>
-            <Button data-cancel onClick={() => setAsk(null)}>
+            <Button data-cancel onClick={close}>
               Cancel
             </Button>
           </div>
         </Dialog>
+      ) : null}
+      {open?.kind === "refused" ? (
+        <Dialog label={open.title} onClose={close}>
+          <h2>{open.title}</h2>
+          <p className="muted">{open.why}</p>
+          <div className="dialog-actions">
+            <Button kind="primary" onClick={close}>
+              Close
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
+      {open?.kind === "deactivate" ? (
+        <Deactivate
+          a={open.a}
+          onClose={close}
+          onDone={() =>
+            done((next) => {
+              const now = next.accounts.find((x) => x.id === open.a.id);
+              const on = now?.deletesAt
+                ? ` Their details are deleted on ${longDate(now.deletesAt)}.`
+                : "";
+              return `${first(open.a)} is signed out and can't sign in.${on}`;
+            })
+          }
+        />
+      ) : null}
+      {open?.kind === "reactivate" ? (
+        <Reactivate
+          a={open.a}
+          onClose={close}
+          onDone={() => done(() => `${first(open.a)} can sign in again.`)}
+        />
+      ) : null}
+      {open?.kind === "verify" ? (
+        <Verify
+          a={open.a}
+          state={open.state}
+          onClose={close}
+          onDone={(said) => {
+            close();
+            toast(said);
+          }}
+        />
       ) : null}
     </>
   );
@@ -129,14 +251,20 @@ export function Accounts({ opened }: { opened: string | null }) {
 function AccountRow({
   a,
   open,
-  onSignOut,
+  onAct,
 }: {
   a: AccountRecord;
   open: boolean;
-  onSignOut: (a: AccountRecord) => void;
+  onAct: (a: AccountRecord, kind: "deactivate" | "reactivate" | "verify" | "sign-out") => void;
 }) {
+  const { me } = useSession();
   // Someone is listed only after their first sign-in; an empty time is one from before it was kept.
-  const last = a.lastActiveAt ? `last active ${when(a.lastActiveAt)}` : "no sign-in recorded";
+  const last =
+    a.state !== "active"
+      ? STATE[a.state][0]
+      : a.lastActiveAt
+        ? `last active ${when(a.lastActiveAt)}`
+        : "no sign-in recorded";
   const details = `account-${a.id}`;
   return (
     <li className={`acct-row${open ? " open" : ""}`}>
@@ -161,7 +289,7 @@ function AccountRow({
       {open ? (
         <div className="acct-open" id={details}>
           <p className="acct-tags">
-            <Pill kind="ok">Active</Pill>
+            <Pill kind={STATE[a.state][1]}>{STATE[a.state][0]}</Pill>
             {a.team ? <span className="acct-tag">{ROLE_NAME[a.team]}</span> : null}
             {a.businesses.map((b) => (
               <span className="acct-tag" key={b.businessId}>
@@ -206,18 +334,7 @@ function AccountRow({
               </dl>
             </section>
           </div>
-          <div className="acct-actions">
-            <h3>Actions</h3>
-            {a.mayBeSignedOut ? (
-              <div className="actions">
-                <Button onClick={() => onSignOut(a)}>Sign out of HashiNet</Button>
-              </div>
-            ) : null}
-            <p className="muted">
-              Resetting a sign-in, changing an email, deactivating or deleting changes the account
-              itself, for every product: that&apos;s done in auth&apos;s console.
-            </p>
-          </div>
+          <Actions a={a} admin={me.active.role === "admin"} self={a.id === me.id} onAct={onAct} />
         </div>
       ) : null}
     </li>
@@ -257,5 +374,284 @@ function InvitationRow({ i }: { i: AccountInvitation }) {
         </span>
       </div>
     </li>
+  );
+}
+
+/** The open row's actions, what its state means, and why an action isn't offered. */
+function Actions({
+  a,
+  admin,
+  self,
+  onAct,
+}: {
+  a: AccountRecord;
+  admin: boolean;
+  self: boolean;
+  onAct: (a: AccountRecord, kind: "deactivate" | "reactivate" | "verify" | "sign-out") => void;
+}) {
+  const [verify, setVerify] = useState<VerifyState | null>(null);
+  // The last check and the checks left, under the buttons; why a check can't run is said on pressing.
+  useEffect(() => {
+    if (!a.mayVerify) return;
+    api
+      .get<VerifyState>(`/api/accounts/${a.id}/verify`)
+      .then(setVerify)
+      .catch(() => setVerify(null));
+  }, [a.id, a.mayVerify]);
+  const said = stateSaid(a);
+  const why = self
+    ? "Your own account: change it on Account and security."
+    : a.state === "active" && !a.mayBeSignedOut
+      ? "Only someone above them on HashiNet's team acts on this account."
+      : !admin && a.state === "active"
+        ? "Only HashiNet's admin deactivates an account."
+        : null;
+  const deactivate = a.mayDeactivate || a.deactivateRefused !== null;
+  return (
+    <div className="acct-actions">
+      <h3>Actions</h3>
+      {said ? <p className="muted">{said}</p> : null}
+      {a.mayBeSignedOut || a.mayVerify || deactivate || a.mayReactivate ? (
+        <div className="actions">
+          {a.mayBeSignedOut ? (
+            <Button onClick={() => onAct(a, "sign-out")}>Sign out of HashiNet</Button>
+          ) : null}
+          {a.mayVerify ? <Button onClick={() => onAct(a, "verify")}>Verify identity</Button> : null}
+          {deactivate ? (
+            <Button kind="danger" onClick={() => onAct(a, "deactivate")}>
+              Deactivate
+            </Button>
+          ) : null}
+          {a.mayReactivate ? (
+            <Button kind="primary" onClick={() => onAct(a, "reactivate")}>
+              Reactivate
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {verify?.last ? <p className="muted small">{lastCheck(verify)}</p> : null}
+      {why ? <p className="muted">{why}</p> : null}
+      <p className="muted">
+        Resetting a sign-in or changing an email is done in the sign-in service.
+      </p>
+    </div>
+  );
+}
+
+/** Deactivate (admin only): signed out, refused at sign-in, deleted in 30 days unless reactivated. */
+function Deactivate({
+  a,
+  onClose,
+  onDone,
+}: {
+  a: AccountRecord;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const { guard, overlay } = useStepUp();
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!reason.trim()) return setError("Say why: it's kept in the audit log.");
+    setBusy(true);
+    setError("");
+    await guard(
+      async () => {
+        await api.post(`/api/accounts/${a.id}/deactivate`, { reason: reason.trim() });
+        await onDone();
+      },
+      (e) => setError(messageOf(e)),
+    );
+    setBusy(false);
+  };
+  return (
+    <>
+      <Dialog label={`Deactivate ${a.name}`} onClose={onClose}>
+        <h2>Deactivate {a.name}</h2>
+        <form
+          className="form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <p className="muted">
+            {a.name} is signed out and can&apos;t sign in; what they recorded stays, under their
+            name. Unless an admin reactivates them, their details are deleted in 30 days.
+          </p>
+          <Field id="acc-why" label="Reason" hint="Kept in the audit log" error={error}>
+            <input
+              id="acc-why"
+              className="input"
+              autoComplete="off"
+              placeholder="Left the business"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+          <div className="dialog-actions">
+            <Button kind="danger" type="submit" busy={busy}>
+              Deactivate
+            </Button>
+            <Button data-cancel onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+      {overlay}
+    </>
+  );
+}
+
+/** Reactivate: they sign in again with the same ways in and roles, and aren't deleted. */
+function Reactivate({
+  a,
+  onClose,
+  onDone,
+}: {
+  a: AccountRecord;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const toast = useToast();
+  const { guard, overlay } = useStepUp();
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <Dialog label={`Reactivate ${a.name}`} alert onClose={onClose}>
+        <h2>Reactivate {a.name}?</h2>
+        <p className="muted">
+          {first(a)} can sign in again, with the same ways in and roles as before, and isn&apos;t
+          deleted.
+        </p>
+        <div className="dialog-actions">
+          <Button
+            kind="primary"
+            busy={busy}
+            onClick={async () => {
+              setBusy(true);
+              await guard(
+                async () => {
+                  await api.post(`/api/accounts/${a.id}/reactivate`, {});
+                  await onDone();
+                },
+                (e) => toast(messageOf(e)),
+              );
+              setBusy(false);
+            }}
+          >
+            Reactivate
+          </Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </Dialog>
+      {overlay}
+    </>
+  );
+}
+
+/**
+ * Verify identity (ADR-0020, 6): support types the three answers the person wrote, and sees only how many
+ * matched, never what's on record. It changes nothing, so it asks no Confirm it's you.
+ */
+function Verify({
+  a,
+  state,
+  onClose,
+  onDone,
+}: {
+  a: AccountRecord;
+  state: VerifyState;
+  onClose: () => void;
+  onDone: (said: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [paid, setPaid] = useState("");
+  const [digits, setDigits] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if ([name, paid, digits].filter((x) => x.trim()).length < 2)
+      return setError("Type what they told you: at least two answers.");
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api.post<VerifyCheck>(`/api/accounts/${a.id}/verify`, { name, paid, digits });
+      onDone(
+        `${r.matched} of 3 matched: ${
+          r.matched >= r.needed
+            ? "enough to reset their sign-in in the sign-in service"
+            : "not enough to reset their sign-in"
+        }.`,
+      );
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.code === "VERIFY_CLOSED") onDone(e.message);
+      else setError(messageOf(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog label="Verify identity" onClose={onClose}>
+      <h2>Verify identity</h2>
+      <form
+        className="form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p className="muted">
+          Is this {a.name}? Type what they wrote to support. You&apos;ll see only how many match,
+          never what&apos;s on record; {state.needed === 2 ? "two" : state.needed} must.
+        </p>
+        {state.last ? <p className="muted small">{lastCheck(state)}</p> : null}
+        <Field id="vi-name" label="Their business, or one of its venues" error={error}>
+          <input
+            id="vi-name"
+            className="input"
+            autoComplete="off"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field
+          id="vi-paid"
+          label="Their business's last payment to HashiNet"
+          hint="Amount and date"
+        >
+          <input
+            id="vi-paid"
+            className="input"
+            autoComplete="off"
+            value={paid}
+            onChange={(e) => setPaid(e.target.value)}
+          />
+        </Field>
+        <Field id="vi-digits" label="Last 3 digits of the number it pays from">
+          <input
+            id="vi-digits"
+            className="input"
+            inputMode="numeric"
+            autoComplete="off"
+            value={digits}
+            onChange={(e) => setDigits(e.target.value)}
+          />
+        </Field>
+        <div className="dialog-actions">
+          <Button kind="primary" type="submit" busy={busy}>
+            Check the answers
+          </Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
