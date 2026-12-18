@@ -1,6 +1,6 @@
 # ADR-0014: Service access, archiving, and the venue lifecycle
 
-Status: accepted, 5 November 2026, by the owner. The model is organization service access,
+Status: accepted, 5 November 2026, by the owner; widened 19 December 2026 (a venue waits 30 days for its router). The model is organization service access,
 adapted to WiFi. Widened 26 and 27
 November 2026, by the owner: access follows overdue bills by itself, up to read-only and never
 further, and read-only stops the portal's sales too. Widened 8 December 2026: only money paid after
@@ -79,9 +79,10 @@ and what belongs to the business.
    location and how they would like its router to come (a preference among ADR-0013's onboarding
    packages, or not sure yet). It starts **Waiting for a router** and lands in Issues for hashifi's
    team. The team confirms the package with the owner; once it adds and sets up the
-   router, it goes live through the usual steps. A venue with no router after **14 days** is removed, unless its setup is scheduled, which stops the
-   clock:
-   the owner is warned at day 10, and the removal is audited. The business edits its venues' details
+   router, it goes live through the usual steps. A venue with no router after **30 days** is removed, unless its setup is scheduled, which stops the
+   clock: the owner is reminded a week before (day 23), and the removal is audited. Thirty days, as an
+   account or a closed business waits before deletion (ADR-0020); 14 was too soon (owner, 19 December
+   2026). The business edits its venues' details
    from then on.
 
 ## Consequences
