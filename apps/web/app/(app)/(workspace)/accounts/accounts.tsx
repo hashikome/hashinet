@@ -10,7 +10,7 @@ import type {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icons";
 import { Button, Field, Head, Panel, Pill, type PillKind, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
@@ -202,6 +202,7 @@ export function Accounts({ opened }: { opened: string | null }) {
       ) : null}
       {open?.kind === "refused" ? (
         <Dialog label={open.title} onClose={close}>
+          <DialogClose onClose={close} />
           <h2>{open.title}</h2>
           <p className="muted">{open.why}</p>
           <div className="dialog-actions">
@@ -476,6 +477,7 @@ function Deactivate({
   return (
     <>
       <Dialog label={`Deactivate ${a.name}`} onClose={onClose}>
+        <DialogClose onClose={onClose} />
         <h2>Deactivate {a.name}</h2>
         <form
           className="form"
@@ -607,6 +609,7 @@ function Verify({
   };
   return (
     <Dialog label="Verify identity" onClose={onClose}>
+      <DialogClose onClose={onClose} />
       <h2>Verify identity</h2>
       <form
         className="form"

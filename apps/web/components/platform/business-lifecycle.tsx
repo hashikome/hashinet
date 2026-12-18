@@ -3,7 +3,7 @@
 import type { BusinessDetail } from "@hashinet/types";
 import { useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Attention, Button, Field, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { longDate } from "@/lib/dates";
@@ -87,6 +87,7 @@ export function ClosedNotice({
       </Attention>
       {refused ? (
         <Dialog label={`Restore ${b.name}`} onClose={() => setRefused(false)}>
+          <DialogClose onClose={() => setRefused(false)} />
           <h2>Restore {b.name}</h2>
           <p className="muted">{b.lifecycle.restoreRefused}</p>
           <div className="dialog-actions">

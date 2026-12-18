@@ -457,6 +457,25 @@ ul {
 .btn.danger:hover {
   background: color-mix(in oklab, var(--destructive) 8%, var(--card));
 }
+/* In a dialog, the red action is filled: a deep red with white words in both themes, never the light
+   red dark mode uses for red text, which reads as a pale, disabled pink (Paul, 17 December 2026). */
+.dialog .btn.danger {
+  background: #c4242a;
+  border-color: #c4242a;
+  color: #fff;
+}
+.dialog .btn.danger:hover {
+  background: #a81e23;
+  border-color: #a81e23;
+}
+[data-theme="dark"] .dialog .btn.danger {
+  background: #c8343a;
+  border-color: #c8343a;
+}
+[data-theme="dark"] .dialog .btn.danger:hover {
+  background: #b02c32;
+  border-color: #b02c32;
+}
 .btn.secondary:hover {
   background: var(--secondary);
 }

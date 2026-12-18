@@ -22,6 +22,8 @@
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
+- A dialog's red action is filled deep red with white words in both themes, as Paul asked on 17 December;
+  Confirm it's you, opened on top of an action, offers Cancel.
 - The platform's side of a business: its page offers HashiNet's admin Archive (a reason and its name)
   and, while it is suspended, Hand to another member (business managers first); a closed business's
   page says who closed it, when, why, and the day it's deleted, with Restore, which explains itself

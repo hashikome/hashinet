@@ -1,7 +1,19 @@
 "use client";
 
 import type { ConfirmWay, SignInAnswer } from "@hashinet/types";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { createContext, type FormEvent, useContext, useEffect, useRef, useState } from "react";
+
+/** On top of an action's dialog, the step offers Cancel beside its action (the prototype's step). */
+const StepCancelContext = createContext<(() => void) | null>(null);
+function StepCancel() {
+  const cancel = useContext(StepCancelContext);
+  return cancel ? (
+    <Button data-cancel onClick={cancel}>
+      Cancel
+    </Button>
+  ) : null;
+}
+
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Button, OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { ApiRequestError, api } from "@/lib/api";
@@ -130,20 +142,22 @@ export function useStepUp() {
     }
   };
   const overlay = waiting ? (
-    <Dialog label="Confirm it's you" className="acct-flow" onClose={() => setWaiting(null)}>
-      <DialogClose onClose={() => setWaiting(null)} />
-      <h2>Confirm it&apos;s you</h2>
-      <ConfirmItsYou
-        email={me.email}
-        titled={false}
-        autoStart
-        onConfirmed={() => {
-          const { work, onError } = waiting;
-          setWaiting(null);
-          void guard(work, onError);
-        }}
-      />
-    </Dialog>
+    <StepCancelContext.Provider value={() => setWaiting(null)}>
+      <Dialog label="Confirm it's you" className="acct-flow" onClose={() => setWaiting(null)}>
+        <DialogClose onClose={() => setWaiting(null)} />
+        <h2>Confirm it&apos;s you</h2>
+        <ConfirmItsYou
+          email={me.email}
+          titled={false}
+          autoStart
+          onConfirmed={() => {
+            const { work, onError } = waiting;
+            setWaiting(null);
+            void guard(work, onError);
+          }}
+        />
+      </Dialog>
+    </StepCancelContext.Provider>
   ) : null;
   return { guard, overlay };
 }
@@ -191,6 +205,7 @@ function Confirm({
           <Button kind="primary" busy={busy} onClick={onStart}>
             Try again
           </Button>
+          <StepCancel />
         </div>
       </>
     ) : (
@@ -215,6 +230,7 @@ function Confirm({
           <Button kind="primary" busy={busy} onClick={onStart}>
             Continue
           </Button>
+          <StepCancel />
         </div>
       </>
     );
@@ -269,6 +285,7 @@ function Confirm({
             <Button kind="primary" type="submit" busy={busy}>
               Confirm
             </Button>
+            <StepCancel />
           </div>
         </form>
       ) : how === "passkey" ? (
@@ -287,6 +304,7 @@ function Confirm({
             <Button kind="primary" busy={busy} onClick={onPasskey}>
               Use your passkey
             </Button>
+            <StepCancel />
           </div>
         </>
       ) : (
@@ -321,6 +339,7 @@ function Confirm({
             <Button kind="primary" type="submit" busy={busy}>
               Continue
             </Button>
+            <StepCancel />
           </div>
         </form>
       )}

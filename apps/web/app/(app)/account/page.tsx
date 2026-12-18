@@ -3,7 +3,7 @@
 import type { LeaveState } from "@hashinet/types";
 import { useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Button, Panel, SettingRow, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { longDate } from "@/lib/dates";
@@ -43,8 +43,11 @@ export default function ProfilePage() {
       </Panel>
       <Panel title="Leave HashiNet">
         <p className="muted">
-          Deletes your account and sign-in.
-          {owner ? " An owner hands the business to another owner first." : ""}
+          Signs you out. Your account and details are deleted 30 days later; sign in before then to
+          cancel.
+          {owner
+            ? " The only owner can't leave: HashiNet's team hands the business to another member, or the owner closes it, first."
+            : ""}
         </p>
         <Button
           kind="danger"
@@ -63,6 +66,7 @@ export default function ProfilePage() {
       </Panel>
       {leaving?.refused ? (
         <Dialog label="Leave HashiNet" onClose={() => setLeaving(null)}>
+          <DialogClose onClose={() => setLeaving(null)} />
           <h2>Leave HashiNet</h2>
           <p className="muted">{leaving.refused}</p>
           <div className="dialog-actions">
