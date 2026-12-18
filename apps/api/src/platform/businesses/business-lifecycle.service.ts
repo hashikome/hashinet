@@ -1,41 +1,19 @@
-import {
-  Body,
-  ConflictException,
-  Controller,
-  HttpCode,
-  Inject,
-  Injectable,
-  Module,
-  NotFoundException,
-  Param,
-  Post,
-  Req,
-} from "@nestjs/common";
-import type { Request } from "express";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
-import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { requireConfirmed } from "../../core/auth/confirmed.js";
-import { visitorOf } from "../../core/auth/sessions.js";
 import type { Visitor } from "../../core/auth/sign-in-service.js";
-import type { AppConfig } from "../../core/config/config.js";
-import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
-import { IntervalJob, ScheduledJobs } from "../../core/jobs/interval-job.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { RouterSync } from "../../network/monitor/router-sync.js";
-import { RoutersModule } from "../../network/routers/routers.module.js";
 import { InvitationSender } from "../../people/invitations/invitation-sender.js";
-import { InvitationsModule } from "../../people/invitations/invitations.module.js";
 import { withdrawOffersTo } from "../../people/invitations/pending.js";
-import { BusinessDeletion, businessDeletesAt } from "./business-deletion.js";
+import { businessDeletesAt } from "./business-deletion.js";
 
-const HOUR = 60 * 60 * 1000;
 const typedName = z.object({
   name: z.string().trim().min(1, "Type the business's name to confirm."),
 });
@@ -64,7 +42,7 @@ function confirmName(typed: string, name: string): void {
  * admin. Each takes Confirm it's you and is audited.
  */
 @Injectable()
-class BusinessLifecycle {
+export class BusinessLifecycle {
   constructor(
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
@@ -259,67 +237,3 @@ class BusinessLifecycle {
     }
   }
 }
-
-@Controller()
-class BusinessLifecycleController {
-  constructor(private readonly lifecycle: BusinessLifecycle) {}
-
-  @Post("api/business/close")
-  @HttpCode(204)
-  @Can("business.close")
-  async close(@CurrentPrincipal() owner: Principal, @Body() body: unknown): Promise<void> {
-    await this.lifecycle.close(owner, body);
-  }
-
-  @Post("api/businesses/:id/archive")
-  @HttpCode(204)
-  @Can("business.archive")
-  async archive(
-    @CurrentPrincipal() admin: Principal,
-    @Param("id", idParam()) id: string,
-    @Body() body: unknown,
-  ): Promise<void> {
-    await this.lifecycle.archive(admin, id, body);
-  }
-
-  @Post("api/businesses/:id/restore")
-  @HttpCode(204)
-  @Can("business.archive")
-  async restore(
-    @CurrentPrincipal() admin: Principal,
-    @Param("id", idParam()) id: string,
-  ): Promise<void> {
-    await this.lifecycle.restore(admin, id);
-  }
-
-  @Post("api/businesses/:id/hand-over")
-  @HttpCode(204)
-  @Can("business.archive")
-  async handOver(
-    @CurrentPrincipal() admin: Principal,
-    @Req() request: Request,
-    @Param("id", idParam()) id: string,
-    @Body() body: unknown,
-  ): Promise<void> {
-    await this.lifecycle.handOver(admin, visitorOf(request), id, body);
-  }
-}
-
-/** Deletes closed businesses on their day. */
-@Injectable()
-class BusinessJobs extends ScheduledJobs {
-  protected readonly jobs: IntervalJob[];
-
-  constructor(@Inject(APP_CONFIG) config: AppConfig, deletion: BusinessDeletion) {
-    super(config.jobsEnabled);
-    this.jobs = [new IntervalJob("businesses.deletion", HOUR, () => deletion.sweep())];
-  }
-}
-
-/** Closing, archiving, restoring, handing over and deleting a business (ADR-0020, 4 and 5). */
-@Module({
-  imports: [RoutersModule, InvitationsModule],
-  controllers: [BusinessLifecycleController],
-  providers: [BusinessLifecycle, BusinessDeletion, BusinessJobs],
-})
-export class BusinessLifecycleModule {}
