@@ -12,6 +12,7 @@ import { Body, Controller, Get, NotFoundException, Param, Put } from "@nestjs/co
 import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import { allows } from "../../core/access/policy.js";
 import type { Principal } from "../../core/access/principal.js";
+import { requireConfirmed } from "../../core/auth/confirmed.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { idParam } from "../../core/http/id-param.js";
@@ -199,7 +200,11 @@ export class BusinessesController {
     @Param("id", idParam()) id: string,
     @Body() body: unknown,
   ): Promise<ServiceAccessDetail> {
-    return this.access.change(staff, id, parseInput(accessChangeInput, body));
+    const input = parseInput(accessChangeInput, body);
+    // It can stop a business selling, so it takes Confirm it's you, as the prototype's step-up does.
+    return requireConfirmed(this.db, staff.sessionId).then(() =>
+      this.access.change(staff, id, input),
+    );
   }
 
   /**

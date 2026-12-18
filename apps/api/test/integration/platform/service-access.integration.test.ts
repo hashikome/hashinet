@@ -184,6 +184,25 @@ describe("service access by hand", () => {
     const asha = await staff("manager", "asha@example.com");
     const path = `/api/businesses/${id}/service-access`;
 
+    // A lapsed Confirm it's you is asked again first.
+    await t.db.session.updateMany({
+      where: { user: { email: "asha@example.com" } },
+      data: { changesUntil: new Date(Date.now() - 1000) },
+    });
+    expect(
+      await asha.request("PUT", path, {
+        mode: "hold",
+        access: "enabled",
+        days: 7,
+        reason: "payment_arranged",
+        note: "x",
+      }),
+    ).toMatchObject({ status: 410, body: { code: "CONFIRM_REQUIRED" } });
+    await t.db.session.updateMany({
+      where: { user: { email: "asha@example.com" } },
+      data: { changesUntil: new Date(Date.now() + 600_000) },
+    });
+
     const suspend = await asha.request("PUT", path, {
       mode: "hold",
       access: "suspended",

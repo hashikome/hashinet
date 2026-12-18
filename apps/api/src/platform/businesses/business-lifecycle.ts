@@ -81,9 +81,11 @@ class BusinessLifecycle {
     await this.shut(admin, businessId, name, reason, "business.archive");
   }
 
-  /** Restore, before its day: as it was, with its team and its hotspots. Only with an owner left to run it. */
+  /**
+   * Restore, before its day: as it was, with its team and its hotspots. Only with an owner left to run it.
+   * It undoes a removal, so it asks no Confirm it's you (the approved prototype's step-up list).
+   */
   async restore(admin: Principal, businessId: string): Promise<void> {
-    await requireConfirmed(this.db, admin.sessionId);
     const b = await this.db.business.findUnique({ where: { id: businessId } });
     if (b === null) throw notFound();
     if (b.status !== "closed") {
