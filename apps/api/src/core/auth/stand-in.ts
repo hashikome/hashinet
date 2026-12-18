@@ -654,7 +654,8 @@ export class SignInStandIn implements SignInService, Oidc {
     });
   }
 
-  async setupPasskeyFinish(_v: Visitor, handle: string, credential: Credential, name: string) {
+  async setupPasskeyFinish(v: Visitor, handle: string, credential: Credential) {
+    const name = browserAndSystem(v.agent);
     const { flow, account } = this.changeable(handle);
     if (flow.passkey === null || typeof credential.id !== "string") refuse("invalid");
     const id = flow.passkey ?? "";
@@ -772,4 +773,29 @@ export class SignInStandIn implements SignInService, Oidc {
     for (const [token, owner] of this.refreshTokens)
       if (owner === sub) this.refreshTokens.delete(token);
   }
+}
+
+/** As auth names a passkey from an unknown provider: "Chrome on macOS", from the browser's agent. */
+function browserAndSystem(ua: string): string {
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\//.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : "Browser";
+  const system = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPad/.test(ua)
+      ? "iOS"
+      : /Mac OS X/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "this device";
+  return `${browser} on ${system}`;
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Auth names each new passkey after the provider that holds it, or the browser and system: HashiNet passes
+  the browser's user agent on and sends no name of its own.
+- Every bulk withdrawal of invitations (a removal, a role change, Deactivate, a hand-over, transfer-admin)
+  ends their links at auth too, as Team's Withdraw does; two co-owners leaving at the same moment leave
+  one owner behind.
 - Account and security lists passkeys from auth, with when each was added and last used, even without a
   recent Confirm it's you. HashiNet's own copy of them (the `passkeys` table, and what a sign-in kept to fill
   it) is gone.
@@ -354,7 +359,7 @@
 - The code is grouped by what the product does: `apps/api/src` is eight areas (core, people,
   platform, venues, sales, guest, network, analytics), and the integration tests, `@hashinet/types`,
   the web's components and the router sim follow them. Moves only; `services/`, `utils/` and
-  `serializers/` are gone ([restructure plan](docs/exec-plans/active/restructure.md)).
+  `serializers/` are gone (the areas: ARCHITECTURE.md's codemap).
 
 - Slice 7: one voucher across a venue's routers, through RADIUS (ADR-0015). Routers ask HashiNet for
   every hotspot login and report every session over RADIUS, relayed by the tunnel service on

@@ -6,6 +6,7 @@ import {
   browser,
   type Client,
   enrollAuthenticatorFor,
+  FRONTEND_ORIGIN,
   finishSignIn,
   givePassword,
   invitationTokenFor,
@@ -231,15 +232,22 @@ describe("accepting an invitation to start a business", () => {
       step: "set-up",
       passkey: { challenge: expect.any(String) },
     });
-    const finished = await owner.request("POST", "/api/auth/setup/passkey/finish", {
-      credential: { id: "rehema-phone", type: "public-key" },
-      name: "Rehema's phone",
-    });
+    const finished = await owner.requestWith(
+      "POST",
+      "/api/auth/setup/passkey/finish",
+      JSON.stringify({ credential: { id: "rehema-phone", type: "public-key" } }),
+      {
+        Origin: FRONTEND_ORIGIN,
+        "Content-Type": "application/json",
+        "User-Agent":
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      },
+    );
     expect((await finishSignIn(owner, finished)).status).toBe(200);
     const user = await t.db.user.findUniqueOrThrow({ where: { email: "rehema@example.com" } });
     expect(user).toMatchObject({ passkeyCount: 1, hasPassword: false });
     expect(api.auth.accountOf("rehema@example.com")?.passkeys).toMatchObject([
-      { name: "Rehema's phone", credentialId: "rehema-phone" },
+      { name: "Safari on iOS", credentialId: "rehema-phone" },
     ]);
     expect(await t.db.session.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
       signedInWith: "passkey",

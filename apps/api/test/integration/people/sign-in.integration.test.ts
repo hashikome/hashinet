@@ -6,6 +6,7 @@ import {
   browser,
   type Client,
   enrollAuthenticatorFor,
+  FRONTEND_ORIGIN,
   finishSignIn,
   givePassword,
   type Reply,
@@ -370,18 +371,23 @@ describe("Settings › Sign-in and security", () => {
     expect(step(await c.request("POST", "/api/me/sign-in/passkeys/begin")).passkey).toMatchObject({
       challenge: expect.any(String),
     });
-    expect(
-      (
-        await c.request("POST", "/api/me/sign-in/passkeys/finish", {
-          credential: { id: "daudi-laptop", type: "public-key" },
-          name: "Laptop",
-        })
-      ).status,
-    ).toBe(204);
+    // Auth names it from the browser's agent, which the API passes on; the web sends no name.
+    const added = await c.requestWith(
+      "POST",
+      "/api/me/sign-in/passkeys/finish",
+      JSON.stringify({ credential: { id: "daudi-laptop", type: "public-key" } }),
+      {
+        Origin: FRONTEND_ORIGIN,
+        "Content-Type": "application/json",
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+    );
+    expect(added.status).toBe(204);
     // The first protection, set up from a password session, proves the session holds it.
     expect(await sessionOf("daudi@example.com")).toMatchObject({ signedInWith: "passkey" });
     expect((await c.request("GET", "/api/me/sign-in")).body).toMatchObject({
-      passkeys: [{ name: "Laptop", addedAt: expect.any(String), lastUsedAt: null }],
+      passkeys: [{ name: "Chrome on macOS", addedAt: expect.any(String), lastUsedAt: null }],
     });
     const actions = (await t.db.auditLog.findMany()).map((a) => a.action);
     expect(actions).toContain("passkey.add");

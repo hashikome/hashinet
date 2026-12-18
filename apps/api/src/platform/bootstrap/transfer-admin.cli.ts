@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
-import { loadConfig } from "../../core/config/config.js";
 import { HttpSignInService } from "../../core/auth/sign-in-service.js";
+import { loadConfig } from "../../core/config/config.js";
 import { createPrismaClient } from "../../core/database/client.js";
 import { endLinks } from "../../people/invitations/invitation-sender.js";
 import { transferAdmin } from "./transfer-admin.js";

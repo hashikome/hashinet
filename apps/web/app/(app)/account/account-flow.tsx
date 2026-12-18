@@ -7,13 +7,7 @@ import { useStepUp } from "@/components/people/confirm-its-you";
 import { StepDialog } from "@/components/ui/dialog";
 import { Button, CopyText, OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import {
-  alreadyOnDevice,
-  cancelled,
-  deviceName,
-  passkeyCreation,
-  passkeyOptionsOf,
-} from "@/lib/passkeys";
+import { alreadyOnDevice, cancelled, passkeyCreation, passkeyOptionsOf } from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
 import { AUTH_SUPPORT, refusalOf } from "@/lib/sign-in";
 
@@ -395,7 +389,7 @@ function Change({
           run(async () => {
             const options = passkeyOptionsOf(await step("passkeys/begin"));
             const credential = await passkeyCreation(options);
-            await api.post(`${SETTINGS}/passkeys/finish`, { credential, name: deviceName() });
+            await api.post(`${SETTINGS}/passkeys/finish`, { credential });
             await onDone(told("Passkey added"));
           }),
         )}

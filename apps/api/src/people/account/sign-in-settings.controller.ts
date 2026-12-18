@@ -24,10 +24,6 @@ const credential = z.record(z.string(), z.unknown());
 const codeInput = z.object({ code: z.string().trim().min(1, "is required").max(16) });
 const passwordInput = z.object({ password: z.string().min(1, "is required").max(1024) });
 const passkeyInput = z.object({ credential });
-const newPasskeyInput = z.object({
-  credential,
-  name: oneLine(120).min(1, "is required"),
-});
 const nameInput = z.object({
   givenName: oneLine(200).min(1, "is required"),
   familyName: oneLine(200).min(1, "is required"),
@@ -141,8 +137,8 @@ export class SignInSettingsController {
   @Post("passkeys/finish")
   @HttpCode(204)
   async passkeyFinish(@CurrentPrincipal() p: Principal, @Req() r: Request, @Body() body: unknown) {
-    const input = parseInput(newPasskeyInput, body);
-    await this.settings.passkeyFinish(p, visitorOf(r), input.credential, input.name);
+    const input = parseInput(passkeyInput, body);
+    await this.settings.passkeyFinish(p, visitorOf(r), input.credential);
   }
 
   @Delete("passkeys/:id")

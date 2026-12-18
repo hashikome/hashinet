@@ -5,10 +5,10 @@ import type { Principal } from "../../core/access/principal.js";
 import { outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
-import type { Prisma } from "../../generated/prisma/client.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { businessDayOf } from "../../core/time/business-day.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 
 const CHECKS_A_DAY = 3;
 const MATCHES_NEEDED = 2;

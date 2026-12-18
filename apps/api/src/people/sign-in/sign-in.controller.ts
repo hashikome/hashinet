@@ -38,10 +38,6 @@ const identifyInput = z.object({ email });
 const passwordInput = z.object({ password: secret(1024) });
 const codeInput = z.object({ code: z.string().trim().min(1, "is required").max(16) });
 const passkeyInput = z.object({ credential });
-const newPasskeyInput = z.object({
-  credential,
-  name: z.string().trim().max(120).default("Passkey"),
-});
 const resetRequestInput = z.object({ email });
 /** A reset link's token, as auth writes it: `<auth's ID for the person>.<code>`. */
 const resetToken = z.string().regex(/^\d{1,32}\.[^\s.]{1,64}$/, "isn't a link HashiNet sent");
@@ -246,7 +242,7 @@ export class SignInController {
   @Post("setup/passkey/finish")
   @HttpCode(200)
   setupPasskeyFinish(@Req() request: Request, @Body() body: unknown): Promise<SignInAnswer> {
-    const input = parseInput(newPasskeyInput, body);
+    const input = parseInput(passkeyInput, body);
     return this.step(
       request,
       async (flow) => {
@@ -254,7 +250,6 @@ export class SignInController {
           visitorOf(request),
           flow,
           input.credential,
-          input.name,
         );
         if (!("flow" in added)) throw attemptExpired();
         return added;

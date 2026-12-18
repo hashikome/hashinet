@@ -169,11 +169,11 @@ export interface SignInService {
     names: Names | null,
   ): Promise<Step | null>;
   setupPasskeyBegin(v: Visitor, flow: string, names: Names | null): Promise<Step>;
+  /** Auth names the passkey: its provider, else the browser and system the visitor's agent says. */
   setupPasskeyFinish(
     v: Visitor,
     flow: string,
     credential: Credential,
-    name: string,
   ): Promise<Step | { id: string; credentialId: string }>;
   setupTotpBegin(
     v: Visitor,
@@ -330,8 +330,13 @@ export class HttpSignInService implements SignInService {
   setupPasskeyBegin(v: Visitor, flow: string, names: Names | null) {
     return this.call("setup/passkey/begin", v, { flow, ...names }, step);
   }
-  setupPasskeyFinish(v: Visitor, flow: string, credential: Credential, name: string) {
-    return this.call("setup/passkey/finish", v, { flow, credential, name }, step.or(passkeyAdded));
+  setupPasskeyFinish(v: Visitor, flow: string, credential: Credential) {
+    return this.call(
+      "setup/passkey/finish",
+      v,
+      { flow, credential, userAgent: v.agent },
+      step.or(passkeyAdded),
+    );
   }
   setupTotpBegin(v: Visitor, flow: string, currentCode: string | null) {
     return this.call(

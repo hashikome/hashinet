@@ -263,10 +263,8 @@ export class SignInSettings {
     return answerOf(begun);
   }
 
-  async passkeyFinish(principal: Principal, v: Visitor, credential: Credential, name: string) {
-    await this.change(principal, (flow) =>
-      this.service.setupPasskeyFinish(v, flow, credential, name),
-    );
+  async passkeyFinish(principal: Principal, v: Visitor, credential: Credential) {
+    await this.change(principal, (flow) => this.service.setupPasskeyFinish(v, flow, credential));
     await this.changed(principal, v, "passkey.add", "passkey");
   }
 

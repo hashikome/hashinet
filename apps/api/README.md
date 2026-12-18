@@ -3,8 +3,8 @@
 The HashiNet API: venues, routers, packages, vouchers, sessions, analytics and the captive
 portal, plus the MikroTik provisioning that makes them real on a router.
 
-NestJS on Bun with Prisma and PostgreSQL 18; the
-[build plan](../../docs/exec-plans/active/build-hashinet.md) tracks the port.
+NestJS on Bun with Prisma and PostgreSQL 18;
+[build-in-slices](../../docs/exec-plans/active/build-in-slices.md) tracks what is left to build.
 
 ## Commands
 

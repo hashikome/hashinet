@@ -30,32 +30,6 @@ export async function passkeyCreation(options: PasskeyOptions): Promise<Record<s
   return { ...answer };
 }
 
-/** "Chrome on macOS", from the browser's own description of itself: a new passkey's name. */
-export function deviceName(): string {
-  const ua = navigator.userAgent;
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Chrome\//.test(ua)
-        ? "Chrome"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : "Browser";
-  const system = /Android/.test(ua)
-    ? "Android"
-    : /iPhone|iPad/.test(ua)
-      ? "iOS"
-      : /Mac OS X/.test(ua)
-        ? "macOS"
-        : /Windows/.test(ua)
-          ? "Windows"
-          : /Linux/.test(ua)
-            ? "Linux"
-            : "this device";
-  return `${browser} on ${system}`;
-}
-
 /** The person cancelled or the device refused: not worth an error message of its own. */
 export const cancelled = (error: unknown) =>
   error instanceof Error && (error.name === "NotAllowedError" || error.name === "AbortError");

@@ -3,13 +3,7 @@
 import type { SignInAnswer } from "@hashinet/types";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { KEY_ICON } from "@/components/people/key-icon";
-import {
-  cancelled,
-  deviceName,
-  passkeyCreation,
-  passkeyOptionsOf,
-  passkeysSupported,
-} from "@/lib/passkeys";
+import { cancelled, passkeyCreation, passkeyOptionsOf, passkeysSupported } from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
 import { finish, refusalOf, signInStep, startAgain } from "@/lib/sign-in";
 
@@ -69,7 +63,7 @@ export function ChooseSignIn({
     if (!(await ready())) return;
     const options = passkeyOptionsOf(await signInStep("setup/passkey/begin"));
     const credential = await passkeyCreation(options);
-    finished(await signInStep("setup/passkey/finish", { credential, name: deviceName() }));
+    finished(await signInStep("setup/passkey/finish", { credential }));
   }
 
   async function choosePassword() {
