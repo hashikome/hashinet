@@ -21,6 +21,7 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import type { Prisma } from "../../generated/prisma/client.js";
+import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { withdrawInvitations } from "../invitations/pending.js";
 import {
@@ -52,6 +53,7 @@ export class LifecycleService {
     private readonly audit: AuditLog,
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
     private readonly sender: InvitationSender,
+    private readonly issues: IssuesService,
   ) {}
 
   /** Why this person can't leave now, said when Leave is pressed (the prototype's refusal); null if they can. */
@@ -95,6 +97,8 @@ export class LifecycleService {
         },
         tx,
       );
+      // What they held goes back to the team, so nobody waits on someone who has left.
+      await this.issues.releaseAllHeldByPerson(principal.userId, principal, tx);
       return this.endSessions(tx, principal.userId);
     });
     await this.endServiceSessions(visitor, ended);
@@ -217,6 +221,7 @@ export class LifecycleService {
       );
       // What they sent and nobody has accepted goes with them; Reactivate doesn't bring it back.
       const withdrawn = await withdrawInvitations(tx, { invitedBy: { userId: user.id } });
+      await this.issues.releaseAllHeldByPerson(user.id, staff, tx);
       return { sessions: await this.endSessions(tx, user.id), withdrawn };
     });
     await this.endServiceSessions(visitor, ended.sessions);

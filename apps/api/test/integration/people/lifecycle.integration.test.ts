@@ -17,6 +17,20 @@ async function confirmed(email: string): Promise<Client> {
   return c;
 }
 
+/** An open issue held by `holderId`, in the platform's workspace or a business's; returns who holds it now. */
+async function heldBy(holderId: string, businessId: string | null = null) {
+  const issue = await t.db.issue.create({
+    data: {
+      scope: businessId === null ? "platform" : "business",
+      businessId,
+      kind: "venue_package",
+      key: `held:${holderId}`,
+      holderId,
+    },
+  });
+  return async () => (await t.db.issue.findUniqueOrThrow({ where: { id: issue.id } })).holderId;
+}
+
 const userOf = (email: string) => t.db.user.findUniqueOrThrow({ where: { email } });
 const within = (at: Date | null, ms: number) =>
   at !== null && Math.abs(at.getTime() - (Date.now() + ms)) < 60_000;
@@ -90,6 +104,19 @@ describe("leaving HashiNet", () => {
     expect(await t.db.user.count({ where: { state: { not: "active" } } })).toBe(0);
   });
 
+  test("what they held goes back to the team", async () => {
+    const asha = await platformMember(t.db, {
+      email: "asha@example.com",
+      name: "Asha",
+      role: "manager",
+    });
+    const holder = await heldBy(asha.membershipId);
+    expect(
+      (await (await confirmed("asha@example.com")).request("POST", "/api/me/leave")).status,
+    ).toBe(204);
+    expect(await holder()).toBeNull();
+  });
+
   test("two co-owners leaving at the same moment leave one owner behind", async () => {
     const businessId = await testBusinessId(t.db, "Zuhura Café");
     for (const [email, name] of [
@@ -136,12 +163,15 @@ describe("deactivating an account", () => {
       },
     });
 
+    const holder = await heldBy(musa.membershipId, await testBusinessId(t.db));
     expect((await manager.request("POST", `${path}/deactivate`, { reason: "x" })).status).toBe(403);
     expect((await admin.request("POST", `${path}/deactivate`, { reason: " " })).status).toBe(400);
     expect(
       (await admin.request("POST", `${path}/deactivate`, { reason: "Shared his sign-in" })).status,
     ).toBe(204);
     expect((await musaIn.request("GET", "/api/me")).status).toBe(401);
+    // What he held goes back to his team.
+    expect(await holder()).toBeNull();
     expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
       status: 403,
       body: { problem: "deactivated" },

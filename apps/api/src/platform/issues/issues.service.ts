@@ -267,12 +267,22 @@ export class IssuesService {
    * the log says who removed them.
    */
   async releaseAllHeldBy(holderId: string, by: Principal, db: Db): Promise<void> {
-    const held = await db.issue.findMany({
-      where: { holderId, status: "open" },
-      select: { id: true },
-    });
+    await this.releaseHeld({ holderId }, by, db);
+  }
+
+  /** Releases what any of a person's roles holds: they left HashiNet or were deactivated. */
+  async releaseAllHeldByPerson(userId: string, by: Principal, db: Db): Promise<void> {
+    await this.releaseHeld({ holder: { userId } }, by, db);
+  }
+
+  private async releaseHeld(holder: Prisma.IssueWhereInput, by: Principal, db: Db): Promise<void> {
+    const where = { ...holder, status: "open" } satisfies Prisma.IssueWhereInput;
+    const held = await db.issue.findMany({ where, select: { id: true } });
     if (held.length === 0) return;
-    await db.issue.updateMany({ where: { holderId, status: "open" }, data: { holderId: null } });
+    await db.issue.updateMany({
+      where: { id: { in: held.map((i) => i.id) } },
+      data: { holderId: null },
+    });
     await db.issueEvent.createMany({
       data: held.map((i) => ({
         issueId: i.id,

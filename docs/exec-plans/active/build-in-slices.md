@@ -763,8 +763,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        deleted, their name kept on records, auth called until it answers `{}`. Built 18 December 2026: an
        hourly job; the row keeps the name, its address becomes a placeholder, and the old account signs in
        to nothing while auth is still asked. Not yet: the removed person's email with the deletion date,
-       which the prototype promises in a toast but has no screen for, so it is prototyped first; and a held
-       platform issue released when its holder leaves or is deactivated, as a removal does.
+       which the prototype promises in a toast but has no screen for, so it is prototyped first. What
+       someone held goes back to the team when they leave or are deactivated, as on a removal (19 December
+       2026).
     3. Closing a business (owner, Settings) and archiving it (admin), restoring it, handing a suspended
        business to another member; a closed business's team refused. The reversible part built 18
        December 2026: RADIUS refuses a closed business's sign-ins and its guests online are ended through

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Issues someone held go back to the team when they leave HashiNet or are deactivated, as on a removal.
+- An opened audit event keeps the Audit log's account filter.
+- A closed business shows the exact day it is deleted: 30 days on, and not before its month is invoiced.
 - Auth names each new passkey after the provider that holds it, or the browser and system: HashiNet passes
   the browser's user agent on and sends no name of its own.
 - Every bulk withdrawal of invitations (a removal, a role change, Deactivate, a hand-over, transfer-admin)
