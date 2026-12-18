@@ -1,8 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import { businessDayOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { removedIfNoRole } from "../../people/lifecycle/lifecycle.service.js";
+import { BILLING_STARTS } from "../billing/invoices.js";
 
 type Tx = Prisma.TransactionClient;
 
@@ -27,9 +29,25 @@ export class BusinessDeletion {
   async sweep(now = new Date()): Promise<void> {
     const due = await this.db.business.findMany({
       where: { status: "closed", deletedAt: null, deletesAt: { lte: now } },
-      select: { id: true },
+      select: { id: true, closedAt: true },
     });
-    for (const { id } of due) await this.db.$transaction((tx) => this.deleteOne(tx, id, now));
+    for (const { id, closedAt } of due) {
+      if (closedAt === null || !(await this.invoiced(closedAt))) continue;
+      await this.db.$transaction((tx) => this.deleteOne(tx, id, now));
+    }
+  }
+
+  /**
+   * Whether the month it closed in has been invoiced: its sales are read from the records deleted
+   * with it, so a business closed early in a long month waits for that month's invoice run.
+   */
+  private async invoiced(closedAt: Date): Promise<boolean> {
+    const period = `${businessDayOf(closedAt).slice(0, 7)}-01`;
+    if (period < BILLING_STARTS) return true;
+    const run = await this.db.invoiceRun.findUnique({
+      where: { period: new Date(`${period}T00:00:00Z`) },
+    });
+    return run !== null;
   }
 
   private async deleteOne(tx: Tx, businessId: string, now: Date): Promise<void> {

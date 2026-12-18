@@ -15,7 +15,7 @@ type Writer = Pick<Prisma.TransactionClient, "user" | "invitation">;
 /**
  * A role change withdraws the invitations waiting for the people it changes, in that workspace (HashiNet's
  * team, or the business), so an old offer can't give back a role just taken away. What they sent stays
- * valid: they held the role when they sent it (Paul, 18 December 2026).
+ * valid: they held the role when they sent it.
  */
 export async function withdrawOffersTo(tx: Writer, userIds: string[], businessId: string | null) {
   const people = await tx.user.findMany({

@@ -112,7 +112,10 @@ export class VerifyIdentity {
   ): Promise<VerifyCheck> {
     const typed = parseInput(answers, body);
     const state = await this.state(staff, userId, now);
-    if (!state.open) throw new ForbiddenException(apiError("VERIFY_CLOSED", state.why ?? ""));
+    if (!state.open) {
+      if (state.why === null) throw new Error("Verify identity closed without saying why");
+      throw new ForbiddenException(apiError("VERIFY_CLOSED", state.why));
+    }
     const { facts } = await this.reach(staff, userId);
     const n = matched(facts, typed);
     await this.audit.record(staff, {

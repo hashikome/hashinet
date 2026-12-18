@@ -7,8 +7,6 @@ import { ApiRequestError, api } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import { refusalOf } from "@/lib/sign-in";
 
-const DAY_MS = 86_400_000;
-
 /**
  * The one page someone leaving HashiNet reaches when they sign in again (ADR-0020, 1; prototype
  * `leavingPage`, as Ntumie's): the day they're deleted and how far off it is, Cancel deletion, then
@@ -45,7 +43,7 @@ export function Leaving() {
   };
 
   const on = state?.deletesAt ?? null;
-  const days = on ? Math.max(1, Math.ceil((new Date(on).getTime() - Date.now()) / DAY_MS)) : 0;
+  const days = state?.daysLeft ?? 0;
   return (
     <AuthFrame>
       <h1>Your account is scheduled for deletion</h1>

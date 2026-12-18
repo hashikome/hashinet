@@ -124,7 +124,8 @@ export class LiveHub implements OnModuleInit, OnApplicationShutdown {
    */
   private async authorise(cookie: string | null): Promise<Reach | false> {
     const principal = await principalFromSession(this.db, cookie);
-    if (!principal || principal.access === "account") return false;
+    // A closed business's team reaches only Account and security, as the HTTP guard says.
+    if (!principal || principal.access === "account" || principal.closed) return false;
     const setupLogs = allows(principal.role, "router.check");
     let hotspotVenues = new Set<string>();
     if (allows(principal.role, "session.read")) {

@@ -30,6 +30,7 @@ import { withdrawOffersTo } from "../../people/invitations/pending.js";
 import { deletesAtFrom } from "../../people/lifecycle/lifecycle.service.js";
 import { BusinessDeletion } from "./business-deletion.js";
 
+const HOUR = 60 * 60 * 1000;
 const typedName = z.object({
   name: z.string().trim().min(1, "Type the business's name to confirm."),
 });
@@ -127,12 +128,11 @@ class BusinessLifecycle {
   /**
    * Hands a suspended business to another of its members (ADR-0020, 5): they become its owner, its owners
    * become business managers. It stays suspended until its service access is changed. Every invitation its
-   * owners sent stays valid: they held the role when they sent it (Paul, 18 December 2026); the new owner
+   * owners sent stays valid: they held the role when they sent it; the new owner
    * withdraws any they don't want.
    */
   async handOver(admin: Principal, businessId: string, body: unknown): Promise<void> {
     const { membershipId } = parseInput(handOverInput, body);
-    await requireConfirmed(this.db, admin.sessionId);
     const b = await this.db.business.findUnique({ where: { id: businessId } });
     if (b === null) throw notFound();
     if (b.status === "closed" || b.access !== "suspended") {
@@ -161,6 +161,7 @@ class BusinessLifecycle {
         ),
       );
     }
+    await requireConfirmed(this.db, admin.sessionId);
     await this.db.$transaction(async (tx) => {
       const owners = await tx.membership.findMany({
         where: { businessId, role: "owner", status: "active" },
@@ -293,7 +294,7 @@ class BusinessJobs extends ScheduledJobs {
 
   constructor(@Inject(APP_CONFIG) config: AppConfig, deletion: BusinessDeletion) {
     super(config.jobsEnabled);
-    this.jobs = [new IntervalJob("businesses.deletion", 3_600_000, () => deletion.sweep())];
+    this.jobs = [new IntervalJob("businesses.deletion", HOUR, () => deletion.sweep())];
   }
 }
 

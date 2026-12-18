@@ -136,4 +136,23 @@ describe("live view", () => {
     await settle();
     expect(socket.closedWith).toBe(4401);
   });
+
+  test("a closed business's team is disconnected at the next check, and can't connect again", async () => {
+    await businessMember(t.db, { email: "m@example.com", name: "M", role: "venue_manager" });
+    const m = browser(api);
+    await signIn(api, m, "m@example.com");
+    const socket = await connect(m);
+    await t.db.business.update({
+      where: { id: await testBusinessId(t.db) },
+      data: {
+        status: "closed",
+        closedAt: new Date(),
+        deletesAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    await api.app.get(LiveHub).revalidate();
+    await settle();
+    expect(socket.closedWith).toBe(4401);
+    await expect(connect(m)).rejects.toThrow("401");
+  });
 });

@@ -123,7 +123,7 @@ export function ConfirmItsYou({
 }
 
 /**
- * Confirm it's you on top of an action's own dialog (Paul, 17 December 2026, every product): the action
+ * Confirm it's you on top of an action's own dialog: the action
  * runs; when the API answers CONFIRM_REQUIRED, Confirm it's you opens above it, keeping what was typed,
  * and once confirmed the action runs again by itself. `guard` reports any other failure to `onError`.
  */

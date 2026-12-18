@@ -76,6 +76,9 @@ export class PeopleDeletion {
       await tx.session.deleteMany({ where: { userId } });
       await tx.passkey.deleteMany({ where: { userId } });
       await tx.userPreference.deleteMany({ where: { userId } });
+      // No row keeps their address: the invitations sent to it go with it.
+      const { email } = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      await tx.invitation.deleteMany({ where: { email } });
       await tx.user.update({
         where: { id: userId },
         data: {

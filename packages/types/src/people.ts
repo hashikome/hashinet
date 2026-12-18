@@ -181,6 +181,8 @@ export interface LeavingState {
   state: PersonState;
   /** When their data is deleted; null while active. */
   deletesAt: Timestamp | null;
+  /** Whole days until then, at least 1; null while active. */
+  daysLeft: number | null;
   /** Whose books keep what they recorded, by name: their businesses', or HashiNet for its own team. */
   books: string[];
 }

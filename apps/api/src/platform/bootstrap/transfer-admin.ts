@@ -38,7 +38,7 @@ export async function transferAdmin(
     await tx.session.deleteMany({ where: { activeMembershipId: current.id } });
     await withdrawOffersTo(tx, [current.userId, next.userId], null);
     // A waiting admin's invitation would make a second admin on accepting. Every other invitation the
-    // old admin sent stays valid: they were admin when they sent it (Paul, 18 December 2026).
+    // old admin sent stays valid: they were admin when they sent it.
     await tx.invitation.updateMany({
       where: { scope: "platform", role: "admin", acceptedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },

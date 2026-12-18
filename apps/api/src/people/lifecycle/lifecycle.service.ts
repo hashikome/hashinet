@@ -78,10 +78,6 @@ export class LifecycleService {
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
   ) {}
 
-  /**
-   * Leave HashiNet: signed out at once; within 30 days they can sign in and cancel. The invitations they
-   * sent stay valid, unlike on a removal or Deactivate (Paul, 18 December 2026).
-   */
   /** Why this person can't leave now, said when Leave is pressed (the prototype's refusal); null if they can. */
   async leaveRefused(principal: Principal): Promise<string | null> {
     const sole = await soleHolder(this.db, principal.userId);
@@ -91,6 +87,10 @@ export class LifecycleService {
       : `You're the only owner of ${sole.of}. Ask HashiNet's team to hand it to another member, or close the business in Settings, first.`;
   }
 
+  /**
+   * Leave HashiNet: signed out at once; within 30 days they can sign in and cancel. The invitations they
+   * sent stay valid, unlike on a removal or Deactivate.
+   */
   async leave(principal: Principal, visitor: Visitor): Promise<void> {
     // A refusal is said first: Confirm it's you is asked only for what would go through.
     const refused = await this.leaveRefused(principal);
@@ -144,6 +144,10 @@ export class LifecycleService {
     return {
       state: user.state,
       deletesAt: user.deletesAt?.toISOString() ?? null,
+      daysLeft:
+        user.deletesAt === null
+          ? null
+          : Math.max(1, Math.ceil((user.deletesAt.getTime() - Date.now()) / DAY_MS)),
       books,
     };
   }
@@ -258,12 +262,12 @@ export class LifecycleService {
 
   /** Reactivate, by the platform admin after Confirm it's you: back as they were. */
   async reactivate(staff: Principal, userId: string): Promise<void> {
-    await requireConfirmed(this.db, staff.sessionId);
     const user = await this.db.user.findUnique({ where: { id: userId } });
     if (user === null || user.deletedAt !== null) throw notOnHashiNet();
     if (user.state !== "deactivated") {
       throw new ConflictException(apiError("NOT_DEACTIVATED", `${user.name} isn't deactivated.`));
     }
+    await requireConfirmed(this.db, staff.sessionId);
     await this.db.$transaction(async (tx) => {
       const roles = await tx.membership.count({ where: { userId: user.id, status: "active" } });
       // Their last role was taken while they were deactivated: they're back as removed, on the same day,
@@ -271,9 +275,7 @@ export class LifecycleService {
       await tx.user.update({
         where: { id: user.id },
         data:
-          roles > 0
-            ? activeAgain
-            : { state: "removed", stateByUserId: staff.userId, stateReason: null },
+          roles > 0 ? activeAgain : { state: "removed", stateByUserId: null, stateReason: null },
       });
       await this.audit.record(
         staff,
@@ -282,7 +284,10 @@ export class LifecycleService {
           businessId: null,
           venueId: null,
           target: { type: "user", id: user.id },
-          change: { before: { state: "deactivated" }, after: { state: "active" } },
+          change: {
+            before: { state: "deactivated" },
+            after: { state: roles > 0 ? "active" : "removed" },
+          },
         },
         tx,
       );
@@ -330,7 +335,13 @@ export async function removedIfNoRole(
   const left = await tx.membership.count({ where: { userId, status: "active" } });
   if (left > 0) return null;
   const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
-  if (user.state === "deactivated" || user.state === "removed") return null;
+  // Deactivated stays deactivated (only the admin undoes it), but where the last role went is kept for
+  // the day they're reactivated with none.
+  if (user.state === "deactivated") {
+    await tx.user.update({ where: { id: userId }, data: { stateFrom: from } });
+    return null;
+  }
+  if (user.state === "removed") return null;
   const now = new Date();
   const since = user.state === "leaving" && user.stateSince !== null ? user.stateSince : now;
   const deletesAt =

@@ -180,9 +180,22 @@ export class BusinessesController {
     const ownerLeft = await this.db.membership.count({
       where: { businessId: id, role: "owner", status: "active", user: { state: "active" } },
     });
-    const closer = b.closedByUserId
-      ? await this.db.user.findUnique({ where: { id: b.closedByUserId }, select: { name: true } })
-      : null;
+    // Closing always records who did it and when it's deleted (the table's checks): a missing one is an error.
+    const closedFacts =
+      closed && b.closedAt && b.deletesAt && b.closedByUserId
+        ? {
+            since: b.closedAt,
+            deletesAt: b.deletesAt,
+            by: (
+              await this.db.user.findUniqueOrThrow({
+                where: { id: b.closedByUserId },
+                select: { name: true },
+              })
+            ).name,
+          }
+        : null;
+    if (closed && closedFacts === null)
+      throw new Error(`Business ${b.id} is closed without its facts`);
     const pool = admin && !closed && b.access === "suspended" ? await this.handOverPool(id) : [];
     return {
       id: b.id,
@@ -200,16 +213,14 @@ export class BusinessesController {
       })),
       venues: b.venues.map((v) => venueOf(v, counts)),
       serviceAccess,
-      closed:
-        closed && b.closedAt && b.deletesAt
-          ? {
-              since: b.closedAt.toISOString(),
-              by: closer?.name ?? "HashiNet",
-              byOwner: b.closedReason === null,
-              reason: b.closedReason,
-              deletesAt: b.deletesAt.toISOString(),
-            }
-          : null,
+      closed: closedFacts && {
+        since: closedFacts.since.toISOString(),
+        by: closedFacts.by,
+        // The owner closes without a reason; HashiNet's admin archives with one.
+        byOwner: b.closedReason === null,
+        reason: b.closedReason,
+        deletesAt: closedFacts.deletesAt.toISOString(),
+      },
       lifecycle: {
         mayArchive: admin && !closed,
         mayRestore: admin && closed,
@@ -245,7 +256,7 @@ export class BusinessesController {
     @Body() body: unknown,
   ): Promise<ServiceAccessDetail> {
     const input = parseInput(accessChangeInput, body);
-    // Shutting a business out or stopping it recording takes Confirm it's you (Paul, 17 December 2026).
+    // Shutting a business out or stopping it recording takes Confirm it's you.
     if (input.mode === "hold" && (input.access === "suspended" || input.access === "read_only")) {
       await requireConfirmed(this.db, staff.sessionId);
     }

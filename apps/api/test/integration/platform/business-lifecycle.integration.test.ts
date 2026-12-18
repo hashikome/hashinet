@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BusinessDetail, BusinessList, Me } from "@hashinet/types";
+import { businessDayOf } from "../../../src/core/time/business-day.js";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -250,16 +251,42 @@ describe("handing a business over", () => {
 });
 
 describe("deleting a closed business on its day", () => {
-  async function closedOn(businessId: string, daysAgo: number) {
+  /** Closed that many days ago; its closing month's invoices issued unless `invoiced` is false. */
+  async function closedOn(businessId: string, daysAgo: number, invoiced = true) {
+    const closedAt = new Date(Date.now() - daysAgo * DAY);
     await t.db.business.update({
       where: { id: businessId },
       data: {
         status: "closed",
-        closedAt: new Date(Date.now() - daysAgo * DAY),
+        closedAt,
         deletesAt: new Date(Date.now() - (daysAgo - 30) * DAY),
       },
     });
+    if (invoiced) await invoicedFor(closedAt);
   }
+  async function invoicedFor(at: Date) {
+    const period = new Date(`${businessDayOf(at).slice(0, 7)}-01T00:00:00Z`);
+    await t.db.invoiceRun.upsert({
+      where: { period },
+      create: { period, completedAt: new Date() },
+      update: {},
+    });
+  }
+
+  test("waits for the invoices of the month it closed in, so that month's fees are billed", async () => {
+    const z = await zuhura();
+    await closedOn(z.businessId, 31, false);
+    const { BusinessDeletion } = await import(
+      "../../../src/platform/businesses/business-deletion.js"
+    );
+    await api.app.get(BusinessDeletion).sweep();
+    expect((await business(z.businessId)).deletedAt).toBeNull();
+    const { closedAt } = await business(z.businessId);
+    if (closedAt === null) throw new Error("closed without a day");
+    await invoicedFor(closedAt);
+    await api.app.get(BusinessDeletion).sweep();
+    expect((await business(z.businessId)).deletedAt).not.toBeNull();
+  });
 
   test("its records go; HashiNet's invoices and the row with its name stay; its members are removed", async () => {
     const z = await zuhura();

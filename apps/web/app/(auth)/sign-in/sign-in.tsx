@@ -401,13 +401,12 @@ export function SignIn() {
       <AuthFrame>
         <h1>You can&apos;t sign in to HashiNet</h1>
         <p className="lead">
-          {problem === "removed"
-            ? `This account isn't on a HashiNet team any more${
-                on && /^\d{4}-\d{2}-\d{2}$/.test(on)
-                  ? `, and it's deleted on ${longDate(calendarDay(on))}`
-                  : ""
-              }. To keep it, ask whoever invited you to invite you again before then.`
-            : "HashiNet's team has deactivated your account. If you think that's a mistake, contact support."}
+          {problem === "deactivated"
+            ? "HashiNet's team has deactivated your account. If you think that's a mistake, contact support."
+            : on && /^\d{4}-\d{2}-\d{2}$/.test(on)
+              ? `This account isn't on a HashiNet team any more, and it's deleted on ${longDate(calendarDay(on))}. To keep it, ask whoever invited you to invite you again before then.`
+              : // Removed with no day left: the account is already deleted, so an invitation can't keep it.
+                "This account isn't on a HashiNet team any more, and it has been deleted. If you think that's a mistake, contact support."}
         </p>
         <a
           className="btn primary big"

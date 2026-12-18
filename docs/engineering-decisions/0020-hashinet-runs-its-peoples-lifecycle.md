@@ -47,7 +47,8 @@ let a platform admin end someone's access, and nothing undid either.
      details and settings), then calls auth's `people/remove {sub}`, retried until it answers `{}`.
      HashiNet no longer calls `account/leave`; auth's email says HashiNet deleted the account.
 4. **A business is deleted only as a business.** Its owner closes it, or the platform admin suspends it
-   (ADR-0014); a closed business is deleted with its records after 30 days. HashiNet's own books about
+   (ADR-0014); a closed business is deleted with its records after 30 days, and not before the month it closed in
+   has been invoiced, since that invoice is priced from those records. HashiNet's own books about
    it are not its records: the invoices HashiNet issued to it and the payments it received stay exactly
    as issued, the buyer's name, address and TIN included, until the tax retention period ends (about
    five years; the accountant confirms it), then go. What they pointed to and is gone (a venue, a

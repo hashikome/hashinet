@@ -458,7 +458,7 @@ ul {
   background: color-mix(in oklab, var(--destructive) 8%, var(--card));
 }
 /* In a dialog, the red action is filled: a deep red with white words in both themes, never the light
-   red dark mode uses for red text, which reads as a pale, disabled pink (Paul, 17 December 2026). */
+   red dark mode uses for red text, which reads as a pale, disabled pink. */
 .dialog .btn.danger {
   background: #c4242a;
   border-color: #c4242a;

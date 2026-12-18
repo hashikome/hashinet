@@ -83,8 +83,8 @@ export default function ProfilePage() {
 }
 
 /**
- * Leave HashiNet (ADR-0020, 1): its own dialog first, then Confirm it's you on top when the API asks
- * (Paul, 17 December 2026). Signed out at once, deleted on its day unless they sign in and cancel.
+ * Leave HashiNet (ADR-0020, 1): its own dialog first, then Confirm it's you on top when the API asks.
+ * Signed out at once, deleted on its day unless they sign in and cancel.
  */
 function Leave({ onClose }: { onClose: () => void }) {
   const { me } = useSession();

@@ -195,6 +195,11 @@ describe("deactivating an account", () => {
       state: "removed",
       deletesAt: before.deletesAt,
     });
+    // The audit says where they really are, and Accounts can say who took their role.
+    const record = await t.db.auditLog.findFirstOrThrow({
+      where: { action: "account.reactivate" },
+    });
+    expect(record.change).toMatchObject({ after: { state: "removed" } });
   });
 
   test("never the admin's own account, nor a business's only owner, and the list says why", async () => {
@@ -400,6 +405,17 @@ describe("the deletion job", () => {
         outcome: "success",
       },
     });
+    // The invitation that brought Musa in keeps his address until he's deleted.
+    await t.db.invitation.create({
+      data: {
+        email: "musa@example.com",
+        scope: "business",
+        businessId: await testBusinessId(t.db),
+        role: "business_manager",
+        expiresAt: new Date(Date.now() - DAY),
+        acceptedAt: new Date(Date.now() - 40 * DAY),
+      },
+    });
     await due(musa.id, "leaving", 31);
     await due(asha.id, "removed", 29);
     const { subject } = await userOf("musa@example.com");
@@ -419,6 +435,7 @@ describe("the deletion job", () => {
       removedFromAuthAt: null,
     });
     expect(gone.email).not.toContain("musa");
+    expect(await t.db.invitation.count({ where: { email: "musa@example.com" } })).toBe(0);
     expect(gone.deletedAt).not.toBeNull();
     expect(await t.db.session.count({ where: { userId: musa.id } })).toBe(0);
     expect(await t.db.membership.count({ where: { userId: musa.id, status: "active" } })).toBe(0);

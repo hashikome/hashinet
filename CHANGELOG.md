@@ -22,6 +22,11 @@
 - Invitations follow who sent them (Paul, 18 December 2026): moving the admin role or handing a business
   over keeps every invitation the old holder sent, since they held the role when they sent it; removing or
   deactivating someone withdraws the ones they sent that nobody has accepted; leaving keeps them.
+- A closed business is deleted only once the month it closed in has been invoiced, so that month's fees
+  are billed. A deleted person's address goes from the invitations sent to it too; Reactivate records
+  where the person really ends up; a deleted account's refused sign-in no longer offers an invitation
+  that can't keep it; Hand over and Reactivate give their refusals before asking Confirm it's you; a
+  closed business's team can't watch its live view.
 - A dialog's red action is filled deep red with white words in both themes, as Paul asked on 17 December;
   Confirm it's you, opened on top of an action, offers Cancel.
 - The platform's side of a business: its page offers HashiNet's admin Archive (a reason and its name)
