@@ -349,6 +349,12 @@ model Business {
   /// The area or street, as the owner types it.
   area                 String         @db.VarChar(160)
   status               BusinessStatus @default(active)
+  /// While closed (ADR-0020, 4): when, by whom (its owner, or the platform admin archiving it), the
+  /// admin's reason, and when it is deleted with its records unless restored first.
+  closedAt             DateTime?      @map("closed_at") @db.Timestamptz(3)
+  closedByUserId       String?        @map("closed_by_user_id") @db.Uuid
+  closedReason         String?        @map("closed_reason") @db.VarChar(200)
+  deletesAt            DateTime?      @map("deletes_at") @db.Timestamptz(3)
   /// Its own copy of HashiNet's fee terms, made when it was added (ADR-0013, 3): a change to the
   /// platform's terms reaches only businesses added after it. Rates in basis points (500 is 5%).
   feeRateBp            Int            @default(500) @map("fee_rate_bp")

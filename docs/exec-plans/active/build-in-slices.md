@@ -766,7 +766,11 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
        which the prototype promises in a toast but has no screen for, so it is prototyped first; and a held
        platform issue released when its holder leaves or is deactivated, as a removal does.
     3. Closing a business (owner, Settings) and archiving it (admin), restoring it, handing a suspended
-       business to another member; a closed business's team refused.
+       business to another member; a closed business's team refused. The reversible part built 18
+       December 2026: RADIUS refuses a closed business's sign-ins and its guests online are ended through
+       the routers' existing path, with no router setting changed; selling, the monthly bill, router issues
+       and invitations stop with it; Restore needs an owner who can still sign in. Its emails (hand-over,
+       closing) wait for prototype screens. Still to build: deleting a closed business on its day.
     4. Verify identity.
     5. The web for all of it, on the approved prototype.
   - [ ] API: the person's state (active, leaving or deactivated, since when); Leave and Deactivate end the

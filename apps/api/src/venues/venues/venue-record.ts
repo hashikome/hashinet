@@ -1,14 +1,14 @@
 import type { Region, VenueRecord } from "@hashinet/types";
-import { sellingStopped } from "../../core/access/service-pause.js";
+import { businessSells } from "../../core/access/service-pause.js";
 /** A venue as the API shows it, selling or paused by its business and its routers. */
 import { iso } from "../../core/records/records.js";
-import type { ServiceAccess, Venue } from "../../generated/prisma/client.js";
+import type { BusinessStatus, ServiceAccess, Venue } from "../../generated/prisma/client.js";
 import { sellingOf, type VenueRouter, wifiNameOf } from "../../network/routers/router-journey.js";
 
 export function venueRecord(
   row: Venue,
   routers: VenueRouter[],
-  access: ServiceAccess,
+  business: { access: ServiceAccess; status: BusinessStatus },
 ): VenueRecord {
   return {
     id: row.id,
@@ -19,7 +19,7 @@ export function venueRecord(
     status: row.status,
     routerCount: routers.length,
     // A business that can't sell sells nowhere, whatever its routers do.
-    selling: sellingStopped(access) ? { state: "paused" } : sellingOf(routers),
+    selling: businessSells(business) ? sellingOf(routers) : { state: "paused" },
     wifiName: wifiNameOf(row.name, routers),
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),

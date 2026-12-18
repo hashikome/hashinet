@@ -109,6 +109,10 @@ const POLICY = {
   "business.access": PLATFORM_STAFF,
   "business.suspend": ["admin"],
   "business.access.override": ["admin"],
+  // Closing a business is its owner's; archiving, restoring and handing it over are the admin's
+  // (ADR-0020, 4 and 5).
+  "business.close": ["owner"],
+  "business.archive": ["admin"],
   // Who sees a business's bill issues: the bill is the owner's; selling paused by it is its
   // managers' to know (operators find out from Sell).
   "issue.bill.read": ["owner"],

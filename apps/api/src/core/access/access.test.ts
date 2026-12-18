@@ -106,6 +106,7 @@ describe("venue scope", () => {
     venueIds: ["v1"],
     access: "full",
     pause: null,
+    closed: false,
     ...over,
   });
 

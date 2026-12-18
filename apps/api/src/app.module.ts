@@ -20,6 +20,7 @@ import { LifecycleModule } from "./people/lifecycle/lifecycle.module.js";
 import { SignInModule } from "./people/sign-in/sign-in.module.js";
 import { TeamModule } from "./people/team/team.module.js";
 import { BillingModule } from "./platform/billing/billing.module.js";
+import { BusinessLifecycleModule } from "./platform/businesses/business-lifecycle.js";
 import { BusinessesModule } from "./platform/businesses/businesses.module.js";
 import { IssuesModule } from "./platform/issues/issues.module.js";
 import { OnboardingModule } from "./platform/onboarding/onboarding.module.js";
@@ -60,6 +61,7 @@ export function appModule(
       TeamModule,
       AccountsModule,
       LifecycleModule,
+      BusinessLifecycleModule,
       RoutersModule,
       RadiusModule,
       VenuesModule,

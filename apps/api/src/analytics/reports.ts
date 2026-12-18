@@ -7,7 +7,7 @@ import type {
 } from "@hashinet/types";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Principal } from "../core/access/principal.js";
-import { sellingStopped } from "../core/access/service-pause.js";
+import { businessSells } from "../core/access/service-pause.js";
 import { venueScope } from "../core/access/venue-scope.js";
 import { PrismaService } from "../core/database/prisma.service.js";
 import { apiError } from "../core/http/error-envelope.js";
@@ -172,6 +172,7 @@ export class AnalyticsReports {
           name: true,
           createdAt: true,
           access: true,
+          status: true,
           feeRateBp: true,
           feeLowerRateBp: true,
           feeLowerRateAboveTsh: true,
@@ -215,7 +216,7 @@ export class AnalyticsReports {
     }
     const total = [...sales.values()].reduce((a, c) => a + c, 0);
     const serving = businesses.flatMap((b) =>
-      b.venues.map((v) => !sellingStopped(b.access) && sellingOf(v.routers).state === "selling"),
+      b.venues.map((v) => businessSells(b) && sellingOf(v.routers).state === "selling"),
     );
     const { from, to } = instantsOf(period);
     return {

@@ -65,6 +65,7 @@ export async function principalFromSession(
       now: new Date(),
     }),
     pause: membership.business ? pauseOf(membership.business) : null,
+    closed: membership.business?.status === "closed",
   };
 }
 

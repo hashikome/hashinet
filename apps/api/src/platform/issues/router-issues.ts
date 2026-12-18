@@ -21,7 +21,9 @@ export class RouterIssues {
    */
   async syncRouterIssues(): Promise<void> {
     const [routers, open] = await Promise.all([
+      // A closed business's routers are off on purpose: their issues close, and none opens.
       this.db.router.findMany({
+        where: { venue: { business: { status: "active" } } },
         select: {
           id: true,
           venueId: true,

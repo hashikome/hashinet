@@ -11,6 +11,12 @@
   account. Accounts lists everyone in these states, with since when, by whom and why. People who lost
   their last role before this are counted from that day. `platform:transfer-admin` refuses someone
   leaving or deactivated.
+- A business's owner closes it from Settings, typing its name after Confirm it's you; HashiNet's admin
+  archives one with a reason, and restores it until its day. While closed, its hotspots let nobody in and
+  its guests online are signed out, it sells nothing and gets no monthly bill, an invitation to it can't be
+  accepted, and its team reaches only Account and security; no router setting changes, so Restore brings
+  it back as it was, provided an owner can still sign in. The admin hands a suspended business to another
+  member: they become its owner, its owners business managers.
 - On their day, an hourly job deletes the person's own details, sessions, passkeys and roles, keeping their
   name on the books and the Audit log, then asks auth to delete the account until it has.
 - The first admin is invited with `platform:bootstrap-admin <email>` (it was `platform:bootstrap --email`),

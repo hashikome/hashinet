@@ -15,7 +15,7 @@ import { venueRecord } from "./venue-record.js";
 /** What its routers say about it: how many, whether it sells, and the WiFi it broadcasts. */
 const VENUE_COUNTS = {
   // Whether its business may sell at all (ADR-0014, 2).
-  business: { select: { access: true } },
+  business: { select: { access: true, status: true } },
   routers: {
     select: {
       status: true,
@@ -45,7 +45,7 @@ export class VenuesService {
       include: VENUE_COUNTS,
       orderBy: { createdAt: "desc" },
     });
-    return rows.map((row) => venueRecord(row, row.routers, row.business.access));
+    return rows.map((row) => venueRecord(row, row.routers, row.business));
   }
 
   async get(staff: Principal, id: string): Promise<VenueRecord> {
@@ -54,7 +54,7 @@ export class VenuesService {
       include: VENUE_COUNTS,
     });
     if (!row) throw venueNotFound();
-    return venueRecord(row, row.routers, row.business.access);
+    return venueRecord(row, row.routers, row.business);
   }
 
   /** Who runs a venue day to day: its venue managers, by name. */
@@ -97,7 +97,7 @@ export class VenuesService {
       );
       return created;
     });
-    return venueRecord(row, [], business.access);
+    return venueRecord(row, [], business);
   }
 
   async update(staff: Principal, id: string, input: VenueInput): Promise<VenueRecord> {
@@ -110,7 +110,7 @@ export class VenuesService {
       include: VENUE_COUNTS,
     });
     await this.record(staff, "venue.update", row);
-    return venueRecord(row, row.routers, row.business.access);
+    return venueRecord(row, row.routers, row.business);
   }
 
   /**

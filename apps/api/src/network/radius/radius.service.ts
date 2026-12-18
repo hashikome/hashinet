@@ -127,7 +127,7 @@ export class RadiusService {
         id: true,
         venueId: true,
         radiusSecretEncrypted: true,
-        venue: { select: { businessId: true } },
+        venue: { select: { businessId: true, business: { select: { status: true } } } },
       },
     });
     if (!router?.radiusSecretEncrypted) return null;
@@ -142,7 +142,12 @@ export class RadiusService {
     // A router repeats a request while the first is still being decided; deciding it again would
     // find the admission used up and refuse it.
     const answer = this.answer(
-      { id: router.id, venueId: router.venueId, businessId: router.venue.businessId },
+      {
+        id: router.id,
+        venueId: router.venueId,
+        businessId: router.venue.businessId,
+        closed: router.venue.business.status === "closed",
+      },
       packet,
       secret,
       now,
@@ -154,7 +159,7 @@ export class RadiusService {
   }
 
   private async answer(
-    router: { id: string; venueId: string; businessId: string },
+    router: { id: string; venueId: string; businessId: string; closed: boolean },
     packet: Packet,
     secret: Buffer,
     now: Date,
@@ -189,7 +194,7 @@ export class RadiusService {
   }
 
   private async access(
-    router: { id: string; venueId: string; businessId: string },
+    router: { id: string; venueId: string; businessId: string; closed: boolean },
     packet: Packet,
     secret: Buffer,
     now: Date,
@@ -200,6 +205,8 @@ export class RadiusService {
       attr(packet, ATTR.userPassword) ? password(packet, secret) : null,
     );
     if (ask.kind === "unknown") return { accept: false, reason: "unknown" };
+    // A closed business's hotspots let nobody in until it is restored (ADR-0020, 4).
+    if (router.closed) return { accept: false, reason: "closed" };
     // Asked alongside the voucher: a blocked device is refused first, before an admission is taken.
     const seen = this.db.device.findUnique({
       where: { macAddress: ask.mac },

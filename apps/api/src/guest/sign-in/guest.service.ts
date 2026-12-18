@@ -12,7 +12,7 @@ import {
 } from "@nestjs/common";
 import type { z } from "zod";
 import { ownerProtected } from "../../core/access/owner-protected.js";
-import { sellingStopped } from "../../core/access/service-pause.js";
+import { businessSells } from "../../core/access/service-pause.js";
 import type { AppConfig } from "../../core/config/config.js";
 import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -113,14 +113,14 @@ export class GuestService {
       this.packages.onSaleAt(router.venueId),
       this.db.venue.findUniqueOrThrow({
         where: { id: router.venueId },
-        include: { business: { select: { access: true } } },
+        include: { business: { select: { access: true, status: true } } },
       }),
     ]);
     return guestContext({
       venueName: venue.name,
       internet: router.internetOk,
       payable: (price) => this.mobileMoney.payable(price),
-      selling: !sellingStopped(venue.business.access),
+      selling: businessSells(venue.business),
       look,
       logoUrl,
       packages: sold,
@@ -185,9 +185,9 @@ export class GuestService {
   async refuseWhilePaused(venueId: string): Promise<void> {
     const venue = await this.db.venue.findUniqueOrThrow({
       where: { id: venueId },
-      select: { business: { select: { access: true } } },
+      select: { business: { select: { access: true, status: true } } },
     });
-    if (sellingStopped(venue.business.access)) {
+    if (!businessSells(venue.business)) {
       throw new ConflictException(
         apiError("SELLING_PAUSED", "Vouchers aren't on sale here right now."),
       );

@@ -77,7 +77,11 @@ export class Invoices {
     const month = new Date(`${period}T00:00:00Z`);
     // A month is priced in one pass, once: after it, nothing that changes is billed back into it.
     if (await this.db.invoiceRun.findUnique({ where: { period: month } })) return 0;
-    const pending = { invoices: { none: { period: month } } } satisfies Prisma.BusinessWhereInput;
+    // A business closed before the month began owes nothing for it: no monthly minimum while closed.
+    const pending = {
+      invoices: { none: { period: month } },
+      OR: [{ status: "active" }, { closedAt: { gte: from } }],
+    } satisfies Prisma.BusinessWhereInput;
     const sales = await this.db.$queryRaw<{ venue_id: string; net: string }[]>`
       WITH ${REVENUE_EVENTS}
       SELECT venue_id, COALESCE(SUM(amount), 0)::numeric(14,2)::text AS net

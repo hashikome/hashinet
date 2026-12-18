@@ -107,6 +107,16 @@ export class AccessGuard implements CanActivate {
     const action = this.reflector.getAllAndOverride<Action | undefined>(ACTION, targets);
     // A route without an action is refused to everyone; its refusal is named for the route.
     const named = action ?? `route.${request.method.toLowerCase()}`;
+    if (principal.closed) {
+      await this.refuse(
+        principal,
+        named,
+        apiError(
+          "BUSINESS_CLOSED",
+          "This business is closed. Its team reaches only Account and security.",
+        ),
+      );
+    }
     if (principal.access === "account") {
       await this.refuse(
         principal,

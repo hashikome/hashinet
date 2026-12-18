@@ -26,7 +26,7 @@ export async function resolveMembership(
     // Its business's access too: whether it may sell is read on every request (ADR-0014, 2).
     include: {
       venues: { select: { venueId: true } },
-      business: { select: { access: true, accessHeld: true } },
+      business: { select: { access: true, accessHeld: true, status: true } },
     },
   });
   const current = memberships.find((m) => m.id === session.activeMembershipId);

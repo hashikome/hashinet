@@ -1,4 +1,9 @@
-import { type Me, type MembershipSummary, THEME_PREFERENCES } from "@hashinet/types";
+import {
+  type ClosedBusiness,
+  type Me,
+  type MembershipSummary,
+  THEME_PREFERENCES,
+} from "@hashinet/types";
 import { Body, Controller, Get, NotFoundException, Post, Put } from "@nestjs/common";
 import { z } from "zod";
 import { AccountRoute, CurrentPrincipal } from "../../core/access/access.guard.js";
@@ -85,7 +90,19 @@ export class MeController {
     const [memberships, user, preference, session] = await Promise.all([
       this.db.membership.findMany({
         where: { userId: principal.userId, status: "active" },
-        include: { business: { select: { id: true, name: true, logoKey: true } } },
+        include: {
+          business: {
+            select: {
+              id: true,
+              name: true,
+              logoKey: true,
+              status: true,
+              closedAt: true,
+              deletesAt: true,
+              closedByUserId: true,
+            },
+          },
+        },
         orderBy: { createdAt: "asc" },
       }),
       this.db.user.findUniqueOrThrow({ where: { id: principal.userId } }),
@@ -95,6 +112,15 @@ export class MeController {
         select: { changesUntil: true },
       }),
     ]);
+    const closers = await this.db.membership.findMany({
+      where: {
+        role: "owner",
+        businessId: {
+          in: memberships.flatMap((m) => (m.business?.closedByUserId ? [m.business.id] : [])),
+        },
+      },
+      select: { businessId: true, userId: true, user: { select: { name: true } } },
+    });
     const changesUntil =
       session.changesUntil !== null && session.changesUntil.getTime() > Date.now()
         ? session.changesUntil.toISOString()
@@ -107,6 +133,7 @@ export class MeController {
         id: m.business.id,
         name: m.business.name,
         logoUrl: logoUrl(m.business.logoKey),
+        closed: closedOf(m.business, closers),
       },
     }));
     const active = summaries.find((m) => m.id === principal.membershipId);
@@ -148,4 +175,24 @@ export class MeController {
       },
     };
   }
+}
+
+/** A closed business as its team's page says it: by its owner, or archived by HashiNet's team. */
+function closedOf(
+  b: {
+    id: string;
+    status: string;
+    closedAt: Date | null;
+    deletesAt: Date | null;
+    closedByUserId: string | null;
+  },
+  owners: { businessId: string | null; userId: string; user: { name: string } }[],
+): ClosedBusiness | null {
+  if (b.status !== "closed" || b.closedAt === null || b.deletesAt === null) return null;
+  const owner = owners.find((o) => o.businessId === b.id && o.userId === b.closedByUserId);
+  return {
+    since: b.closedAt.toISOString(),
+    byOwner: owner?.user.name ?? null,
+    deletesAt: b.deletesAt.toISOString(),
+  };
 }

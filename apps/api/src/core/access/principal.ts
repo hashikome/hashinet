@@ -33,6 +33,8 @@ export interface Principal {
   /** Why its business can't sell, while it is read-only or suspended (ADR-0014, 2); null while it
    * sells, and always on the platform. */
   pause: SellingPause | null;
+  /** Its business is closed (ADR-0020, 4): the session reaches only Account and security. */
+  closed: boolean;
 }
 
 export const SETUP_DAYS = 7;

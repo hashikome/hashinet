@@ -452,6 +452,7 @@ export async function guestTest(): Promise<void> {
       venueIds: null,
       access: "full",
       pause: null,
+      closed: false,
     };
     // As the API's release route calls it: the sim has no staff sign-in to post with.
     const prisma = db as unknown as PrismaService;

@@ -202,6 +202,25 @@ describe("RADIUS from the routers (ADR-0015)", () => {
     expect((await relay(macLogin("AA:BB:CC:DD:EE:FF"))).reply?.code).toBe(CODE.accessReject);
   });
 
+  test("a closed business's hotspots let nobody in, and let them back once it is restored", async () => {
+    const { venue } = await seed();
+    expect((await relay(macLogin())).reply?.code).toBe(CODE.accessAccept);
+    await t.db.business.update({
+      where: { id: venue.businessId },
+      data: {
+        status: "closed",
+        closedAt: new Date(),
+        deletesAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+    expect((await relay(macLogin())).reply?.code).toBe(CODE.accessReject);
+    await t.db.business.update({
+      where: { id: venue.businessId },
+      data: { status: "active", closedAt: null, deletesAt: null },
+    });
+    expect((await relay(macLogin())).reply?.code).toBe(CODE.accessAccept);
+  });
+
   test("a device holding its place comes back by its address while wrong PINs lock others out", async () => {
     const { voucher, router, device } = await seed();
     await t.db.wifiSession.create({

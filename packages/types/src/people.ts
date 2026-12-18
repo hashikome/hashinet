@@ -7,7 +7,22 @@ export interface MembershipSummary {
   scope: MembershipScope;
   role: MembershipRole;
   /** Null for the platform. Its logo heads the admin for its people; null shows its initial. */
-  business: { id: string; name: string; logoUrl: string | null } | null;
+  business: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    /** While it is closed (ADR-0020, 4): its team reaches only Account and security, and this page. */
+    closed: ClosedBusiness | null;
+  } | null;
+}
+
+/** A closed business, as its team's one page says it. */
+export interface ClosedBusiness {
+  since: Timestamp;
+  /** Its owner's name when they closed it; null when HashiNet's team archived it. */
+  byOwner: string | null;
+  /** When it is deleted with its records, unless HashiNet's team restores it first. */
+  deletesAt: Timestamp;
 }
 
 /** How the dashboard looks; `system` follows the device. */
