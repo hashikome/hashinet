@@ -9,6 +9,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { api } from "@/lib/api";
 import { fullDay } from "@/lib/billing";
+import { longDate } from "@/lib/dates";
 import { LINE_NAME, PLAN, setupDay } from "@/lib/issues";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
@@ -297,6 +298,14 @@ export function GettingStarted({ o, reload }: { o: VenueOnboarding; reload: () =
     },
   ];
   return (
-    <SetupRail title={`Getting ${o.venue.name} online`} steps={steps} now={OWNER_STEP[o.stage]} />
+    <>
+      <SetupRail title={`Getting ${o.venue.name} online`} steps={steps} now={OWNER_STEP[o.stage]} />
+      {o.removesAt ? (
+        <p className="muted small">
+          If no router is set up or scheduled by {longDate(o.removesAt)}, the venue is removed; we
+          remind you a week before.
+        </p>
+      ) : null}
+    </>
   );
 }

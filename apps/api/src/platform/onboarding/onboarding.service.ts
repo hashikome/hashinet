@@ -20,6 +20,7 @@ import { businessDayOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { onSalePackages } from "../../venues/packages/on-sale.js";
 import { venueNotFound } from "../../venues/venues/venue-errors.js";
+import { venueRemovesOn } from "../../venues/venues/venue-removal-rules.js";
 import { lockBusiness } from "../billing/business-lock.js";
 import { invoiceSummary } from "../billing/invoice-state.js";
 import { Invoices } from "../billing/invoices.js";
@@ -312,8 +313,9 @@ export class OnboardingService {
     const o = onboardingOf(venue);
     const stage = venueStage(venue);
     const platform = staff.scope === "platform";
-    const [isProtected, packagesOnSale, issues] = await Promise.all([
+    const [isProtected, removesAt, packagesOnSale, issues] = await Promise.all([
       ownerProtected(this.db, venue.businessId),
+      venueRemovesOn(this.db, venue),
       onSalePackages(this.db, venue.id).then((sold) => sold?.length ?? 0),
       platform
         ? this.db.issue.findMany({
@@ -369,6 +371,7 @@ export class OnboardingService {
           : null,
       setupDate: o.setupDate?.toISOString().slice(0, 10) ?? null,
       completedAt: o.completedAt?.toISOString() ?? null,
+      removesAt: removesAt?.toISOString() ?? null,
       ownerProtected: isProtected,
       ready: { packagesOnSale },
       may: {

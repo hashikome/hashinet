@@ -64,6 +64,6 @@ class BillingJobs extends ScheduledJobs {
     ServiceAccessService,
     BillingJobs,
   ],
-  exports: [BillingEvents, BillingSettings, Invoices, ServiceAccessService],
+  exports: [BillingEvents, BillingSettings, Invoices, OwnerMail, ServiceAccessService],
 })
 export class BillingModule {}

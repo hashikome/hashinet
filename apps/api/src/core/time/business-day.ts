@@ -82,3 +82,24 @@ export function businessNow(now: Date): { day: string; hour: number } {
   );
   return { day: businessDayOf(now), hour };
 }
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** "7 December 2026" from YYYY-MM-DD. */
+export function longDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}

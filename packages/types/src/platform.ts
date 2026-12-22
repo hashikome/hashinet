@@ -646,6 +646,11 @@ export interface VenueOnboarding {
   /** The agreed setup day, YYYY-MM-DD. */
   setupDate: string | null;
   completedAt: Timestamp | null;
+  /**
+   * The day it is removed if no router is set up or scheduled by then (ADR-0014, 6); null when it isn't
+   * waiting to be: the business's first venue, a setup scheduled, a package paid.
+   */
+  removesAt: Timestamp | null;
   /** The business's owner has an authenticator or a passkey: the venue may serve. */
   ownerProtected: boolean;
   /** What the owner gets ready for the first guest, who buys the first voucher (ADR-0013, 2). */

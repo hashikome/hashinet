@@ -1,10 +1,15 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { requireConfirmed } from "../../core/auth/confirmed.js";
 import type { Visitor } from "../../core/auth/sign-in-service.js";
+import type { AppConfig } from "../../core/config/config.js";
+import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import type { EmailMessage } from "../../core/email/email-sender.js";
+import { letterheadOf } from "../../core/email/layout.js";
+import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
@@ -13,6 +18,7 @@ import { RouterSync } from "../../network/monitor/router-sync.js";
 import { InvitationSender } from "../../people/invitations/invitation-sender.js";
 import { withdrawOffersTo } from "../../people/invitations/pending.js";
 import { businessDeletesAt } from "./business-deletion.js";
+import { archivedEmail, closedEmail, handedAwayEmail, handedEmail } from "./business-emails.js";
 
 const typedName = z.object({
   name: z.string().trim().min(1, "Type the business's name to confirm."),
@@ -48,7 +54,14 @@ export class BusinessLifecycle {
     private readonly audit: AuditLog,
     private readonly sync: RouterSync,
     private readonly sender: InvitationSender,
+    private readonly mail: ProductMail,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** Sends each message now or holds it past the day's share; a failure is reported, not fatal. */
+  private send(messages: EmailMessage[]): void {
+    for (const m of messages) void this.mail.notify(m, null).catch(captureFailure);
+  }
 
   /** Its owner closes it, from Settings, typing its name. */
   async close(owner: Principal, body: unknown): Promise<void> {
@@ -151,7 +164,7 @@ export class BusinessLifecycle {
       );
     }
     await requireConfirmed(this.db, admin.sessionId);
-    const withdrawn = await this.db.$transaction(async (tx) => {
+    const handed = await this.db.$transaction(async (tx) => {
       const owners = await tx.membership.findMany({
         where: { businessId, role: "owner", status: "active" },
         select: { id: true, userId: true },
@@ -181,9 +194,25 @@ export class BusinessLifecycle {
         },
         tx,
       );
-      return offers;
+      const formerOwners = await tx.user.findMany({
+        where: { id: { in: owners.map((o) => o.userId) } },
+        select: { email: true, name: true },
+      });
+      return { offers, formerOwners };
     });
-    await this.sender.withdrawAll(visitor, withdrawn);
+    await this.sender.withdrawAll(visitor, handed.offers);
+    const letterhead = letterheadOf(this.config);
+    const newOwner = await this.db.user.findUniqueOrThrow({ where: { id: to.userId } });
+    this.send([
+      handedEmail(
+        newOwner.email,
+        { business: b.name, formerOwner: handed.formerOwners.map((o) => o.name).join(" and ") },
+        letterhead,
+      ),
+      ...handed.formerOwners.map((o) =>
+        handedAwayEmail(o.email, { business: b.name, newOwner: newOwner.name }, letterhead),
+      ),
+    ]);
   }
 
   private async shut(
@@ -201,6 +230,7 @@ export class BusinessLifecycle {
     confirmName(typed, b.name);
     await requireConfirmed(this.db, actor.sessionId);
     const now = new Date();
+    const deletesAt = businessDeletesAt(now);
     const online = await this.db.$transaction(async (tx: Tx) => {
       await tx.business.update({
         where: { id: businessId },
@@ -209,7 +239,7 @@ export class BusinessLifecycle {
           closedAt: now,
           closedByUserId: actor.userId,
           closedReason: reason,
-          deletesAt: businessDeletesAt(now),
+          deletesAt,
         },
       });
       await this.audit.record(
@@ -231,6 +261,20 @@ export class BusinessLifecycle {
         select: { venueId: true, macAddress: true },
       });
     });
+    // Everyone on its team hears, the owner included: by whom, and the day it is deleted.
+    const team = await this.db.membership.findMany({
+      where: { businessId, status: "active", user: { deletedAt: null } },
+      select: { user: { select: { email: true } } },
+    });
+    const by = await this.db.user.findUniqueOrThrow({ where: { id: actor.userId } });
+    const letterhead = letterheadOf(this.config);
+    this.send(
+      [...new Set(team.map((m) => m.user.email))].map((to) =>
+        reason === null
+          ? closedEmail(to, { business: b.name, by: by.name, deletesAt }, letterhead)
+          : archivedEmail(to, { business: b.name, reason, deletesAt }, letterhead),
+      ),
+    );
     // Its guests online go too: RADIUS lets nobody back in, so each is ended on its venue's routers.
     for (const s of online) {
       if (s.venueId) await this.sync.endDevice(s.venueId, s.macAddress).catch(captureFailure);

@@ -24,13 +24,18 @@ import {
   type SignInService,
   type Visitor,
 } from "../../core/auth/sign-in-service.js";
+import type { AppConfig } from "../../core/config/config.js";
+import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import { letterheadOf } from "../../core/email/layout.js";
+import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
 import { withdrawInvitations, withdrawOffersTo } from "../invitations/pending.js";
+import { removedEmail } from "../lifecycle/removed-email.js";
 import { removedIfNoRole } from "../lifecycle/rules.js";
 
 const venueIds = z.array(z.uuid()).max(50).default([]);
@@ -72,6 +77,8 @@ export class TeamService {
     private readonly sender: InvitationSender,
     private readonly issues: IssuesService,
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
+    private readonly mail: ProductMail,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async list(staff: Principal): Promise<TeamList> {
@@ -308,10 +315,23 @@ export class TeamService {
         },
         tx,
       );
-      return { sessions: sessions.map((s) => s.serviceSession), deletesAt, withdrawn };
+      return { sessions: sessions.map((s) => s.serviceSession), deletesAt, withdrawn, from };
     });
     for (const s of ended.sessions) await this.service.signOut(visitor, s).catch(captureFailure);
     await this.sender.withdrawAll(visitor, ended.withdrawn);
+    // Their last role gone, they're told the day their account is deleted (ADR-0020, 3).
+    if (ended.deletesAt !== null) {
+      const nameOf = (id: string) =>
+        this.db.user.findUniqueOrThrow({ where: { id }, select: { email: true, name: true } });
+      const removed = await nameOf(member.userId);
+      const by = await nameOf(staff.userId);
+      const message = removedEmail(
+        removed.email,
+        { from: ended.from, by: by.name, deletesAt: ended.deletesAt },
+        letterheadOf(this.config),
+      );
+      void this.mail.notify(message, null).catch(captureFailure);
+    }
     return { deletesAt: ended.deletesAt?.toISOString() ?? null };
   }
 

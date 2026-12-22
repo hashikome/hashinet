@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AccountList, LeavingState } from "@hashinet/types";
-import { businessDayOf } from "../../../src/core/time/business-day.js";
+import { businessDayOf, longDay } from "../../../src/core/time/business-day.js";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, testBusinessId } from "../people.js";
@@ -322,6 +322,14 @@ describe("removing someone's last role", () => {
     });
     expect(removed).toMatchObject({ state: "removed", stateFrom: "Zuhura Café" });
     expect(within(removed.deletesAt, 30 * DAY)).toBe(true);
+    // He's told by whom, and the day.
+    const told = await api.email.waitFor(
+      "musa@example.com",
+      /^You're no longer on Zuhura Café's team$/,
+    );
+    expect(told.text).toContain(
+      `Neema removed you from Zuhura Café's team on HashiNet. It was your only team, so your account is deleted on ${longDay(businessDayOf(removed.deletesAt ?? new Date(0)))}.`,
+    );
     // Their sign-in page names the day.
     expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
       status: 403,

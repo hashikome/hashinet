@@ -1,31 +1,10 @@
 import type { CreditNoteRecord, InvoiceRecord } from "@hashinet/types";
 import type { EmailMessage } from "../../core/email/email-sender.js";
 import { BLANK, composeEmail, type EmailItem, type Letterhead } from "../../core/email/layout.js";
-import { addDays } from "../../core/time/business-day.js";
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+import { addDays, longDay } from "../../core/time/business-day.js";
 
 /** "TSh 5,250". */
 export const tsh = (n: number) => `TSh ${n.toLocaleString("en-US")}`;
-
-/** "7 December 2026" from YYYY-MM-DD. */
-export function longDay(day: string): string {
-  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
-  return `${d} ${MONTHS[m - 1]} ${y}`;
-}
 
 /** "November 2026" from YYYY-MM. */
 const monthName = (period: string) => longDay(`${period}-01`).replace(/^1 /, "");

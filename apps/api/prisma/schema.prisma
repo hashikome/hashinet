@@ -1235,6 +1235,8 @@ model VenueOnboarding {
   setupDate   DateTime?       @map("setup_date") @db.Date
   /// The first guest got online: the venue is set up.
   completedAt DateTime?       @map("completed_at") @db.Timestamptz(3)
+  /// Its owners were reminded it is removed without a router (ADR-0014, 6): once, on day 23.
+  remindedAt  DateTime?       @map("reminded_at") @db.Timestamptz(3)
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 

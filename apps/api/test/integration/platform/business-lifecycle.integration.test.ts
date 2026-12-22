@@ -89,6 +89,11 @@ describe("closing a business", () => {
       expect(me.active.business?.closed).toMatchObject({ byOwner: "Neema" });
     }
     expect(await t.db.auditLog.count({ where: { action: "business.close" } })).toBe(1);
+    // Everyone on its team hears, the owner included.
+    for (const to of ["neema@example.com", "grace@example.com"]) {
+      const mail = await api.email.waitFor(to, /^Zuhura Café is closed$/);
+      expect(mail.text).toContain("Neema closed Zuhura Café on HashiNet.");
+    }
   });
 
   test("someone with another workspace goes to it from the closed page", async () => {
@@ -155,6 +160,11 @@ describe("archiving and restoring", () => {
         })
       ).status,
     ).toBe(204);
+    const told = await api.email.waitFor(
+      "grace@example.com",
+      /^HashiNet's team closed Zuhura Café$/,
+    );
+    expect(told.text).toContain("> Contract ended");
     expect(await business(z.businessId)).toMatchObject({
       status: "closed",
       closedReason: "Contract ended",
@@ -237,6 +247,13 @@ describe("handing a business over", () => {
     expect((await admin.request("POST", path, { membershipId: z.grace.membershipId })).status).toBe(
       204,
     );
+    // Both hear: Grace that she owns it, Neema who does now.
+    expect(
+      (await api.email.waitFor("grace@example.com", /^You own Zuhura Café on HashiNet now$/)).text,
+    ).toContain("Neema stays on its team as a business manager");
+    expect(
+      (await api.email.waitFor("neema@example.com", /^Zuhura Café has a new owner$/)).text,
+    ).toContain("handed Zuhura Café to Grace");
     const revoked = async (where: { id: string } | { email: string }) =>
       (await t.db.invitation.findFirstOrThrow({ where })).revokedAt !== null;
     expect(await revoked({ email: "juma@example.com" })).toBe(false);

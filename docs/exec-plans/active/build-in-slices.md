@@ -762,16 +762,17 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     2. The daily deletion job and auth's `people/remove` (live since auth-58634e6): their own data
        deleted, their name kept on records, auth called until it answers `{}`. Built 18 December 2026: an
        hourly job; the row keeps the name, its address becomes a placeholder, and the old account signs in
-       to nothing while auth is still asked. Not yet: the removed person's email with the deletion date,
-       which the prototype promises in a toast but has no screen for, so it is prototyped first. What
+       to nothing while auth is still asked. The removed person's email with the deletion date, prototyped and
+       approved 22 December 2026, built the same day. What
        someone held goes back to the team when they leave or are deactivated, as on a removal (19 December
        2026).
     3. Closing a business (owner, Settings) and archiving it (admin), restoring it, handing a suspended
        business to another member; a closed business's team refused. The reversible part built 18
        December 2026: RADIUS refuses a closed business's sign-ins and its guests online are ended through
        the routers' existing path, with no router setting changed; selling, the monthly bill, router issues
-       and invitations stop with it; Restore needs an owner who can still sign in. Its emails (hand-over,
-       closing) wait for prototype screens. Deleting a closed business on its day built the same day: the
+       and invitations stop with it; Restore needs an owner who can still sign in. Its emails (closed and archived,
+       to the whole team; handed over, to the new and the former owner) prototyped and approved 22
+       December 2026, built the same day. Deleting a closed business on its day built the same day: the
        row stays with its name and address for HashiNet's invoices, credit notes and payments, and so do
        the audit rows HashiNet's team and the system wrote about it; its own team's rows go (ADR-0012:
        kept while the business exists). Not built: deleting those invoices when the tax retention period
@@ -887,7 +888,8 @@ CI green); deployed (the platform's deploy agent running the new release); accep
   payment is recorded once, in full (ADR-0013, 6). Rationale: payments by hand have no ledger to
   reverse; slice 4's invoices bring corrections. Date/Author: 2026-11-13 / Claude.
 - Decision: the 7 days in slice 3 are the owner's setup window that access already enforces
-  (ADR-0011, 9); removing a venue left without a router (the prototype's "removed in N days") is
+  (ADR-0011, 9); removing a venue left without a router (the prototype's "removed in N days"; 30 days with a reminder
+  on day 23, built 22 December 2026, ADR-0014) is
   for added venues, slice 5. Date/Author: 2026-11-13 / Claude.
 
 - Decision: build in vertical slices ordered by journey, not by layer.

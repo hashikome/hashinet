@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A venue a business added waits 30 days for its router: its owners are emailed on day 23, and on day 30 it
+  is removed (its unpaid package invoice void) unless its setup is scheduled or its package paid. Its setup
+  page says the day. The business's first venue is never removed.
+- Emails for the lifecycle, as the prototype has them: someone removed from their only team hears the day
+  their account is deleted; a closed or archived business's whole team hears it, with the reason HashiNet's
+  team gave; a hand-over tells the new owner and the former one.
 - Issues someone held go back to the team when they leave HashiNet or are deactivated, as on a removal.
 - An opened audit event keeps the Audit log's account filter.
 - A closed business shows the exact day it is deleted: 30 days on, and not before its month is invoiced.
