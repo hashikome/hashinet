@@ -135,8 +135,8 @@ const POLICY = {
   "onboarding.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
   "onboarding.prefer": WHOLE_BUSINESS,
   "onboarding.manage": PLATFORM_STAFF,
-  // The audit log: everyone but operators (ADR-0012).
-  "audit.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
+  // The audit log: everyone but operators, HashiNet's included (ADR-0012).
+  "audit.read": [...PLATFORM_STAFF, ...BUSINESS_MANAGERS],
 } as const satisfies Record<string, readonly MembershipRole[]>;
 
 export type Action = keyof typeof POLICY;

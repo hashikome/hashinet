@@ -84,6 +84,7 @@ describe("the policy (ADR-0011)", () => {
     expect(allows("venue_operator", "device.block")).toBe(true);
     expect(allows("venue_operator", "device.delete")).toBe(false);
     expect(allows("venue_operator", "audit.read")).toBe(false);
+    expect(allows("operator", "audit.read")).toBe(false);
   });
 
   test("capabilities are exactly the actions the role allows", () => {

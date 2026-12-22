@@ -52,6 +52,8 @@ describe("the platform's costs", () => {
     const operator = await staff("operator");
     expect((await operator.request("GET", "/api/costs")).status).toBe(403);
     expect((await operator.request("POST", "/api/costs", HOSTING)).status).toBe(403);
+    // Nor through the Audit log, which operators don't read (ADR-0012).
+    expect((await operator.request("GET", "/api/audit")).status).toBe(403);
 
     const businessId = await testBusinessId(t.db);
     await businessMember(t.db, {
