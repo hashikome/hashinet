@@ -3,8 +3,9 @@
 ## Unreleased
 
 - A venue a business added waits 30 days for its router: its owners are emailed on day 23, and on day 30 it
-  is removed (its unpaid package invoice void) unless its setup is scheduled or its package paid. Its setup
-  page says the day. The business's first venue is never removed.
+  is removed (its unpaid invoices void), never sooner than a week after the reminder, unless its setup is
+  scheduled or anything on it was paid or credited. Its setup page says the day. The business's first
+  venue is never removed.
 - Emails for the lifecycle, as the prototype has them: someone removed from their only team hears the day
   their account is deleted; a closed or archived business's whole team hears it, with the reason HashiNet's
   team gave; a hand-over tells the new owner and the former one.

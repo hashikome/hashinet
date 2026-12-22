@@ -227,6 +227,8 @@ export class OnboardingService {
     }
     const date = new Date(`${input.date}T00:00:00Z`);
     await this.db.$transaction(async (tx) => {
+      // Under the business's lock, as the removal of a venue still waiting is (ADR-0014, 6).
+      await lockBusiness(tx, venue.businessId);
       await tx.venueOnboarding.update({ where: { venueId }, data: { setupDate: date } });
       if (stage === "schedule") {
         await this.issues.step(
