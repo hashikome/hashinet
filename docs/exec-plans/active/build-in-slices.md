@@ -826,8 +826,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [ ] Released; accepted live.
 - [ ] The business's books (prototype AMENDMENTS of 8 December: Financial, Cash and loans, Bills to pay,
   money accounts, statement checks, the accountant's role). In the prototype, approved with the rest on 18
-  December 2026, and not yet planned: it needs its own ExecPlan section (schema, the accountant's role in
-  ADR-0011's model, the API, the web) before it's built.
+  December 2026. Planned in [business-books](business-books.md) (23 December 2026): five slices, B1 the
+  accountant, the menus and Accounts to B5 Reports › Financial and closing months; four decisions wait for
+  Paul there.
 
 - [ ] Buttons stop greying to block a form (Paul, 17 December 2026, every product; workspace
   design-taste.md 8c6cc35; redesign-admin Decision Log). It runs across every slice already built, so it goes

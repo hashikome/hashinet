@@ -1,0 +1,379 @@
+# A business keeps its books in HashiNet
+
+This ExecPlan is a living document. Maintain it according to `PLANS.md`. Keep `Progress`,
+`Surprises & Discoveries`, `Decision Log` and `Outcomes & Retrospective` current as work
+proceeds. Its place in the build order is the item "The business's books" in
+[build-in-slices](build-in-slices.md).
+
+## Purpose / Big Picture
+
+An owner sees whether the business makes a profit and where every shilling is. This is the
+workspace's shared model, [business-money.md](https://github.com/hashikome/workspace/blob/main/business-money.md),
+built as the approved prototype shows it (`prototypes/hearth-design/prototype/money.js`, approved
+with the rest on 18 December 2026). The prototype's walkthrough "A day's money" is the
+acceptance story:
+
+1. Musa, a venue operator, pays a small cost from the cash he holds, with its receipt, then hands
+   the rest to Grace.
+2. Grace, the business manager, counts it and pays it into the bank.
+3. Neema, the owner, pays TTCL's overdue bill from Bills to pay and reads October in Reports ›
+   Financial.
+4. Upendo, the accountant, checks the CRDB account against its statement, explains a difference
+   and closes the month.
+
+A business's books are its own. HashiNet's team never sees a business's expenses, cash or profit
+(business-money.md §9), and that includes the Audit log.
+
+## Progress
+
+- [x] (2026-12-23) Plan written from the approved prototype, the AMENDMENTS of 8, 13, 14 and
+  18 December, business-money.md and the code as it is.
+- [ ] Paul's answers to "Decisions for Paul" below.
+- [ ] B1 The accountant, the menus and Accounts.
+- [ ] B2 Expenses and Bills to pay.
+- [ ] B3 Cash in people's hands.
+- [ ] B4 Cash and loans, and statement checks.
+- [ ] B5 Reports › Financial and closing months.
+
+Each slice records, separately:
+- built, with `bun run verify` and the integration tests passing;
+- screens checked at 390 and 1440;
+- reviewed (finish-work);
+- released (pushed with Paul's word, the run green, deployed);
+- accepted live.
+
+## Decisions for Paul
+
+The prototype answers everything else. These four it doesn't.
+
+1. **Receipt photos (B3).** A cost paid from someone's cash needs a photo of its receipt.
+   - HashiNet stores no files today, so this needs a private bucket (R2, beside the existing
+     ones), uploads through the API and a retention rule.
+   - Recommended: build it in B3 with the bucket.
+   - The alternative is B3 without the photo, which weakens the petty-cash control that the
+     prototype is built around.
+2. **The three items the 18 December review left open for this slice.** Recommended answers:
+   - **Daudi's way to his own cash.** A venue manager sells and holds cash, but has no Finance
+     menu. Give him "Your cash" on his Overview, as an operator has it on Today: what he holds,
+     Hand over, and Count it when cash is handed to him.
+   - **Correct the amounts for What and Venue.** Correct changes What, Category, Venue and Amount.
+     The old line is cancelled and a new one written, as for the amount now.
+   - **The venue list a business manager sees.** In Expenses' "For" and filter, it is every venue
+     plus "The whole business", as the owner's is. A business manager keeps the whole business's
+     books.
+3. **One money service for every product.** business-money.md leaves this open, to settle "before
+   a third product handles money". Pigfarm has built no books yet, so HashiNet is the first.
+   - Recommended: build the books inside HashiNet, with the shared names and records, so they
+     could be lifted into a shared service later.
+4. **The order of the slices**, B1 to B5 below. Each is a journey that can be walked and accepted
+   live alone.
+
+## Surprises & Discoveries
+
+- Observation: an operator's cash on Today is worked out for today only
+  (`apps/api/src/analytics/analytics.service.ts`, `yourCashTsh`). In the books, cash stays with
+  whoever took it until it is handed over, across days.
+  Evidence: business-money.md §3. B3 replaces the day's sum with a running one.
+- Observation: amounts have two types. `Payment` and `Refund` are `Decimal(12,2)`;
+  `BillPayment`, `Invoice` and `PlatformCost` are `Int`.
+  Evidence: `apps/api/prisma/schema.prisma`.
+- Observation: the business deletion job names every table it clears
+  (`apps/api/src/platform/businesses/business-deletion.ts`). It doesn't rely on cascades, so each
+  new table has to be added to it.
+
+## Decision Log
+
+- Decision: the books are records, and every figure is worked out from them. Nothing stores a
+  total: balances, the cash a person holds, profit, cash flow, owns and owes, and HashiNet's
+  invoices as bills are all derived.
+  Rationale: the prototype and business-money.md §2. One record per action keeps one source per
+  fact.
+  Date/Author: 2026-12-23 / Claude, from the prototype.
+- Decision: a closed month stays fixed because nothing can be booked into it, not because its
+  figures are stored.
+  - Every record carries two days: `on`, the day it belongs to, and `booked_on`.
+  - A record dated in a closed month is booked today and reads "recorded late".
+  - A correction is a new row, never an edit.
+  - The reports read each figure by the month it was booked in.
+  Rationale: business-money.md §6; the prototype's `bookOn`.
+  Date/Author: 2026-12-23 / Claude.
+- Decision: new money columns are whole shillings, `Int`. Reports read `Payment` and `Refund`
+  amounts through `::int`; their cents are always zero.
+  Rationale: the prototype refuses anything but whole shillings (`parseTsh`); billing is already
+  `Int`.
+  Date/Author: 2026-12-23 / Claude.
+- Decision: the accountant is a business role, ranked between the business manager and the venue
+  manager.
+  - The accountant must protect their sign-in, as every role but the operator must (ADR-0011, 9).
+  - They read every venue, keep the books, and read Sales, Reports and the Audit log.
+  - They never sell or refund.
+  - The owner invites, changes and removes them.
+  Rationale: prototype `TEAM_RANK`, `tfaRequired` and `refundsMoney`; business-money.md §8;
+  AMENDMENTS of 18 December.
+  Date/Author: 2026-12-23 / Claude, from the prototype.
+- Decision: who may do what, as the prototype's `MAY` has it (AMENDMENTS of 13 December).
+
+  | Action | Who |
+  | --- | --- |
+  | Settle a short handover; add or take out money; accounts and ways to be paid | the owner |
+  | Approve a petty-cash cost | the owner or the business manager |
+  | Move money between accounts; check against a statement; close a month | the owner or the accountant |
+  | Reopen a month | the owner alone |
+  | Record expenses; pay bills | everyone who keeps the books (owner, business manager, accountant) |
+  | Count cash handed to them; hand over the cash they hold | whoever sells |
+
+  Date/Author: 2026-12-23 / Claude, from the prototype.
+
+## Outcomes & Retrospective
+
+Not started.
+
+## Context And Orientation
+
+What the code has now (main at dd4ffb0):
+
+- **Sales.** Guests' payments are `Payment` rows; refunds are `Refund` rows (ADR-0017).
+  - The business's screens are Payments (`apps/web/app/(app)/(workspace)/payments`) and Analytics ›
+    Sales.
+  - An operator's cash for the day comes from `analytics.service.ts`.
+- **Ways to be paid.** These are `PaymentWay` rows (Lipa namba, mobile number, bank account),
+  kept in Settings › Payments.
+  - Each venue reads out one of them, or the business's default.
+  - There is no account where their money lands.
+- **HashiNet's bills.** `Invoice`, `CreditNote`, `BillPayment` and `BillAllocation` live in
+  `apps/api/src/platform/billing/`.
+  - HashiNet's team records payments as they arrive.
+  - The owner reads them in the business's Billing.
+  - `invoice-pdf.ts` already makes PDFs.
+- **Roles.** `MembershipRole` has no accountant. A CHECK keeps each role in its own scope. Role sets
+  are in `apps/api/src/core/access/policy.ts`.
+- **Issues** are stored rows with a `kind` (`IssueKind`) and `IssueEvent`s, opened and resolved by
+  the actions and jobs that cause them.
+- **Audit.** `AuditLog.record` writes the entries. AUDIT_ACTIONS and AUDIT_KINDS live in
+  `packages/types/src/core.ts`.
+- **Locking.** `lockBusiness(tx, id)` serializes a business's money operations.
+- **The menu** is `apps/web/lib/nav.ts`.
+
+Terms used here:
+- **Account:** where money sits: a bank account, a mobile money wallet, a payment provider or a
+  cash box.
+- **Way to be paid:** what a guest uses. It lands in one account.
+- **Handover:** cash passed to a person or paid into an account. It is counted by whoever
+  receives it.
+- **Money move:** money that isn't trading: own money put in, a loan, a repayment, drawings, or
+  money found on a statement.
+- **Statement check:** an account's balance compared with its statement on a date.
+
+## Plan Of Work
+
+Each slice goes on its own local branch, and each is a journey Paul can walk live. Every money
+mutation:
+- runs under `lockBusiness`;
+- refuses an amount above what is held or owed;
+- is audited, under the "sales" kind or a new "books" kind.
+
+### B1 The accountant, the menus and Accounts
+
+- **Schema:**
+  - `accountant` joins `MembershipRole`, and the scope CHECK allows it.
+  - New `money_accounts` table: business, name, kind (`bank_account`, `mobile_money_wallet`,
+    `payment_provider`, `cash_box`), provider, number, holder, branch, `opening_tsh`, `opening_on`
+    and `added_by`.
+  - `payment_ways.account_id` (required). A bank or wallet way takes its number and name from its
+    account; a Lipa namba keeps its own and chooses its account.
+- **Migration backfill:**
+  - Each bank or mobile-number way becomes an account built from its own details.
+  - Each Lipa namba lands in a new account named after it, opened at TSh 0 on the migration day.
+  - Production's rows are read first; none are discarded.
+- **Access:**
+  - The accountant joins the books' and readers' sets in `policy.ts`, `ROLE_NAME` and
+    invitations. The owner's invite lists them with the prototype's description.
+  - New actions: `account.read`, `account.manage` (owner).
+  - `payment_way.manage` stays the owner's.
+- **Menu (business):**
+  - Finance holds Sales, Expenses, Bills to pay, Cash and loans and Accounts.
+  - Reports holds Financial, Takings and Usage. Analytics is gone.
+  - Payments becomes `/sales`, the business's Billing becomes `/bills`, Analytics becomes
+    `/reports/*`, and Settings › Payments becomes `/finance/accounts`. The old routes are deleted.
+  - Each link appears as its slice lands. B1 moves Sales, Bills to pay (the HashiNet invoices
+    already there), Takings, Usage and Accounts.
+- **Accounts page** (`#neema-paydetails`):
+  - Accounts, with Add an account.
+  - Ways to be paid, with "Lands in"; Add a way to be paid is the two-step dialog.
+- **Tests:**
+  - The role CHECK.
+  - The accountant can read Sales and cannot sell or refund (403).
+  - Account and way CRUD is the owner's.
+  - Platform staff get 403 on every books route.
+
+### B2 Expenses and Bills to pay
+
+- **Schema:**
+  - `expenses`:
+    - business, venue (null for the whole business), what, category, `amount_tsh`, `on` and
+      `booked_on`;
+    - `paid`: `business`, `own_money`, `owed` or `cash`;
+    - account, `owed_to`, invoice number, `due_on`, recorded by;
+    - voided at, by and reason;
+    - `corrects_id`, for a correction.
+  - `expense_payments`: part payments, each with its amount, day, reference and account.
+  - `bill_claims`, for "I've paid": invoice, amount, account, reference, day, by, state, and the
+    confirming `bill_payment_id`.
+  - Categories are a fixed enum (business-money.md §5): HashiNet fees, SMS credits, Labour,
+    Utilities, Internet, Rent, Transport, General, Loan interest, Buildings and equipment.
+- **How money is recorded:**
+  - "With my own money" by the owner is two records: capital put in, then paid out.
+  - By anyone else, it is a bill the business owes them.
+  - HashiNet's invoices enter as lines by themselves, derived, never copied:
+    - a month's fees are a direct cost of that month;
+    - SMS is a direct cost;
+    - a setup is an investment;
+    - what a credit note took off is not a cost.
+- **Bills to pay:**
+  - Supplier bills, oldest first, with Record payment (a part or all of it).
+  - HashiNet's invoices, with How to pay HashiNet and "I've paid".
+  - The platform's business bill page gains Confirm, which records the `BillPayment` from the
+    claim. The books then take it from that account on that day.
+  - A claim's paying number gives Verify identity its third fact (the last 3 digits), which
+    `/api/accounts/:id/verify` starts to compare (ADR-0020, 6; lifecycle milestone 4).
+- **Expenses page:**
+  - Figures for the month, Owed now and Invested.
+  - Filters: month, venue and status.
+  - Rows have Record payment, Correct and Void.
+- **Issues:** a new kind `supplier_bill_due`, opened by an hourly job when a bill is due within
+  3 days or is overdue. It goes to the books' people and nothing goes to the supplier.
+- **Tests:**
+  - A part payment leaves the rest owed.
+  - Over-payment is refused.
+  - A correction keeps both lines.
+  - A voided expense leaves the figures.
+  - A claim is confirmed only by HashiNet's admin or managers, and never twice.
+  - Verify identity counts the third fact.
+
+### B3 Cash in people's hands
+
+- **Schema:**
+  - `cash_handovers`: from (membership), to a membership or an account, amount, `got`, counted at
+    and by, and settled (`recover` or `written_off`) with by and at.
+  - `businesses.petty_limit_tsh`, default 20,000, set in Settings › General by the owner.
+  - Expenses with `paid = cash` carry who holds the cash, the receipt (per decision 1), and
+    approved by and at.
+- **Cash held** is derived across days:
+  - plus the cash sales a person recorded and the handovers they received (counted);
+  - less their cash refunds, the handovers they gave (counted) and the costs paid from their cash
+    (approved).
+  - Cash handed over but not yet counted is still the giver's, and can't be handed over twice.
+  - Today's `yourCashTsh` becomes this figure.
+- **Screens:**
+  - Today (operator) and "Your cash" (venue manager, per decision 2): Hand over, Pay a cost
+    (operator), Count it.
+  - Cash and loans' "Waiting for you to count", "Costs to approve" and short handovers, where the
+    owner chooses Recover or Write off. A write-off is a General cost paid from the giver's cash.
+- **Issues:** `cash_to_count` for the receiver, `cash_short` for the owner, `cost_to_approve` for
+  the owner or business manager.
+- **Tests:**
+  - Hand over more than is held: refused.
+  - A short count moves only what arrived.
+  - Recover keeps the short with the giver.
+  - Above the limit, the cost waits for approval.
+  - A seller sees only their own cash.
+
+### B4 Cash and loans, and statement checks
+
+- **Schema:**
+  - `money_moves`: kind, counterparty, account, amount, `on`, `booked_on`, note, and the loan a
+    repayment pays.
+  - `account_transfers`.
+  - `statement_checks`: account, statement day, the statement's balance, the books' balance,
+    cause (`charge` or `missing`) with a note, by and at.
+- **Screens:**
+  - Cash and loans: Cash today, Money added net, Loans owed and Runway; Where the cash is; Cash
+    flow; Movements today; Money added and taken out; Loans, with Record a repayment.
+  - Actions: Add money and Take money out (owner); Move between accounts (owner or accountant).
+  - Each account's page: balance, "checked to", movements with a running balance, and statement
+    checks.
+  - Check against statement and Record the cause. A charge becomes a cost from that account; money
+    in not recorded becomes "Money in found on a statement".
+- **Issues:** `statement_difference` until its cause is recorded.
+- **Tests:**
+  - A balance from the opening balance plus every movement.
+  - A transfer moves money without earning or spending it.
+  - Taking out more than the account holds is refused.
+  - A difference stays open until it is explained.
+
+### B5 Reports › Financial and closing months
+
+- **API:** `GET /api/books/financial?month=` returns, for the venues in view:
+  - Overview: Needs attention, profit or loss by month, where the money went, and Months.
+  - Profit and loss against the month before.
+  - Venue by venue, with business-wide costs apart.
+  - Cash flow, and Owns and owes, for the whole business only.
+  - The fee to date for the open month, from billing's fee rule.
+- **Months:** a new `month_closes` table. Close is the owner's or the accountant's; Reopen is the
+  owner's. A record dated in a closed month is booked today, "recorded late".
+- **Export for the bank:** the month's statements as a PDF through the existing PDF path
+  (`invoice-pdf.ts`'s renderer).
+- **Tests:**
+  - The prototype's October for Neema Hospitality, rebuilt from the seed: Net sales, Gross profit,
+    Operating profit, Finance and Net profit.
+  - A late record lands in the open month.
+  - A closed month's figures are unchanged by it.
+  - A manager can't close.
+  - Only the owner reopens.
+
+### Every slice
+
+- Seed the prototype's invented books for Neema Hospitality as each slice needs them: accounts,
+  TTCL fibre, Musa's allowance, the UPS, the CRDB loan, and the drawings.
+- `business-deletion.ts` deletes the slice's tables (the claims too). HashiNet's invoices and
+  payments stay, as ADR-0020 says.
+- The Audit log hides books actions from platform readers, and a test holds it.
+- Each slice adds its screens to `docs/design-docs/` (a new `business-books.md` design doc) and
+  its CHANGELOG entry. The ADRs the decisions above shape come with B1: the accountant widens
+  ADR-0011, and the books' records-not-totals rule becomes a new ADR.
+
+## Concrete Steps
+
+Per slice, from the repository root:
+
+```bash
+git switch -c books-b<n> main
+bun run db:migrate          # name the migration after the slice's tables
+bun run verify
+bun run test:integration
+```
+
+Expected result: verify passes, and the slice's new integration tests pass beside the existing
+300.
+
+## Validation And Acceptance
+
+- The prototype's checks are the reference: `prototypes/hearth-design/prototype/checks/`
+  `money-books`, `ways`, `review-fixes` and `finance-and-fields`. Each slice's screens do what
+  those check, against the API.
+- Screens are checked at 390 first (operators and managers work on a phone), then 1440.
+- Accepted live by walking "A day's money" with invented people on hashinet.app.
+
+## Idempotence And Recovery
+
+- Migrations are new files, and none is edited once applied.
+- The B1 backfill runs inside its migration. It reads `payment_ways` and creates accounts, so
+  running it twice is guarded by the new column already being set.
+- The seed adds the books only where none exist.
+- Nothing is deleted except by `business-deletion.ts` on a business's day.
+
+## Artifacts And Notes
+
+- The prototype: `prototypes/hearth-design/prototype/money.js` (records, `MAY`, the pages and
+  dialogs), and in `app.js` the `FINANCE`, `REPORTS` and `NAV` menus.
+- The AMENDMENTS of 8 December (Finance and Reports, cash controls, accounts and ways),
+  13 December (the review's fixes, months) and 14 December (categories, part payments).
+
+## Interfaces And Dependencies
+
+- The web reads everything through `@hashinet/types` (a new `books.ts`).
+- Totals come from the API (ADR-0003).
+- Copy says "mobile money", never the company.
+- Business days are counted in `Africa/Dar_es_Salaam`.
+- B2 depends on billing's invoices and payments. B5 depends on billing's fee rule. B3 depends on
+  decision 1 for storage.
