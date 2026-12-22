@@ -27,7 +27,7 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
   }, [a]);
   const crumb = (
     <div className="crumb">
-      <Link href="/billing">Payments</Link> /
+      <Link href="/billing">Billing</Link> /
     </div>
   );
   if (load.error) {

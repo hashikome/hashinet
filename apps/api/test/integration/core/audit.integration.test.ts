@@ -248,6 +248,7 @@ describe("every refusal, and who acted from where (ADR-0012)", () => {
       masked: true,
       signedInWith: null,
       session: null,
+      state: null,
     });
     const byName = (await neema.request("GET", "/api/audit?search=Asha")).body as AuditList;
     expect(byName.entries).toEqual([]);

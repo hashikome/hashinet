@@ -819,7 +819,11 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   width"): Finance holds Billing and Costs (HashiNet's own costs, recorded by the admin and managers); Audit
   log stands alone at the end of every menu; in a table only the name column wraps from 1400px; a
   leaving, deactivated or removed person is marked in one word.
-  - [ ] Built after the people's lifecycle, on `lifecycle-build`; `bun run verify`; reviewed at 390px first.
+  - [x] (2026-12-23) Built on `platform-finance`: `platform/costs` (`platform_costs`, `cost.read` and
+    `cost.add` for the admin and managers, `cost.add` in the Audit log); the menus in `lib/nav.ts`; the
+    1400px table rule and `.who-gone` in `hearth.css`; `TeamMember.state` and the audit actor's `state`.
+    `bun run verify`; 300 database tests; Costs, its dialog and the menus seen at 390 and 1440.
+  - [ ] Released; accepted live.
 - [ ] The business's books (prototype AMENDMENTS of 8 December: Financial, Cash and loans, Bills to pay,
   money accounts, statement checks, the accountant's role). In the prototype, approved with the rest on 18
   December 2026, and not yet planned: it needs its own ExecPlan section (schema, the accountant's role in

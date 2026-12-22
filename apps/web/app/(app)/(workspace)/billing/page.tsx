@@ -15,7 +15,7 @@ import { useVenues } from "@/lib/venues";
 /** HashiNet's own Payments for its staff; an owner's Billing for a business. */
 export default function BillingPage() {
   const { me } = useSession();
-  return me.active.scope === "platform" ? <Payments /> : <OwnerBilling />;
+  return me.active.scope === "platform" ? <PlatformBilling /> : <OwnerBilling />;
 }
 
 /**
@@ -116,7 +116,7 @@ function periods(by: By, months: string[]): [string, string, string][] {
  * with what was paid and what is due. A row opens that business's bill, where Record payment and
  * Remind are: a row that opens a page holds no buttons.
  */
-function Payments() {
+function PlatformBilling() {
   const [by, setBy] = useState<By>("Month");
   // Null until the reader picks: the API answers with the month in progress.
   const [range, setRange] = useState<[string, string] | null>(null);
@@ -173,10 +173,7 @@ function Payments() {
   };
   return (
     <>
-      <Head
-        title="Payments"
-        sub={`${label}${label ? " · " : ""}What each business owes HashiNet`}
-      />
+      <Head title="Billing" sub={`${label}${label ? " · " : ""}What each business owes HashiNet`} />
       {load.error ? <LoadFailed error={load.error} retry={load.reload} /> : null}
       {t ? (
         <Figs

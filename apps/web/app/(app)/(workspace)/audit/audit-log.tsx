@@ -12,7 +12,16 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icons";
 import { Button, Head } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { changeRows, didOf, KIND_ICON, KIND_LABEL, refusedOf, targetOf, whoOf } from "@/lib/audit";
+import {
+  changeRows,
+  didOf,
+  goneOf,
+  KIND_ICON,
+  KIND_LABEL,
+  refusedOf,
+  targetOf,
+  whoOf,
+} from "@/lib/audit";
 import { clock, longDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { ROLE_NAME } from "@/lib/nav";
@@ -349,7 +358,8 @@ function Row({
           <Icon name={refused || failed ? "close" : KIND_ICON[kind]} size={15} />
         </span>
         <span className="au-s">
-          <b>{whoOf(e)}</b> {didOf(e)}
+          <b>{whoOf(e)}</b>
+          {goneOf(e) ? <span className="who-gone">{goneOf(e)}</span> : null} {didOf(e)}
           {refused ? <span className="au-denied"> · denied</span> : null}
           <span className="au-target">
             {" · "}

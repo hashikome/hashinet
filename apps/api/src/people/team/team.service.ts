@@ -98,7 +98,7 @@ export class TeamService {
               }),
         },
         include: {
-          user: { select: { name: true, email: true } },
+          user: { select: { name: true, email: true, state: true } },
           venues: { select: { venueId: true } },
         },
         orderBy: { createdAt: "asc" },
@@ -116,6 +116,7 @@ export class TeamService {
           venueIds: venues,
           joinedAt: m.createdAt.toISOString(),
           lastUsedAt: m.lastUsedAt?.toISOString() ?? null,
+          state: m.user.state,
           manageable:
             m.id !== staff.membershipId && outranks(staff.role, m.role) && reaches(staff, venues),
         };

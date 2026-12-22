@@ -1,4 +1,4 @@
-import type { MembershipRole } from "./people.ts";
+import type { MembershipRole, PersonState } from "./people.ts";
 
 /** ISO 8601 timestamp in UTC. */
 export type Timestamp = string;
@@ -91,6 +91,7 @@ export const AUDIT_ACTIONS = [
   "billing.remind",
   "billing.invoice.void",
   "billing.credit_note.create",
+  "cost.add",
   "brand.update",
   "brand.reset",
   "brand.image.upload",
@@ -119,7 +120,7 @@ export const AUDIT_KINDS = {
   signin: ["auth.", "session."],
   security: ["authenticator.", "passkey.", "password.", "account."],
   people: ["membership.", "invitation.", "team.", "profile."],
-  sales: ["voucher.", "sale.", "payment", "billing.", "customer."],
+  sales: ["voucher.", "sale.", "payment", "billing.", "customer.", "cost."],
   packages: ["package."],
   routers: ["router.", "device."],
   venues: ["venue.", "portal.", "brand.", "business.profile", "business.logo"],
@@ -159,6 +160,8 @@ export interface AuditEntry {
     masked: boolean;
     signedInWith: "password" | "authenticator" | "passkey" | null;
     session: string | null;
+    /** Where their account stands, so one no longer here is marked; null when masked. */
+    state: PersonState | null;
   } | null;
   action: AuditAction | DeniedAction;
   category: AuditCategory;

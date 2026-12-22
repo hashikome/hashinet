@@ -16,7 +16,7 @@ import {
   Table,
 } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { didOf, targetOf, whoOf } from "@/lib/audit";
+import { didOf, goneOf, targetOf, whoOf } from "@/lib/audit";
 import { clock, dayName, when } from "@/lib/dates";
 import { issueTitle } from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -168,7 +168,8 @@ export function PlatformOverviewPage() {
                 <li className="au-row" key={e.id}>
                   <Link className="au-line" href={`/audit/${e.id}`}>
                     <span className="au-s">
-                      <b>{whoOf(e)}</b> {didOf(e)}
+                      <b>{whoOf(e)}</b>
+                      {goneOf(e) ? <span className="who-gone">{goneOf(e)}</span> : null} {didOf(e)}
                       <span className="au-target"> · {targetOf(e)}</span>
                     </span>
                     <time className="au-t">{when(e.createdAt)}</time>

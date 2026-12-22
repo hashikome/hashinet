@@ -140,6 +140,8 @@ export interface TeamMember {
   joinedAt: Timestamp;
   /** When they last worked in this workspace; null if never yet. */
   lastUsedAt: Timestamp | null;
+  /** Leaving or deactivated people keep their role until their account is deleted. */
+  state: PersonState;
   /** Whether the reader may change their role or remove them (by rank, ADR-0011, 6). */
   manageable: boolean;
 }

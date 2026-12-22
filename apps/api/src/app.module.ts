@@ -22,6 +22,7 @@ import { TeamModule } from "./people/team/team.module.js";
 import { BillingModule } from "./platform/billing/billing.module.js";
 import { BusinessLifecycleModule } from "./platform/businesses/business-lifecycle.module.js";
 import { BusinessesModule } from "./platform/businesses/businesses.module.js";
+import { CostsModule } from "./platform/costs/costs.module.js";
 import { IssuesModule } from "./platform/issues/issues.module.js";
 import { OnboardingModule } from "./platform/onboarding/onboarding.module.js";
 import { MobileMoneyModule } from "./sales/payments/mobile-money.module.js";
@@ -62,6 +63,7 @@ export function appModule(
       AccountsModule,
       LifecycleModule,
       BusinessLifecycleModule,
+      CostsModule,
       RoutersModule,
       RadiusModule,
       VenuesModule,

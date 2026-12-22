@@ -125,6 +125,48 @@ async function businessMember(
 await platformMember("asha@example.com", "Asha Komba", "manager");
 await platformMember("hamisi@example.com", "Hamisi Juma", "operator");
 
+// What running HashiNet cost (the prototype's), recorded by Paul and Asha. Invented.
+if ((await db.platformCost.count()) === 0) {
+  const byEmail = async (email: string) =>
+    (
+      await db.membership.findFirstOrThrow({
+        where: { scope: "platform", user: { email } },
+        select: { id: true },
+      })
+    ).id;
+  const paul = await byEmail("paul@example.com");
+  const asha = await byEmail("asha@example.com");
+  const cost = (
+    on: string,
+    kind: "hosting" | "sms" | "mobile_money_charges" | "email_delivery",
+    what: string,
+    amountTsh: number,
+    recordedById: string,
+  ) => ({ occurredOn: new Date(`${on}T00:00:00Z`), kind, what, amountTsh, recordedById });
+  await db.platformCost.createMany({
+    data: [
+      cost("2026-09-30", "hosting", "Server and database, September", 210_000, paul),
+      cost("2026-09-30", "sms", "Texts sent for businesses' credits, September", 64_000, asha),
+      cost("2026-10-31", "hosting", "Server and database, October", 210_000, paul),
+      cost("2026-10-31", "sms", "Texts sent for businesses' credits, October", 71_500, asha),
+      cost(
+        "2026-10-31",
+        "mobile_money_charges",
+        "Charges on online sales and payouts, October",
+        38_200,
+        asha,
+      ),
+      cost(
+        "2026-11-01",
+        "email_delivery",
+        "Invoices, invitations and sign-in emails, October",
+        46_000,
+        paul,
+      ),
+    ],
+  });
+}
+
 const neema = await business(
   "Neema Hospitality",
   "Mwanza",

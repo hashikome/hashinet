@@ -412,6 +412,7 @@ model Membership {
   creditNotes      CreditNote[]
   paymentWays      PaymentWay[]
   accessChanges    ServiceAccessChange[]
+  costs            PlatformCost[]
   venueSites       VenueSite[]
 
   @@unique([userId, scope, businessId])
@@ -1633,4 +1634,34 @@ model SiteSlot {
 
   @@index([venueId])
   @@map("site_slots")
+}
+
+/// What a cost of running HashiNet was, as the platform's Costs groups them.
+enum PlatformCostKind {
+  hosting
+  sms
+  mobile_money_charges
+  email_delivery
+  routers_in_stock
+  other
+
+  @@map("platform_cost_kind")
+}
+
+/// What running HashiNet costs (the platform's Finance, Costs), recorded by its admin and managers and
+/// kept apart from every business's books (workspace business-money.md, 9). Recorded, never changed.
+model PlatformCost {
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// The business day it was paid, YYYY-MM-DD.
+  occurredOn   DateTime         @map("occurred_on") @db.Date
+  kind         PlatformCostKind
+  what         String           @db.VarChar(160)
+  amountTsh    Int              @map("amount_tsh")
+  recordedById String?          @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  recordedBy Membership? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([occurredOn])
+  @@map("platform_costs")
 }

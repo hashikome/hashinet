@@ -662,3 +662,32 @@ export interface VenueOnboarding {
   /** The open package or setup issue, for HashiNet's team; null for a business. */
   issueId: string | null;
 }
+
+/** What a cost of running HashiNet was. */
+export const PLATFORM_COST_KINDS = [
+  "hosting",
+  "sms",
+  "mobile_money_charges",
+  "email_delivery",
+  "routers_in_stock",
+  "other",
+] as const;
+export type PlatformCostKind = (typeof PLATFORM_COST_KINDS)[number];
+
+/** A cost of running HashiNet (the platform's Finance, Costs), kept apart from every business's books. */
+export interface PlatformCost {
+  id: string;
+  /** The business day it was paid, YYYY-MM-DD. */
+  on: string;
+  kind: PlatformCostKind;
+  what: string;
+  amountTsh: number;
+  /** Who recorded it; null once their role is gone. */
+  recordedBy: string | null;
+}
+
+/** `GET /api/costs`: newest first, with their total. */
+export interface PlatformCostList {
+  costs: PlatformCost[];
+  totalTsh: number;
+}

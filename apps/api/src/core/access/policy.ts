@@ -83,6 +83,9 @@ const POLICY = {
   // Recording what came in and reminding an owner are HashiNet's admin's and managers' (ADR-0014, 4).
   // Every business's bills together: the platform's Payments.
   "billing.overview": PLATFORM_STAFF,
+  // What running HashiNet costs: its admin and managers keep it; operators don't see it.
+  "cost.read": PLATFORM_STAFF,
+  "cost.add": PLATFORM_STAFF,
   "billing.record": PLATFORM_STAFF,
   "billing.remind": PLATFORM_STAFF,
   // Correcting an issued invoice, by voiding it or with a credit note: the admin and managers,

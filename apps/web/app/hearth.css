@@ -3548,6 +3548,30 @@ td.act {
     white-space: nowrap;
     padding-left: 32px;
   }
+  table.stack td .row-actions,
+  table.stack td.act .actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+/* From 1400px every table has the room: only the column holding the subject's name wraps (the first, or
+   whichever holds a name); an email, a role, a date, a status or an amount stays on one line. A cell of
+   running text says so with `.wrap`. Narrower, the many-column tables wrap their values again. */
+@media (min-width: 1400px) {
+  table.stack th:not(:first-child),
+  table.stack td:not(:first-child):not(.wrap):not(:has(.name)) {
+    white-space: nowrap;
+  }
+  table.stack td .copy-text {
+    overflow-wrap: normal;
+  }
+}
+/* Someone no longer here, marked in one word after their name. */
+.who-gone {
+  color: var(--muted-fg);
+  font-weight: 600;
+  font-size: 12.5px;
+  margin-left: 6px;
 }
 @media (max-width: 900px) {
   table.stack td.act {

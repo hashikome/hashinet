@@ -7,6 +7,7 @@ import {
   type DeniedAction,
   type MembershipRole,
   type MembershipScope,
+  type PersonState,
 } from "@hashinet/types";
 import { Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
@@ -119,7 +120,7 @@ export class AuditController {
     const rows = await this.db.auditLog.findMany({
       where,
       include: {
-        actorMembership: { include: { user: { select: { name: true } } } },
+        actorMembership: { include: { user: { select: { name: true, state: true } } } },
         business: { select: { id: true, name: true } },
       },
       orderBy: { id: "desc" },
@@ -257,7 +258,11 @@ export class AuditController {
 function actorOf(
   principal: Principal,
   row: { sessionId: string | null; signedInWith: SignInMethod | null },
-  membership: { scope: MembershipScope; role: MembershipRole; user: { name: string } },
+  membership: {
+    scope: MembershipScope;
+    role: MembershipRole;
+    user: { name: string; state: PersonState };
+  },
 ): NonNullable<AuditEntry["actor"]> {
   const masked = principal.scope === "business" && membership.scope === "platform";
   return {
@@ -266,6 +271,7 @@ function actorOf(
     masked,
     signedInWith: masked ? null : row.signedInWith,
     session: masked ? null : row.sessionId,
+    state: masked ? null : membership.user.state,
   };
 }
 

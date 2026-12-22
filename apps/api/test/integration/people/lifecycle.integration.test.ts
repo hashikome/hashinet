@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AccountList, LeavingState } from "@hashinet/types";
+import type { AccountList, AuditList, LeavingState, TeamList } from "@hashinet/types";
 import { businessDayOf, longDay } from "../../../src/core/time/business-day.js";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
@@ -188,6 +188,34 @@ describe("deactivating an account", () => {
       mayBeSignedOut: false,
     });
     expect(within(row?.deletesAt ? new Date(row.deletesAt) : null, 30 * DAY)).toBe(true);
+    // Until then he keeps his role, and his business and the log mark him in one word.
+    await t.db.auditLog.create({
+      data: {
+        actorMembershipId: musa.membershipId,
+        businessId: await testBusinessId(t.db),
+        action: "package.update",
+        category: "change",
+        targetType: "package",
+        outcome: "success",
+      },
+    });
+    const log = (await admin.request("GET", "/api/audit")).body as AuditList;
+    expect(log.entries.find((e) => e.action === "package.update")?.actor?.state).toBe(
+      "deactivated",
+    );
+    await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+      businessId: await testBusinessId(t.db),
+    });
+    const owner = browser(api);
+    await enrollAuthenticatorFor(api, owner, "neema@example.com");
+    const team = (await owner.request("GET", "/api/team")).body as TeamList;
+    expect(team.members.map((m) => [m.name, m.state])).toEqual([
+      ["Musa", "deactivated"],
+      ["Neema", "active"],
+    ]);
 
     expect((await admin.request("POST", `${path}/reactivate`)).status).toBe(204);
     expect((await signIn(api, browser(api), "musa@example.com")).status).toBe(200);
@@ -458,7 +486,7 @@ describe("the deletion job", () => {
         category: "change",
         actorUserId: musa.id,
         actorMembershipId: musa.membershipId,
-        targetType: "voucher",
+        targetType: "package",
         targetId: "v1",
         outcome: "success",
       },

@@ -74,6 +74,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "billing.remind": "Reminded an owner what is owed",
   "billing.invoice.void": "Voided an invoice",
   "billing.credit_note.create": "Issued a credit note",
+  "cost.add": "Added a cost",
   "brand.update": "Changed a venue's captive portal",
   "brand.reset": "Restored a venue's captive portal",
   "brand.image.upload": "Uploaded a venue's logo",
@@ -145,6 +146,8 @@ export const KIND_ICON: Record<AuditKind, IconName> = {
 const TRIED: Record<string, string> = {
   account: "change their sign-in",
   route: "do something no role may",
+  "cost.read": "see what running HashiNet costs",
+  "cost.add": "add a cost",
   "venue.read": "open a venue",
   "venue.list": "list the venues",
   "venue.site.manage": "change a venue's free sites",
@@ -222,6 +225,14 @@ export const didOf = (e: AuditEntry): string => {
 /** Who did it, as the reader may see them. */
 export const whoOf = (e: AuditEntry): string =>
   e.actor === null ? "HashiNet" : e.actor.masked ? "HashiNet's team" : (e.actor.name ?? "Someone");
+
+/** One word for someone no longer here, after their name; null for everyone else. */
+export const goneOf = (e: AuditEntry): string | null =>
+  e.actor?.state === "deactivated"
+    ? "Deactivated"
+    : e.actor?.state === "removed"
+      ? "Removed"
+      : null;
 
 /** Each field that changed, its before and after; an id means nothing to a reader. */
 export const changeRows = (e: AuditEntry): [string, string, string][] => {

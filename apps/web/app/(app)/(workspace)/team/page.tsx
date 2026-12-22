@@ -138,6 +138,11 @@ export default function TeamPage() {
                   cells: [
                     <div key="n">
                       <div className="name">{m.name}</div>
+                      {m.state === "leaving" || m.state === "deactivated" ? (
+                        <div className="sub">
+                          {m.state === "leaving" ? "Leaving" : "Deactivated"}
+                        </div>
+                      ) : null}
                       <div className="sub">
                         <CopyText text={m.email} />
                       </div>

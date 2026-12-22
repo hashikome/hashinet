@@ -53,10 +53,18 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
         ...(sales ? [{ href: "/analytics/sales", label: "Sales" }] : []),
       ]
     : [];
+  // The Audit log stands alone at the end of every menu that has it, never inside a section.
+  const audit: NavLink[] = can("audit.read")
+    ? [{ href: "/audit", label: "Audit log", icon: "audit" }]
+    : [];
   const issues: NavLink[] = can("issue.read")
     ? [{ href: "/issues", label: "Issues", icon: "issues" }]
     : [];
   if (me.active.scope === "platform") {
+    const finance = [
+      ...(can("billing.overview") ? [{ href: "/billing", label: "Billing" }] : []),
+      ...(can("cost.read") ? [{ href: "/costs", label: "Costs" }] : []),
+    ];
     const manage = can("business.read")
       ? [
           { href: "/businesses", label: "Businesses" },
@@ -65,9 +73,6 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
         ]
       : [];
     // Operators have a short list with no groups: sections would only add clicks.
-    // HashiNet's own Payments: what businesses owe it.
-    if (can("billing.overview"))
-      issues.push({ href: "/billing", label: "Payments", icon: "payments" });
     if (!can("team.read")) {
       const icons: Record<string, IconName> = {
         "/businesses": "businesses",
@@ -85,6 +90,8 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
         ? [{ href: "/overview", label: "Overview", icon: "overview" as const }]
         : []),
       ...issues,
+      // Finance: what businesses owe HashiNet, and what running HashiNet costs.
+      ...(finance.length ? [{ label: "Finance", icon: "payments" as const, links: finance }] : []),
       ...(analytics.length
         ? [{ label: "Analytics", icon: "analytics" as const, links: analytics }]
         : []),
@@ -95,7 +102,6 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
         links: [
           { href: "/team", label: "Team" },
           ...(can("account.read") ? [{ href: "/accounts", label: "Accounts" }] : []),
-          ...(can("audit.read") ? [{ href: "/audit", label: "Audit log" }] : []),
         ],
       },
       ...(can("fees.read")
@@ -112,6 +118,7 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
             },
           ]
         : []),
+      ...audit,
     ];
   }
   const top: NavLink[] = [{ href: "/overview", label: "Overview", icon: "overview" }];
@@ -134,7 +141,6 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
   const business = [
     // A business's members are its People; Team is HashiNet's own staff (workspace naming).
     ...(can("team.read") ? [{ href: "/team", label: "People" }] : []),
-    ...(can("audit.read") ? [{ href: "/audit", label: "Audit log" }] : []),
   ];
   if (business.length) entries.push({ label: "Business", icon: "team", links: business });
   const settings = [
@@ -144,5 +150,5 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
     ...(can("brand.update") ? [{ href: "/settings/portal", label: "Captive portal" }] : []),
   ];
   if (settings.length) entries.push({ label: "Settings", icon: "settings", links: settings });
-  return entries;
+  return [...entries, ...audit];
 }

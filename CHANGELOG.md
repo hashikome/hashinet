@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The platform's Finance: Billing (what businesses owe HashiNet, formerly Payments) and Costs, what running
+  HashiNet costs (hosting, texts, payment charges, email), which its admin and managers record and nobody
+  edits. The Audit log stands on its own at the end of every menu. From 1400px a table wraps only the
+  column holding a name, and a row's actions stay on one line. Someone leaving or deactivated is marked in
+  one word under their name on People, and a deactivated or removed person after their name in the Audit
+  log.
 - A venue a business added waits 30 days for its router: its owners are emailed on day 23, and on day 30 it
   is removed (its unpaid invoices void), never sooner than a week after the reminder, unless its setup is
   scheduled or anything on it was paid or credited. Its setup page says the day. The business's first
