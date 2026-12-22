@@ -682,7 +682,7 @@ export interface PlatformCost {
   kind: PlatformCostKind;
   what: string;
   amountTsh: number;
-  /** Who recorded it; null once their role is gone. */
+  /** Who recorded it; null only if their role's record is gone. */
   recordedBy: string | null;
 }
 

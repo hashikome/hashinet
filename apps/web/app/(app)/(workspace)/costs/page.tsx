@@ -14,7 +14,7 @@ import { useSubmit } from "@/lib/submit";
 const KIND_NAME: Record<PlatformCostKind, string> = {
   hosting: "Hosting",
   sms: "SMS",
-  mobile_money_charges: "Mobile-money charges",
+  mobile_money_charges: "Mobile money charges",
   email_delivery: "Email delivery",
   routers_in_stock: "Routers held in stock",
   other: "Other",
@@ -61,7 +61,7 @@ export default function CostsPage() {
                     {c.what}
                   </div>,
                   KIND_NAME[c.kind],
-                  c.recordedBy ?? <span className="muted">No longer on the team</span>,
+                  c.recordedBy ?? "—",
                   tsh(c.amountTsh),
                 ],
               }))}

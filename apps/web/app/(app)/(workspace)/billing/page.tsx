@@ -12,7 +12,7 @@ import { tsh } from "@/lib/money";
 import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 
-/** HashiNet's own Payments for its staff; an owner's Billing for a business. */
+/** Billing: what every business owes HashiNet for its staff; an owner's bill for a business. */
 export default function BillingPage() {
   const { me } = useSession();
   return me.active.scope === "platform" ? <PlatformBilling /> : <OwnerBilling />;
@@ -112,7 +112,7 @@ function periods(by: By, months: string[]): [string, string, string][] {
 }
 
 /**
- * Payments (prototype `billing`): every business's bill for a month, a quarter, a year or a range,
+ * Billing (prototype `billing`): every business's bill for a month, a quarter, a year or a range,
  * with what was paid and what is due. A row opens that business's bill, where Record payment and
  * Remind are: a row that opens a page holds no buttons.
  */

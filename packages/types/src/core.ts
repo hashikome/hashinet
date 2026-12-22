@@ -160,7 +160,7 @@ export interface AuditEntry {
     masked: boolean;
     signedInWith: "password" | "authenticator" | "passkey" | null;
     session: string | null;
-    /** Where their account stands, so one no longer here is marked; null when masked. */
+    /** Removed when their role here is gone, otherwise where their account stands; null when masked. */
     state: PersonState | null;
   } | null;
   action: AuditAction | DeniedAction;

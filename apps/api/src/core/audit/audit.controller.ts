@@ -261,6 +261,7 @@ function actorOf(
   membership: {
     scope: MembershipScope;
     role: MembershipRole;
+    status: "active" | "removed";
     user: { name: string; state: PersonState };
   },
 ): NonNullable<AuditEntry["actor"]> {
@@ -271,7 +272,8 @@ function actorOf(
     masked,
     signedInWith: masked ? null : row.signedInWith,
     session: masked ? null : row.sessionId,
-    state: masked ? null : membership.user.state,
+    // Their role here first: removed from this workspace reads Removed whatever they do elsewhere.
+    state: masked ? null : membership.status === "removed" ? "removed" : membership.user.state,
   };
 }
 

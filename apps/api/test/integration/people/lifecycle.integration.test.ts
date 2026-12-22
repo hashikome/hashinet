@@ -138,6 +138,50 @@ describe("leaving HashiNet", () => {
   });
 });
 
+describe("the Audit log's mark", () => {
+  test("someone removed from this business reads Removed here, though they still work elsewhere", async () => {
+    const zuhura = await testBusinessId(t.db, "Zuhura Café");
+    const bahari = await testBusinessId(t.db, "Bahari");
+    await businessMember(t.db, {
+      email: "neema@example.com",
+      name: "Neema",
+      role: "owner",
+      businessId: zuhura,
+    });
+    const owner = await confirmed("neema@example.com");
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "business_manager",
+      businessId: zuhura,
+    });
+    await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "business_manager",
+      businessId: bahari,
+    });
+    await t.db.auditLog.create({
+      data: {
+        actorMembershipId: musa.membershipId,
+        businessId: zuhura,
+        action: "package.update",
+        category: "change",
+        targetType: "package",
+        outcome: "success",
+      },
+    });
+    const mark = async () =>
+      ((await owner.request("GET", "/api/audit")).body as AuditList).entries.find(
+        (e) => e.action === "package.update",
+      )?.actor?.state;
+    expect(await mark()).toBe("active");
+    expect((await owner.request("DELETE", `/api/team/${musa.membershipId}`)).status).toBe(200);
+    expect((await userOf("musa@example.com")).state).toBe("active");
+    expect(await mark()).toBe("removed");
+  });
+});
+
 describe("deactivating an account", () => {
   test("only the admin, with a reason and Confirm it's you; signed out and refused; reactivated as they were", async () => {
     await platformMember(t.db, { email: "admin@example.com", name: "Paul" });
