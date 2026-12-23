@@ -106,6 +106,11 @@ export class BusinessDeletion {
     // Its books: cash handovers, expenses (their payments with them; the receipt photos go with the next
     // sweep) and its "I've paid" claims, then the accounts its ways landed in, once nothing names them.
     // HashiNet's invoices and payments are kept.
+    // Statement checks name the costs and moves their causes made; a repayment names its loan.
+    await tx.statementCheck.deleteMany({ where: { businessId } });
+    await tx.moneyMove.deleteMany({ where: { businessId, loanId: { not: null } } });
+    await tx.moneyMove.deleteMany({ where: { businessId } });
+    await tx.accountTransfer.deleteMany({ where: { businessId } });
     await tx.cashHandover.deleteMany({ where: { businessId } });
     await tx.expense.deleteMany({ where: { businessId } });
     await tx.billClaim.deleteMany({ where: { businessId } });

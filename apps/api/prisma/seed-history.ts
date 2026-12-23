@@ -145,3 +145,49 @@ async function voucherEachSale(db: PrismaClient, now: Date): Promise<void> {
     UPDATE payments p SET voucher_id = v.id FROM vouchers v
     WHERE p.provider_reference LIKE 'SEED-%' AND p.voucher_id IS NULL AND v.code = ${code}`;
 }
+
+/**
+ * The history in the books, as a business's would be: each mobile money sale landed in the account its
+ * venue's way to be paid lands in, each cash sale was taken by the venue's seller (`sellers`, by venue),
+ * and each day's cash was banked into the bank account that evening, counted in full. So only today's
+ * cash is still in people's hands. Safe to run again.
+ */
+export async function bookEachSale(
+  db: PrismaClient,
+  businessId: string,
+  sellers: Record<string, string>,
+  now = new Date(),
+): Promise<void> {
+  await db.$executeRaw`
+    UPDATE payments p SET account_id = w.account_id
+    FROM venues v
+    JOIN businesses b ON b.id = v.business_id
+    JOIN payment_ways w ON w.id = COALESCE(v.payment_way_id, b.default_payment_way_id)
+    WHERE p.venue_id = v.id AND v.business_id = ${businessId}::uuid
+      AND p.provider_reference LIKE 'SEED-%' AND p.provider = 'mobile_money' AND p.account_id IS NULL`;
+  for (const [venueId, sellerId] of Object.entries(sellers)) {
+    await db.$executeRaw`
+      UPDATE payments SET recorded_by_id = ${sellerId}::uuid
+      WHERE venue_id = ${venueId}::uuid AND provider_reference LIKE 'SEED-%'
+        AND provider = 'cash' AND recorded_by_id IS NULL`;
+  }
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam" }).format(now);
+  const banked = await db.cashHandover.count({
+    where: { businessId, on: { lt: new Date(`${today}T00:00:00Z`) } },
+  });
+  if (banked > 0) return;
+  const bank = await db.moneyAccount.findFirst({ where: { businessId, kind: "bank_account" } });
+  if (!bank) throw new Error("The seed's business has no bank account to bank its cash in.");
+  // One handover a seller a day, at 20:30 in Dar es Salaam (17:30 UTC), for the day's cash.
+  await db.$executeRaw`
+    INSERT INTO cash_handovers (business_id, from_id, account_id, amount_tsh, got_tsh, counted_at, "on", created_at)
+    SELECT ${businessId}::uuid, p.recorded_by_id, ${bank.id}::uuid, SUM(p.amount_tsh)::int, SUM(p.amount_tsh)::int,
+           d + interval '17 hours 30 minutes', d, d + interval '17 hours 30 minutes'
+    FROM payments p
+    JOIN venues v ON v.id = p.venue_id
+    CROSS JOIN LATERAL (SELECT (p.paid_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date AS d) day
+    WHERE v.business_id = ${businessId}::uuid AND p.provider_reference LIKE 'SEED-%'
+      AND p.provider = 'cash' AND p.status = 'paid' AND p.recorded_by_id IS NOT NULL
+      AND day.d < ${today}::date
+    GROUP BY p.recorded_by_id, d`;
+}

@@ -27,6 +27,7 @@ export const KIND_NAME: Record<IssueKind, string> = {
   cash_to_count: "Cash",
   cash_short: "Cash",
   cost_to_approve: "Cash",
+  statement_difference: "Statement",
 };
 
 /** The kinds nobody claims or hands on: whoever sees one is who it is for. */
@@ -36,6 +37,7 @@ export const FOR_READER: IssueKind[] = [
   "cash_to_count",
   "cash_short",
   "cost_to_approve",
+  "statement_difference",
 ];
 
 /** The plans as an owner and the team read them (ADR-0013, 2): each one goes a step further. */
@@ -129,11 +131,24 @@ export function issueTitle(i: IssueRecord): string {
         ? `${c.from} asks to pay ${tsh(c.amountTsh)} from their cash`
         : `${whose(c.from, "cost")} was approved`;
     }
+    case "statement_difference": {
+      const t = i.statement;
+      if (t === null)
+        return open ? "A statement difference" : "A statement difference was explained";
+      const difference = tsh(t.statementTsh - t.booksTsh);
+      return open
+        ? `${difference} difference on ${t.account}`
+        : `The ${difference} difference on ${t.account} was explained`;
+    }
   }
 }
 
-/** What a cash issue asks, under its title (prototype `moneyIssues`). */
+/** What a cash or statement issue asks, under its title (prototype `moneyIssues`). */
 export function cashText(i: IssueRecord): string | null {
+  const t = i.statement;
+  if (i.kind === "statement_difference" && t !== null) {
+    return `Its statement to ${shortDate(calendarDay(t.statementOn))} says ${tsh(t.statementTsh)}; HashiNet had ${tsh(t.booksTsh)}. Record what caused it.`;
+  }
   const c = i.cash;
   if (c === null) return null;
   if (i.kind === "cash_to_count") return "Count it and confirm: until you do, it is still theirs.";
@@ -182,6 +197,7 @@ export function issuePill(i: IssueRecord): [string, PillKind] {
   if (i.kind === "cash_to_count") return ["To count", "wait"];
   if (i.kind === "cash_short") return ["Short", "bad"];
   if (i.kind === "cost_to_approve") return ["To approve", "wait"];
+  if (i.kind === "statement_difference") return ["To explain", "bad"];
   if (i.kind === "router_setup") return ["Setup failed", "bad"];
   return i.kind === "router_offline" ? ["Offline", "bad"] : ["Waiting", "wait"];
 }
@@ -218,6 +234,7 @@ export function eventText(e: Event): string {
           recovering: "To be recovered from whoever handed it; the issue closed",
           written_off: "Written off as lost; the issue closed",
           approved: "The cost was approved; the issue closed",
+          explained: "Its cause was recorded; the issue closed",
         }[String(d.reason)] ?? "Resolved"
       );
     case "step":

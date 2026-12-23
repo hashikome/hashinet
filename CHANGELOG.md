@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Cash and loans (B4). Each account's balance is worked out from its opening balance and everything
+  that moved through it: mobile money sales, refunds, expenses and bills paid, HashiNet's invoices, cash
+  paid in, money added and taken out, and transfers. Cash and loans shows the cash today, money added
+  net, loans owed and the runway; where the cash is, account by account and person by person; the cash
+  flow this month and since the books began; money added and taken out; and loans with their
+  repayments. The owner adds money (own money or a loan) and takes it out (drawings or a repayment); the
+  owner or the accountant moves money between accounts and checks an account against its statement. A
+  difference is an issue until its cause is recorded: charges become a cost, money in not recorded is
+  found money, or a missing record is said in words. Each account has its page with its movements and
+  running balance, and Accounts shows each one's balance today.
 - Cash in people's hands (B3). Cash stays with whoever took it, across days, until they hand it over and
   the one who takes it counts it, or it is paid into an account. A count found short stays with whoever
   handed it over until the owner recovers it or writes it off. Whoever holds cash pays a small cost from

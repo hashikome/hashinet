@@ -24,6 +24,10 @@ export interface MoneyAccount {
   openingOn: string;
   /** The labels of the ways to be paid that land in it. */
   waysLanding: string[];
+  /** Its balance at the end of today, from its opening balance and every movement since. */
+  balanceTsh: number;
+  /** The last statement day it agrees with, or was explained to, YYYY-MM-DD; null until checked. */
+  checkedTo: string | null;
 }
 
 /** `GET /api/money-accounts`: a business's accounts, oldest first. */
@@ -210,4 +214,98 @@ export interface CashView {
 /** `POST /api/cash/receipts`: the stored photo, to name in the cost. */
 export interface ReceiptUpload {
   receiptKey: string;
+}
+
+/** Money added or taken out that isn't a sale or a cost. */
+export const MONEY_MOVE_KINDS = ["capital", "loan", "found", "drawings", "repayment"] as const;
+export type MoneyMoveKind = (typeof MONEY_MOVE_KINDS)[number];
+
+/** A month's cash, counted on the day money moved (prototype `cashFlowOf`). */
+export interface CashFlowFigures {
+  /** Sales taken, less refunds. */
+  salesTsh: number;
+  /** Trading costs paid out. */
+  costsTsh: number;
+  /** Routers and equipment paid for. */
+  investedTsh: number;
+  /** Money added, less money taken out. */
+  addedTsh: number;
+  /** All of it: what the business's cash changed by. */
+  changeTsh: number;
+}
+
+/** A line of Money added and taken out: a move, or an expense the owner paid with their own money. */
+export interface MoneyAdded {
+  id: string;
+  /** YYYY-MM-DD. */
+  on: string;
+  kind: MoneyMoveKind | "own_money";
+  /** How it reads: "Loan received", "Own money put in". */
+  what: string;
+  who: string;
+  note: string | null;
+  /** In positive, out negative. */
+  amountTsh: number;
+}
+
+export interface Loan {
+  id: string;
+  lender: string;
+  note: string | null;
+  /** The day it was received, YYYY-MM-DD. */
+  on: string;
+  amountTsh: number;
+  repaidTsh: number;
+  owedTsh: number;
+}
+
+/** `GET /api/money`: Cash and loans for whoever reads the whole business's accounts. */
+export interface MoneyView {
+  accounts: MoneyAccount[];
+  inAccountsTsh: number;
+  /** Cash in people's hands. */
+  inHandsTsh: number;
+  /** Own money put in, less drawings. */
+  addedNetTsh: number;
+  loansOwedTsh: number;
+  /** Trading costs paid a month, on average over the last whole months (`burnMonths`, YYYY-MM). */
+  burnTsh: number;
+  burnMonths: string[];
+  /** Null while sales cover costs over those months; else the whole months the cash lasts. */
+  runwayMonths: number | null;
+  /** This month so far (`month`, YYYY-MM), and since the books began (`since`, YYYY-MM). */
+  month: string;
+  cashFlow: CashFlowFigures;
+  since: string;
+  cashFlowSince: CashFlowFigures;
+  added: MoneyAdded[];
+  loans: Loan[];
+  canMove: boolean;
+  canTransfer: boolean;
+  canCheck: boolean;
+}
+
+/** A statement check on an account's page: the statement against the books, and what caused a difference. */
+export interface StatementCheckRecord {
+  id: string;
+  /** YYYY-MM-DD. */
+  statementOn: string;
+  statementTsh: number;
+  booksTsh: number;
+  /** The statement less the books: positive when the statement has more. */
+  differenceTsh: number;
+  /** How it was explained, as it reads; null while a difference waits. */
+  cause: string | null;
+  by: string | null;
+  /** When it was checked, ISO. */
+  at: string;
+}
+
+/** `GET /api/money/accounts/:id`: an account, its movements with the running balance, and its checks. */
+export interface MoneyAccountPage {
+  account: MoneyAccount;
+  /** Newest first, ending with the opening balance's day. */
+  moves: { on: string; what: string; amountTsh: number; balanceTsh: number }[];
+  checks: StatementCheckRecord[];
+  canCheck: boolean;
 }

@@ -147,6 +147,27 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
           </ul>
         </Panel>
       ) : null}
+      {open && issue.statement ? (
+        <Panel title="What to do">
+          <ul className="rows">
+            <li>
+              <div>
+                <b>Record the cause</b>
+                <span className="sub">
+                  Charges the account took, money in not recorded, or a missing record. This closes
+                  once it is recorded.
+                </span>
+              </div>
+              <Link
+                className="btn primary"
+                href={`/finance/cash/accounts/${issue.statement.accountId}`}
+              >
+                <span>Open the account</span>
+              </Link>
+            </li>
+          </ul>
+        </Panel>
+      ) : null}
       {open && CASH_STEP[issue.kind] ? (
         // Counting, settling and approving are done where the cash is, beside everyone else's.
         <Panel title="What to do">

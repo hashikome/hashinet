@@ -55,7 +55,7 @@ A counter sale records the account its way landed in (`payments.account_id`). Th
 `GET` and `POST /api/money-accounts` (`apps/api/src/books/accounts/`), and the ways' routes in
 `apps/api/src/venues/payment-ways/`.
 
-On the page, Accounts lists the accounts with the ways landing in each; Ways to be paid lists each way
+On the page, Accounts lists the accounts with the ways landing in each and each one's balance today; Ways to be paid lists each way
 with where it is used and the account it lands in. Add a way to be paid is two steps: its kind, its
 details and its account; then what whoever sells reads out, to check before saving.
 
@@ -152,3 +152,49 @@ Recover and Write off; and today's movements, each once as it stands now. A venu
 people at their venues, and only what they sold, refunded or spent there.
 An operator's cash is on Today, with Pay a cost and Hand over cash. The API is `/api/cash`
 (`apps/api/src/books/cash/`).
+
+## Cash and loans
+
+Nothing stores a balance. `books/money/ledger.ts` reads every movement through the business's
+accounts from the records, in one query:
+
+- mobile money sales by the account they landed in, a line a venue a business day, and mobile money
+  refunds from the same account;
+- expenses paid from an account, and payments on bills;
+- HashiNet's invoices paid from an account, once HashiNet confirmed the claim;
+- cash paid in, as counted;
+- money added and taken out (`money_moves`), and transfers between accounts (`account_transfers`).
+
+An account's balance on a day is its opening balance, from its opening day, and every line from that
+day to the day. A line before the opening day is already in the opening balance.
+
+`money_moves` holds money that is not a sale or a cost: own money put in (`capital`), a loan received
+(`loan`), drawings, a loan's repayment (`repayment`, naming the loan, never more than is still owed),
+and money in found on a statement (`found`). Money taken out, and a transfer, can't be more than the
+account holds today. The owner adds and takes out money; the owner or the accountant moves it between
+accounts and checks statements.
+
+Finance › Cash and loans, for whoever reads the business's accounts, adds to Cash:
+
+- **Cash today**, in the accounts and in people's hands; **Money added, net** (own money put in, an
+  expense the owner paid with their own money among it, less drawings); **Loans owed**; and
+  **Runway**: trading costs a month over the last three whole months, and how many months the cash
+  lasts at that rate. While sales cover those costs it reads "Not shrinking".
+- **Where the cash is**: each account, with its balance and the day it was checked to, then each
+  person's cash, and the total.
+- **Cash flow**: this month to date, and since the books began (the first account's opening month, or
+  the first record before it). Sales in, less refunds; trading costs as they were paid, a bill by its
+  payments; investment; money added and taken out; the change in cash.
+- **Money added and taken out**, and **Loans** with what was repaid, what is owed and Record a
+  repayment.
+
+Each account has its page (`/finance/cash/accounts/:id`): its balance, the day it was checked to,
+its movements with the running balance, and its statement checks. **Check against statement** takes the
+statement's last day and its closing balance, and records the books' balance on that day beside it
+(`statement_checks`). A difference is a `statement_difference` issue for whoever may check statements,
+until **Record the cause** says what it was: charges the account took (a General cost paid from the
+account on the statement's day), money in not recorded (`found`), or a missing record, said in words.
+An account is checked to the last statement day that agreed or was explained.
+
+The API is `/api/money` (`apps/api/src/books/money/`): the view, an account's page, moves, transfers,
+checks and causes.

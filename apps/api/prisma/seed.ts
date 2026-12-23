@@ -10,7 +10,7 @@ import { PHASE_TITLES } from "../src/network/provisioning/setup.js";
 import { SETUP_VERSION, type StoredSetup } from "../src/network/routers/router-journey.js";
 import { DEFAULT_PACKAGES } from "../src/platform/bootstrap/bootstrap.js";
 import { beginOnboarding, packageKey } from "../src/platform/onboarding/begin.js";
-import { seedHistory } from "./seed-history.js";
+import { bookEachSale, seedHistory } from "./seed-history.js";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("The seed is for local development only.");
@@ -386,6 +386,51 @@ if ((await db.expense.count({ where: { businessId: neema.id } })) === 0) {
   for (const data of rows) await db.expense.create({ data });
 }
 
+// Money added and taken out, invented (prototype money.js): a CRDB loan for Rock City's routers two months
+// back, its first instalment last month, and the owner's drawings at last month's end.
+if ((await db.moneyMove.count({ where: { businessId: neema.id } })) === 0) {
+  const bank = await db.moneyAccount.findFirstOrThrow({
+    where: { businessId: neema.id, kind: "bank_account" },
+  });
+  const owner = await db.membership.findFirstOrThrow({
+    where: { businessId: neema.id, user: { email: "neema@example.com" } },
+  });
+  const today = new Date();
+  const dayOf = (monthsBack: number, d: number) =>
+    new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsBack, d));
+  const move = (
+    kind: "loan" | "repayment" | "drawings",
+    counterparty: string,
+    amountTsh: number,
+    on: Date,
+    note: string | null,
+    loanId: string | null = null,
+  ) =>
+    db.moneyMove.create({
+      data: {
+        businessId: neema.id,
+        kind,
+        counterparty,
+        accountId: bank.id,
+        amountTsh,
+        on,
+        bookedOn: on,
+        note,
+        loanId,
+        recordedById: owner.id,
+      },
+    });
+  const loan = await move(
+    "loan",
+    "CRDB Bank",
+    1_500_000,
+    dayOf(2, 10),
+    "For the routers at Rock City Hostel",
+  );
+  await move("repayment", "CRDB Bank", 150_000, dayOf(1, 10), "First instalment", loan.id);
+  await move("drawings", "Neema Mushi", 500_000, dayOf(1, 28), null);
+}
+
 /**
  * A venue already serving, as one with a sales history is: its package agreed and its setup done
  * before the history starts, and a router set up and online. The router has no API account, so the
@@ -458,6 +503,23 @@ await seedHistory(
   neema.id,
   neema.venues.map((v) => v.id),
 );
+// Its history in the books: the lodge's sales are Daudi's, the café's Musa's, Rock City's Grace's.
+{
+  const rock = neema.venues.find((v) => v.name === "Rock City Hostel");
+  if (!rock) throw new Error("Neema Hospitality's venues are missing.");
+  const memberOf = async (email: string) =>
+    (
+      await db.membership.findFirstOrThrow({
+        where: { businessId: neema.id, user: { email } },
+        select: { id: true },
+      })
+    ).id;
+  await bookEachSale(db, neema.id, {
+    [lodge.id]: await memberOf("daudi@example.com"),
+    [cafe.id]: await memberOf("musa@example.com"),
+    [rock.id]: await memberOf("grace@example.com"),
+  });
+}
 
 await business(
   "Juma's home",

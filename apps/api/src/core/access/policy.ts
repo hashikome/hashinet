@@ -96,6 +96,12 @@ const POLICY = {
   "cash.approve": BUSINESS_MANAGERS,
   "cash.settle": ["owner"],
   "cash.limit": ["owner"],
+  // Cash and loans (business-books.md, B4): money added or taken out (own money, a loan, drawings, a
+  // repayment) is the owner's; moving money between accounts and checking one against its statement
+  // are the owner's and the accountant's.
+  "money_account.move": ["owner"],
+  "money_account.transfer": ["owner", "accountant"],
+  "money_account.check": ["owner", "accountant"],
   "customer.read": BUSINESS_MANAGERS,
   "analytics.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS, "accountant"],
   // Sales across businesses and HashiNet's fees: the platform's admins and managers, as Fees and

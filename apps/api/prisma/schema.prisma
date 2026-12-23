@@ -371,6 +371,9 @@ model Business {
   expenses          Expense[]
   billClaims        BillClaim[]
   cashHandovers     CashHandover[]
+  moneyMoves        MoneyMove[]
+  accountTransfers  AccountTransfer[]
+  statementChecks   StatementCheck[]
   accessChanges     ServiceAccessChange[]
   venues            Venue[]
   portal            BusinessPortal?
@@ -434,6 +437,10 @@ model Membership {
   handedOver       CashHandover[]        @relation("HandoverFrom")
   handedTo         CashHandover[]        @relation("HandoverTo")
   handoversSettled CashHandover[]        @relation("HandoverSettledBy")
+  moneyMoves       MoneyMove[]           @relation("MoneyMoveBy")
+  transfers        AccountTransfer[]     @relation("TransferBy")
+  checksMade       StatementCheck[]      @relation("StatementCheckedBy")
+  checksExplained  StatementCheck[]      @relation("StatementCausedBy")
 
   @@unique([userId, scope, businessId])
   @@index([businessId])
@@ -1168,6 +1175,9 @@ enum IssueKind {
   /// A cost above the petty-cash limit, paid from someone's cash: for those who approve; it
   /// resolves once approved.
   cost_to_approve
+  /// An account's statement differs from the books on its day: for the owner and the accountant, until
+  /// they record its cause.
+  statement_difference
 
   @@map("issue_kind")
 }
@@ -1734,14 +1744,18 @@ model MoneyAccount {
   addedById  String?          @map("added_by_id") @db.Uuid
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  business        Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  addedBy         Membership?      @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  business        Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  addedBy         Membership?       @relation(fields: [addedById], references: [id], onDelete: SetNull)
   ways            PaymentWay[]
   payments        Payment[]
   expenses        Expense[]
   expensePayments ExpensePayment[]
   billClaims      BillClaim[]
   handovers       CashHandover[]
+  moves           MoneyMove[]
+  transfersOut    AccountTransfer[] @relation("TransferFrom")
+  transfersIn     AccountTransfer[] @relation("TransferTo")
+  checks          StatementCheck[]
 
   @@unique([businessId, id])
   @@unique([businessId, name])
@@ -1826,6 +1840,8 @@ model Expense {
   heldBy       Membership?      @relation("ExpenseHeldBy", fields: [heldById], references: [id], onDelete: NoAction)
   approvedBy   Membership?      @relation("ExpenseApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   writtenOff   CashHandover?
+  /// The statement check whose charges it records.
+  charges      StatementCheck?
   corrects     Expense?         @relation("ExpenseCorrection", fields: [correctsId], references: [id], onDelete: NoAction)
   correctedBy  Expense?         @relation("ExpenseCorrection")
   payments     ExpensePayment[]
@@ -1851,23 +1867,23 @@ enum HandoverSettled {
 /// Paid into an account, it is counted as it is recorded. What was short stays the giver's, until the
 /// owner settles it.
 model CashHandover {
-  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId   String           @map("business_id") @db.Uuid
-  fromId       String           @map("from_id") @db.Uuid
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String           @map("business_id") @db.Uuid
+  fromId      String           @map("from_id") @db.Uuid
   /// To a person, or into an account: one of them (CHECK).
-  toId         String?          @map("to_id") @db.Uuid
-  accountId    String?          @map("account_id") @db.Uuid
-  amountTsh    Int              @map("amount_tsh")
+  toId        String?          @map("to_id") @db.Uuid
+  accountId   String?          @map("account_id") @db.Uuid
+  amountTsh   Int              @map("amount_tsh")
   /// What the receiver counted, and when; null while it waits to be counted.
-  gotTsh       Int?             @map("got_tsh")
-  countedAt    DateTime?        @map("counted_at") @db.Timestamptz(3)
+  gotTsh      Int?             @map("got_tsh")
+  countedAt   DateTime?        @map("counted_at") @db.Timestamptz(3)
   /// The business day it was handed over, YYYY-MM-DD.
-  on           DateTime         @db.Date
-  settled      HandoverSettled?
-  settledAt    DateTime?        @map("settled_at") @db.Timestamptz(3)
-  settledById  String?          @map("settled_by_id") @db.Uuid
-  writeOffId   String?          @unique @map("write_off_id") @db.Uuid
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  on          DateTime         @db.Date
+  settled     HandoverSettled?
+  settledAt   DateTime?        @map("settled_at") @db.Timestamptz(3)
+  settledById String?          @map("settled_by_id") @db.Uuid
+  writeOffId  String?          @unique @map("write_off_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business  Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
   from      Membership    @relation("HandoverFrom", fields: [fromId], references: [id], onDelete: NoAction)
@@ -1943,4 +1959,115 @@ model BillClaim {
   @@index([businessId, state])
   @@index([invoiceId])
   @@map("bill_claims")
+}
+
+/// Money that isn't a sale or a cost (business-books.md, Cash and loans).
+enum MoneyMoveKind {
+  /// In: the owner's own money put in.
+  capital
+  /// In: a loan received.
+  loan
+  /// In: money a statement showed that was never recorded.
+  found
+  /// Out: taken by the owner for themselves.
+  drawings
+  /// Out: paying back a loan (`loanId`).
+  repayment
+
+  @@map("money_move_kind")
+}
+
+/// Money added to or taken out of an account that is neither earned nor spent.
+model MoneyMove {
+  id           String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String        @map("business_id") @db.Uuid
+  kind         MoneyMoveKind
+  /// Where it came from or went: a lender, the owner, "Not recorded before".
+  counterparty String        @db.VarChar(120)
+  accountId    String        @map("account_id") @db.Uuid
+  amountTsh    Int           @map("amount_tsh")
+  /// The business day it moved, YYYY-MM-DD, and the day the books carry it (a closed month's, today).
+  on           DateTime      @db.Date
+  bookedOn     DateTime      @map("booked_on") @db.Date
+  note         String?       @db.VarChar(200)
+  /// The loan a repayment pays: a repayment, and only one, names it (CHECK).
+  loanId       String?       @map("loan_id") @db.Uuid
+  recordedById String?       @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business   Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  account    MoneyAccount    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  loan       MoneyMove?      @relation("LoanRepayment", fields: [loanId], references: [id], onDelete: NoAction)
+  repayments MoneyMove[]     @relation("LoanRepayment")
+  recordedBy Membership?     @relation("MoneyMoveBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  check      StatementCheck?
+
+  @@index([businessId, on])
+  @@index([accountId])
+  @@map("money_moves")
+}
+
+/// Money moved from one of the business's accounts to another: nothing earned or spent.
+model AccountTransfer {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  fromId       String   @map("from_id") @db.Uuid
+  toId         String   @map("to_id") @db.Uuid
+  amountTsh    Int      @map("amount_tsh")
+  /// The business day it moved, YYYY-MM-DD.
+  on           DateTime @db.Date
+  recordedById String?  @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business   Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  from       MoneyAccount @relation("TransferFrom", fields: [fromId], references: [id], onDelete: Restrict)
+  to         MoneyAccount @relation("TransferTo", fields: [toId], references: [id], onDelete: Restrict)
+  recordedBy Membership?  @relation("TransferBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([businessId, on])
+  @@index([fromId])
+  @@index([toId])
+  @@map("account_transfers")
+}
+
+/// What caused a statement's difference from the books.
+enum StatementCause {
+  /// Charges the account took, recorded as a cost from it; or money in, recorded as found.
+  charge
+  /// A record missing from the books, said in `note`.
+  missing
+
+  @@map("statement_cause")
+}
+
+/// An account checked against its statement: the statement's closing balance on its day against the
+/// books' balance that day. A difference stays an issue until its cause is recorded.
+model StatementCheck {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String          @map("business_id") @db.Uuid
+  accountId    String          @map("account_id") @db.Uuid
+  /// The statement's last day, YYYY-MM-DD.
+  statementOn  DateTime        @map("statement_on") @db.Date
+  statementTsh Int             @map("statement_tsh")
+  booksTsh     Int             @map("books_tsh")
+  checkedById  String?         @map("checked_by_id") @db.Uuid
+  cause        StatementCause?
+  note         String?         @db.VarChar(200)
+  /// What recording a charge made: a cost from the account, or money found (one of them, CHECK).
+  expenseId    String?         @unique @map("expense_id") @db.Uuid
+  moveId       String?         @unique @map("move_id") @db.Uuid
+  causedById   String?         @map("caused_by_id") @db.Uuid
+  causedAt     DateTime?       @map("caused_at") @db.Timestamptz(3)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business  Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  account   MoneyAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  checkedBy Membership?  @relation("StatementCheckedBy", fields: [checkedById], references: [id], onDelete: SetNull)
+  causedBy  Membership?  @relation("StatementCausedBy", fields: [causedById], references: [id], onDelete: SetNull)
+  expense   Expense?     @relation(fields: [expenseId], references: [id], onDelete: NoAction)
+  move      MoneyMove?   @relation(fields: [moveId], references: [id], onDelete: NoAction)
+
+  @@index([businessId, createdAt])
+  @@index([accountId])
+  @@map("statement_checks")
 }

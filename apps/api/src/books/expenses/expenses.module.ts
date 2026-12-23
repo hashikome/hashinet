@@ -25,5 +25,6 @@ class ExpenseJobs extends ScheduledJobs {
   imports: [IssuesModule],
   controllers: [ExpensesController],
   providers: [ExpensesService, SupplierBillIssues, ExpenseJobs],
+  exports: [ExpensesService],
 })
 export class ExpensesModule {}

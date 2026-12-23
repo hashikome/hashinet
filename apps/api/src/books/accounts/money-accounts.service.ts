@@ -1,6 +1,5 @@
 import {
   MONEY_ACCOUNT_KINDS,
-  type MoneyAccount,
   type MoneyAccountChoices,
   type MoneyAccountList,
 } from "@hashinet/types";
@@ -16,8 +15,9 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { digits, oneLine, optionalLine, parseInput } from "../../core/http/validation.js";
-import { businessDayOf, dateOf } from "../../core/time/business-day.js";
+import { businessDayOf } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
+import { accountsOf } from "../money/accounts.js";
 
 const accountInput = z
   .object({
@@ -55,20 +55,6 @@ const businessOf = (staff: Principal): string => {
   return staff.businessId;
 };
 
-/** How a way is known to the business's people: its label, or what it is. */
-const wayName = (w: {
-  label: string | null;
-  kind: string;
-  provider: string | null;
-  number: string | null;
-}) =>
-  w.label ??
-  (w.kind === "lipa_namba"
-    ? `${w.provider ? `${w.provider} ` : ""}Lipa namba ${w.number ?? ""}`.trim()
-    : w.kind === "bank_account"
-      ? "Bank transfer"
-      : "Mobile money");
-
 /**
  * Where a business's money sits (Finance › Accounts; workspace business-money.md, 3): its owner adds
  * them, each with its opening balance; ways to be paid land in them.
@@ -81,27 +67,7 @@ export class MoneyAccountsService {
   ) {}
 
   async list(staff: Principal): Promise<MoneyAccountList> {
-    const rows = await this.db.moneyAccount.findMany({
-      where: { businessId: businessOf(staff) },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      include: { ways: { select: { label: true, kind: true, provider: true, number: true } } },
-    });
-    return {
-      accounts: rows.map(
-        (a): MoneyAccount => ({
-          id: a.id,
-          name: a.name,
-          kind: a.kind,
-          provider: a.provider,
-          number: a.number,
-          holder: a.holder,
-          branch: a.branch,
-          openingTsh: a.openingTsh,
-          openingOn: dateOf(a.openingOn),
-          waysLanding: a.ways.map(wayName),
-        }),
-      ),
-    };
+    return { accounts: (await accountsOf(this.db, businessOf(staff), new Date())).accounts };
   }
 
   async choices(staff: Principal): Promise<MoneyAccountChoices> {

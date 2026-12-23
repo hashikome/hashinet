@@ -1,6 +1,7 @@
 "use client";
 
 import { MONEY_ACCOUNT_KINDS, type MoneyAccountKind, type MoneyAccountList } from "@hashinet/types";
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { shortDate, todayIso, writtenDay } from "@/lib/dates";
@@ -10,7 +11,7 @@ import { useSubmit } from "@/lib/submit";
 import { Dialog, DialogClose } from "../ui/dialog";
 import { Button, Field, Panel, Table } from "../ui/ui";
 
-const ACCOUNT_KIND_NAME: Record<MoneyAccountKind, string> = {
+export const ACCOUNT_KIND_NAME: Record<MoneyAccountKind, string> = {
   bank_account: "Bank account",
   mobile_money_wallet: "Mobile money wallet",
   payment_provider: "Payment provider",
@@ -44,12 +45,20 @@ export function MoneyAccounts({ edit }: { edit: boolean }) {
       {list.data ? (
         accounts.length ? (
           <Table
-            cols={[["Account"], ["Kind"], ["Opening balance", true], ["Ways landing here"]]}
+            cols={[
+              ["Account"],
+              ["Kind"],
+              ["Opening balance", true],
+              ["Ways landing here"],
+              ["Balance today", true],
+            ]}
             rows={accounts.map((a) => ({
               key: a.id,
               cells: [
                 <span key="a">
-                  <span className="name">{a.name}</span>
+                  <Link className="link name" href={`/finance/cash/accounts/${a.id}`}>
+                    <b>{a.name}</b>
+                  </Link>
                   {a.provider || a.number ? (
                     <div className="sub">{[a.provider, a.number].filter(Boolean).join(" · ")}</div>
                   ) : null}
@@ -66,6 +75,9 @@ export function MoneyAccounts({ edit }: { edit: boolean }) {
                     No way to be paid
                   </span>
                 ),
+                <span key="b" className="num nowrap">
+                  {tsh(a.balanceTsh)}
+                </span>,
               ],
             }))}
           />

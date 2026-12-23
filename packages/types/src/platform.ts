@@ -456,7 +456,8 @@ export type IssueKind =
   | "supplier_bill_due"
   | "cash_to_count"
   | "cash_short"
-  | "cost_to_approve";
+  | "cost_to_approve"
+  | "statement_difference";
 export type IssueStatus = "open" | "resolved";
 export type IssueAction =
   | "opened"
@@ -490,6 +491,16 @@ export interface IssueCash {
   what: string | null;
 }
 
+/** A statement difference's facts: the account, the statement's day and balance, and the books'. */
+export interface IssueStatement {
+  accountId: string;
+  account: string;
+  /** The statement's last day, YYYY-MM-DD. */
+  statementOn: string;
+  statementTsh: number;
+  booksTsh: number;
+}
+
 /** What a step or a resolution was, as bounded facts the web words. */
 export type IssueEventData = Record<string, string | number | boolean | null>;
 
@@ -519,6 +530,7 @@ export interface IssueRecord {
   bill: IssueBill | null;
   /** A cash issue: the handover or the cost it is about. */
   cash: IssueCash | null;
+  statement: IssueStatement | null;
   /** A bill issue or a selling-paused one: its business's access, and when its bills pause
    * selling; null for other kinds. */
   access: {

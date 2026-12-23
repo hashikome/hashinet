@@ -53,7 +53,13 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   refused, the count issue, a venue manager's empty Cash, the Expenses row, Sales' Your cash. Design
   checked against the prototype in light at 390 and 1440 only; 768 and dark not audited. Not merged: B3
   to B5 go to Paul together.
-- [ ] B4 Cash and loans, and statement checks.
+- [ ] B4 Cash and loans, and statement checks. On `books-b4`: (2026-12-23) built: the ledger and
+  balances from the records, money added and taken out, loans and repayments, transfers, statement
+  checks and their causes, the `statement_difference` issue, Cash and loans' figures, cash flow and
+  loans, each account's page, Accounts' balance today; the seed's history booked into its accounts
+  (mobile money by its way's account, each day's cash banked by its seller); 336 integration tests.
+  Walked against the prototype at 390 and 1440 as Neema: a check found TSh 5,250 short and explained as
+  charges, a transfer, own money put in, the dialogs' empty states.
 - [ ] B5 Reports › Financial and closing months.
 
 Each slice records, separately:

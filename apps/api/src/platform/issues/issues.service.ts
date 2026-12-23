@@ -9,6 +9,7 @@ import {
   type IssueMoved,
   type IssuePerson,
   type IssueRecord,
+  type IssueStatement,
   type MembershipRole,
   ROUTER_CONDITIONS,
   type RouterCondition,
@@ -62,6 +63,8 @@ const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean; holder:
   cash_short: { seenBy: "cash.settle", worked: false, holder: "worker" },
   // Its holder is whoever paid the cost: it is for those who may approve it, never them (the owner aside).
   cost_to_approve: { seenBy: "cash.approve", worked: false, holder: "about" },
+  // Recording its cause is what closes it.
+  statement_difference: { seenBy: "money_account.check", worked: false, holder: "worker" },
 };
 const holderIs = (is: HolderIs) =>
   (Object.keys(KINDS) as IssueKind[]).filter((k) => KINDS[k].holder === is);
@@ -83,7 +86,11 @@ const PLATFORM_KINDS_FOR_OPERATORS: IssueKind[] = ["router_offline", "router_set
 
 type Db = Prisma.TransactionClient;
 /** What each issue's row is about, read once for a page of them. */
-type Facts = { bills: Map<string, IssueBill>; cash: Map<string, IssueCash> };
+type Facts = {
+  bills: Map<string, IssueBill>;
+  cash: Map<string, IssueCash>;
+  statements: Map<string, IssueStatement>;
+};
 
 export const handInput = z.object({ to: z.uuid(), note: oneLine(500).nullable().default(null) });
 export const takeOverInput = z.object({ reason: oneLine(500).min(1, "is required") });
@@ -565,8 +572,42 @@ export class IssuesService {
    * newest correction, and what is left on it.
    */
   private async factsOf(rows: Row[]): Promise<Facts> {
-    const [bills, cash] = await Promise.all([this.billsOf(rows), this.cashOf(rows)]);
-    return { bills, cash };
+    const [bills, cash, statements] = await Promise.all([
+      this.billsOf(rows),
+      this.cashOf(rows),
+      this.statementsOf(rows),
+    ]);
+    return { bills, cash, statements };
+  }
+
+  /** A statement difference's account and figures, by its check (`statement:<checkId>`). */
+  private async statementsOf(rows: Row[]): Promise<Map<string, IssueStatement>> {
+    const ids = rows
+      .filter((r) => r.kind === "statement_difference")
+      .map((r) => r.key.slice("statement:".length));
+    if (ids.length === 0) return new Map();
+    const checks = await this.db.statementCheck.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        statementOn: true,
+        statementTsh: true,
+        booksTsh: true,
+        account: { select: { id: true, name: true } },
+      },
+    });
+    return new Map(
+      checks.map((c) => [
+        `statement:${c.id}`,
+        {
+          accountId: c.account.id,
+          account: c.account.name,
+          statementOn: dateOf(c.statementOn),
+          statementTsh: c.statementTsh,
+          booksTsh: c.booksTsh,
+        },
+      ]),
+    );
   }
 
   /**
@@ -679,6 +720,7 @@ export class IssuesService {
         (row.kind === "bill_due" || row.kind === "supplier_bill_due") && row.cause === "overdue",
       bill: row.kind === "supplier_bill_due" ? (facts.bills.get(row.key) ?? null) : null,
       cash: facts.cash.get(row.key) ?? null,
+      statement: facts.statements.get(row.key) ?? null,
       access:
         (row.kind === "bill_due" || row.kind === "selling_paused") && row.business
           ? {

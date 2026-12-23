@@ -181,7 +181,8 @@ export class ExpensesService {
   ) {}
 
   /** Every current line the reader reaches: entered expenses not corrected or voided, and HashiNet's. */
-  private async lines(staff: Principal, now: Date): Promise<ExpenseLine[]> {
+  /** Every current line in the reader's reach, HashiNet's invoices among them; Cash and loans reads them. */
+  async linesFor(staff: Principal, now: Date): Promise<ExpenseLine[]> {
     const businessId = businessOf(staff);
     const today = businessDayOf(now);
     const venues = staff.venueIds === null ? {} : { venueId: { in: staff.venueIds } };
@@ -236,7 +237,7 @@ export class ExpensesService {
   async list(staff: Principal, query: unknown): Promise<ExpenseList> {
     const q = parseInput(listQuery, query);
     const now = new Date();
-    const every = await this.lines(staff, now);
+    const every = await this.linesFor(staff, now);
     // The figures follow the venue in view, as the lines do; month, status and words narrow only the lines.
     const all = every.filter(
       (l) => !q.venue || (q.venue === "business" ? l.venue === null : l.venue?.id === q.venue),
