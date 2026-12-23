@@ -207,6 +207,9 @@ function bookedLines(rows: Row[], current: ExpenseLine, closed: Map<string, Date
     venue: row.venue,
     amountTsh: sign * row.amountTsh,
     leftTsh: 0,
+    // Its own state, never the current row's: a void or a change of how it was paid since doesn't
+    // change what the month it is booked in paid.
+    status: row.paid === "owed" ? "due" : "paid",
     // A bill's money is in its payments, on its current line; these lines move only its cost.
     paidFrom: row.paid === "owed" ? null : current.paidFrom,
     fixable: false,

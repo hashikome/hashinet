@@ -519,6 +519,7 @@ describe("Reports › Financial", () => {
     expect((await close(grace)).status).toBe(403);
     expect((await close(upendo, thisMonth())).status).toBe(400);
     const before = (await financialOf(owner)).figures;
+    const beforeFlow = (await financialOf(owner, month)).cashFlow?.month;
     expect((await close(upendo)).status).toBe(204);
     expect((await close(upendo)).status).toBe(409);
     expect((await financialOf(owner)).closes?.find((c) => c.month === month)?.closed).toBe(true);
@@ -584,7 +585,10 @@ describe("Reports › Financial", () => {
     expect(
       (await owner.request("POST", `/api/expenses/${fibre.id}/void`, { reason: "Mistake" })).status,
     ).toBe(204);
-    expect((await financialOf(owner)).figures).toEqual(before);
+    const voided = await financialOf(owner);
+    expect(voided.figures).toEqual(before);
+    // The closed month still paid it; the open month takes the money back.
+    expect((await financialOf(owner, month)).cashFlow?.month).toEqual(beforeFlow);
     const taken = (await owner.request("GET", `/api/expenses?month=${thisMonth()}`))
       .body as ExpenseList;
     expect(taken.lines.find((l) => l.what === "Fibre, reversed (recorded late)")).toMatchObject({
