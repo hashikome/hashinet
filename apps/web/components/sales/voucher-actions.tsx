@@ -1,9 +1,10 @@
 "use client";
 
-import { groupedCode, type VoucherListItem } from "@hashinet/types";
+import { groupedCode, type PaymentWayList, type VoucherListItem } from "@hashinet/types";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { when } from "@/lib/dates";
+import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
 import { Dialog } from "../ui/dialog";
@@ -28,8 +29,12 @@ export function RefundDialog({
   const [phone, setPhone] = useState("");
   const [reference, setReference] = useState("");
   const [reason, setReason] = useState("");
+  const [wayId, setWayId] = useState("");
   const { busy, errors, missing, check, clear, run } = useSubmit();
   const mobile = method === "mobile_money";
+  // A cash sale paid back by mobile money names the way it left through; one that landed goes back
+  // from there.
+  const asksWay = mobile && voucher.sale !== null && !voucher.sale.landed;
   const price = tsh(voucher.priceTsh);
   const error = (id: string, key: string, what: string) => {
     const say = missing[id] ?? (errors[key] ? `The ${what} ${errors[key]}.` : undefined);
@@ -57,6 +62,7 @@ export function RefundDialog({
                   : null,
               ],
               ["rfr", reference.trim() ? null : "Enter the reference from the message."],
+              ["rfy", asksWay && !wayId ? "Choose where it was paid back from." : null],
             ])
           )
             return;
@@ -67,6 +73,7 @@ export function RefundDialog({
                 phone: mobile ? phone.trim() : null,
                 reference: mobile ? reference.trim() : null,
                 reason: reason.trim() || null,
+                wayId: asksWay ? wayId : null,
               }),
             `Refund of ${price} recorded. The voucher no longer works.`,
           );
@@ -116,6 +123,21 @@ export function RefundDialog({
                 }}
               />
             </Field>
+            {asksWay ? (
+              <WaySelect
+                value={wayId}
+                onChange={(id) => {
+                  setWayId(id);
+                  clear("rfy");
+                }}
+                {...error("rfy", "wayId", "way")}
+              />
+            ) : voucher.sale?.landed ? (
+              <p className="muted small">
+                Paid back from where the sale landed
+                {voucher.sale.through ? `, ${voucher.sale.through}` : ""}.
+              </p>
+            ) : null}
             <Field
               label="Reference"
               id="rfr"
@@ -152,6 +174,35 @@ export function RefundDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** The business's ways to be paid, for a refund of a cash sale by mobile money: which one it left. */
+function WaySelect({
+  value,
+  onChange,
+  error,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  error?: string;
+}) {
+  const ways = useLoad("refund-ways", () => api.get<PaymentWayList>("/api/payment-ways"), []);
+  if (ways.error) return <LoadFailed error={ways.error} retry={ways.reload} />;
+  return (
+    <Field label="Paid back from" id="rfy" {...(error ? { error } : {})}>
+      <select id="rfy" className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="" disabled>
+          Choose a way to be paid
+        </option>
+        {(ways.data?.ways ?? []).map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.label ? `${w.label} · ` : ""}
+            {w.through} {w.number}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
 

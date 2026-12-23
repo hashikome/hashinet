@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type {
   AuditList,
+  CashView,
   IssueList,
   MoneyAccountList,
   MoneyAccountPage,
   MoneyView,
+  PaymentWayList,
   StatementCheckRecord,
 } from "@hashinet/types";
 import { businessDayOf } from "../../../src/core/time/business-day.js";
@@ -80,6 +82,31 @@ const pageOf = async (c: Client, id: string) =>
   (await c.request("GET", `/api/money/accounts/${id}`)).body as MoneyAccountPage;
 
 describe("Cash and loans", () => {
+  test("a cash sale paid back by mobile money names the way it left; one that landed goes back from there", async () => {
+    const { owner, wallet, cafe, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    const cash = await sell(daudi, "cash");
+    const landed = await sell(daudi, "mobile_money");
+    const refund = (id: string, wayId: string | null) =>
+      daudi.request("POST", `/api/vouchers/${id}/refund`, {
+        method: "mobile_money",
+        phone: "0754123456",
+        reference: "MP-REF-2",
+        wayId,
+      });
+    const [way] = ((await daudi.request("GET", "/api/payment-ways")).body as PaymentWayList).ways;
+    // The café's Lipa namba lands in the wallet.
+    expect(await balanceOf(owner, wallet)).toBe(1500);
+    expect((await refund(cash.id, null)).status).toBe(400);
+    expect((await refund(landed.id, way?.id ?? "")).status).toBe(400);
+    expect((await refund(cash.id, way?.id ?? "")).status).toBe(200);
+    expect(await balanceOf(owner, wallet)).toBe(0);
+    expect((await refund(landed.id, null)).status).toBe(200);
+    expect(await balanceOf(owner, wallet)).toBe(-1500);
+    // Daudi still holds the cash he took: it went back from the wallet.
+    expect(((await daudi.request("GET", "/api/cash")).body as CashView).me?.heldTsh).toBe(1500);
+  });
+
   test("an account's balance is its opening balance and every movement through it", async () => {
     const { owner, bank, wallet, cafe, sell } = await setUp();
     const musa = await person("venue_operator", "musa@example.com", [cafe]);

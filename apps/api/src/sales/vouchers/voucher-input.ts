@@ -28,9 +28,16 @@ export const refundInput = z
     phone: mobileNumber.nullable().default(null),
     reference: oneLine(80).nullable().default(null),
     reason: oneLine(200).nullable().default(null),
+    /** Paid back by mobile money for a cash sale: the business's way to be paid it left through. */
+    wayId: z.uuid("choose where it was paid back from").nullable().default(null),
   })
   .superRefine((v, ctx) => {
-    if (v.method === "cash") return;
+    if (v.method === "cash") {
+      if (v.wayId !== null) {
+        ctx.addIssue({ code: "custom", path: ["wayId"], message: "is only for mobile money" });
+      }
+      return;
+    }
     if (v.phone === null) {
       ctx.addIssue({ code: "custom", path: ["phone"], message: "is required for mobile money" });
     }

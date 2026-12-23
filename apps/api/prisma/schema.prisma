@@ -1388,16 +1388,21 @@ model Refund {
   reference    String?      @db.VarChar(80)
   reason       String?      @db.VarChar(200)
   refundedById String?      @map("refunded_by_id") @db.Uuid
+  /// The business's account a mobile money refund left: where its sale landed, or, for a cash sale, the
+  /// one named when it was recorded. Null for cash, and once the business's accounts are deleted.
+  accountId    String?      @map("account_id") @db.Uuid
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  voucher    Voucher     @relation(fields: [voucherId], references: [id], onDelete: Cascade)
-  payment    Payment     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  venue      Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
-  package    Package?    @relation(fields: [packageId], references: [id], onDelete: SetNull)
-  refundedBy Membership? @relation(fields: [refundedById], references: [id], onDelete: SetNull)
+  voucher    Voucher       @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  account    MoneyAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  payment    Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  venue      Venue?        @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  package    Package?      @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  refundedBy Membership?   @relation(fields: [refundedById], references: [id], onDelete: SetNull)
 
   @@index([venueId, createdAt])
   @@index([refundedById])
+  @@index([accountId])
   @@map("refunds")
 }
 
@@ -1763,6 +1768,7 @@ model MoneyAccount {
   expensePayments ExpensePayment[]
   billClaims      BillClaim[]
   billPayments    BillPayment[]
+  refunds         Refund[]
   handovers       CashHandover[]
   moves           MoneyMove[]
   transfersOut    AccountTransfer[] @relation("TransferFrom")

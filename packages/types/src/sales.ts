@@ -35,6 +35,12 @@ export interface VoucherRecord {
 export interface VoucherListItem extends VoucherRecord {
   packageName: string | null;
   venueName: string | null;
+  /**
+   * Its sale: whether it landed in one of the business's accounts (a mobile money sale at the counter),
+   * through which way, as read out then. A refund by mobile money goes back from there; one for a cash
+   * sale names the way it left through. Null when it has no sale.
+   */
+  sale: { landed: boolean; through: string | null } | null;
 }
 
 /** `GET /api/vouchers`: newest first, a page at a time. */

@@ -116,12 +116,18 @@ describe("refunds", () => {
     expect(noWhere.body).toMatchObject({
       details: { phone: "is required for mobile money", reference: "is required for mobile money" },
     });
+    // A cash sale paid back by mobile money also says which way to be paid it left through.
+    const way = await t.db.paymentWay.findFirstOrThrow({ where: { businessId: venue.businessId } });
     const byPhone = await refund(daudi, one.id, {
       method: "mobile_money",
       phone: "0754218640",
       reference: "QK81Z2",
+      wayId: way.id,
     });
     expect(byPhone.status).toBe(200);
+    expect(await t.db.refund.findFirstOrThrow({ where: { voucherId: one.id } })).toMatchObject({
+      accountId: way.accountId,
+    });
     expect((await refund(owner, one.id, { method: "cash" })).status).toBe(409);
 
     const used = await sell(musa, venue.id, pkg.id);

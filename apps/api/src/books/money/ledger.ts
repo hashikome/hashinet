@@ -56,10 +56,10 @@ export async function ledger(db: Db, businessId: string): Promise<LedgerLine[]> 
     WHERE p.account_id IN (SELECT id FROM accounts) AND p.status = 'paid' AND p.paid_at IS NOT NULL
     GROUP BY 1, 2, 4
     UNION ALL
-    SELECT p.account_id, to_char((r.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date, 'YYYY-MM-DD'),
+    SELECT r.account_id, to_char((r.created_at AT TIME ZONE 'Africa/Dar_es_Salaam')::date, 'YYYY-MM-DD'),
            'refunds', v.name, NULL, -SUM(r.amount_tsh)::int
-    FROM refunds r JOIN payments p ON p.id = r.payment_id LEFT JOIN venues v ON v.id = r.venue_id
-    WHERE p.account_id IN (SELECT id FROM accounts) AND r.method = 'mobile_money'
+    FROM refunds r LEFT JOIN venues v ON v.id = r.venue_id
+    WHERE r.account_id IN (SELECT id FROM accounts)
     GROUP BY 1, 2, 4
     UNION ALL
     SELECT e.account_id, to_char(e.on, 'YYYY-MM-DD'), 'expense', e.what, NULL, -e.amount_tsh

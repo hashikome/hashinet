@@ -1,5 +1,10 @@
 import type { VoucherList, VoucherListItem } from "@hashinet/types";
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { z } from "zod";
 import type { Principal } from "../../core/access/principal.js";
 import { venueScope } from "../../core/access/venue-scope.js";
@@ -12,6 +17,8 @@ import { PIN_RELEASED } from "../../guest/sign-in/switch-pin.js";
 import { SessionsService } from "../sessions/sessions.service.js";
 import type { listQuery, refundInput } from "./voucher-input.js";
 
+const invalid = (fields: Record<string, string>) =>
+  new BadRequestException(apiError("VALIDATION_FAILED", "Check the highlighted fields.", fields));
 const voucherNotFound = () =>
   new NotFoundException(apiError("NOT_FOUND", "That voucher does not exist."));
 
@@ -19,18 +26,28 @@ const voucherNotFound = () =>
 const LIST_INCLUDE = {
   package: { select: { name: true } },
   venue: { select: { name: true } },
+  payments: {
+    where: { status: "paid" },
+    orderBy: { paidAt: "asc" },
+    take: 1,
+    select: { accountId: true, paidThrough: true },
+  },
 } as const;
 
 function listItem(
   row: Parameters<typeof voucherRecord>[0] & {
     package: { name: string } | null;
     venue: { name: string } | null;
+    payments: { accountId: string | null; paidThrough: string | null }[];
   },
 ): VoucherListItem {
+  const [sale] = row.payments;
   return {
     ...voucherRecord(row),
     packageName: row.package?.name ?? null,
     venueName: row.venue?.name ?? null,
+    sale:
+      sale === undefined ? null : { landed: sale.accountId !== null, through: sale.paidThrough },
   };
 }
 
@@ -91,6 +108,7 @@ export class VouchersService {
     if (sale === undefined) {
       throw new ConflictException(apiError("CONFLICT", "This voucher has no sale to give back."));
     }
+    const accountId = await this.refundedFrom(staff, input, sale.accountId);
     await this.db.$transaction(async (tx) => {
       const claimed = await tx.voucher.updateMany({
         where: { id, status: "unused" },
@@ -113,6 +131,7 @@ export class VouchersService {
           reference: input.method === "cash" ? null : input.reference,
           reason: input.reason || null,
           refundedById: staff.membershipId,
+          accountId,
         },
       });
       await this.audit.record(
@@ -132,6 +151,35 @@ export class VouchersService {
     return listItem(
       await this.db.voucher.findUniqueOrThrow({ where: { id }, include: LIST_INCLUDE }),
     );
+  }
+
+  /**
+   * The business's account a refund leaves (decision 5, business-books.md): none for cash; by mobile
+   * money, where its sale landed, or for a cash sale the account behind the way to be paid it went
+   * back through, which whoever refunds names (they may not read the accounts themselves).
+   */
+  private async refundedFrom(
+    staff: Principal,
+    input: z.infer<typeof refundInput>,
+    landed: string | null,
+  ): Promise<string | null> {
+    if (input.method === "cash") return null;
+    if (landed !== null) {
+      if (input.wayId !== null) {
+        throw invalid({ wayId: "isn't asked: it goes back from where the sale landed" });
+      }
+      return landed;
+    }
+    if (input.wayId === null) throw invalid({ wayId: "choose where it was paid back from" });
+    const way =
+      staff.businessId === null
+        ? null
+        : await this.db.paymentWay.findFirst({
+            where: { id: input.wayId, businessId: staff.businessId },
+            select: { accountId: true },
+          });
+    if (way === null) throw invalid({ wayId: "isn't one of the business's ways to be paid" });
+    return way.accountId;
   }
 
   /**
