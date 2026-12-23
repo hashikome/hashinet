@@ -25,6 +25,6 @@ A plan must make sense with `ref/` empty while it runs.
 | Plan | Status |
 | --- | --- |
 | [active/build-in-slices.md](active/build-in-slices.md) | The build order: seven slices from the approved prototype; slices 1 to 5 and 7 released, 6 held for its providers; live acceptance open |
-| [active/business-books.md](active/business-books.md) | The business's books from the approved prototype: five slices (B1 to B5), waiting for Paul's four decisions |
+| [active/business-books.md](active/business-books.md) | The business's books from the approved prototype: five slices (B1 to B5), decided; B1 in progress |
 | [active/business-scopes.md](active/business-scopes.md) | Schema, access, sign-in and invitations: M1 to M5 built within slices 1 to 3 and 5; M6, live acceptance, open |
 | [active/redesign-admin.md](active/redesign-admin.md) | Prototype approved; H1 to H3, H5 and H6 built within the slices; H4 (phones) and H7 (design audit) open |

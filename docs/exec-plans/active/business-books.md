@@ -28,7 +28,7 @@ A business's books are its own. HashiNet's team never sees a business's expenses
 
 - [x] (2026-12-23) Plan written from the approved prototype, the AMENDMENTS of 8, 13, 14 and
   18 December, business-money.md and the code as it is.
-- [ ] Paul's answers to "Decisions for Paul" below.
+- [x] (2026-12-23) Paul's answers; the prototype amended for the venue manager's books.
 - [ ] B1 The accountant, the menus and Accounts.
 - [ ] B2 Expenses and Bills to pay.
 - [ ] B3 Cash in people's hands.
@@ -42,31 +42,28 @@ Each slice records, separately:
 - released (pushed with Paul's word, the run green, deployed);
 - accepted live.
 
-## Decisions for Paul
+## Decisions settled with Paul (23 December 2026)
 
-The prototype answers everything else. These four it doesn't.
-
-1. **Receipt photos (B3).** A cost paid from someone's cash needs a photo of its receipt.
-   - HashiNet stores no files today, so this needs a private bucket (R2, beside the existing
-     ones), uploads through the API and a retention rule.
-   - Recommended: build it in B3 with the bucket.
-   - The alternative is B3 without the photo, which weakens the petty-cash control that the
-     prototype is built around.
-2. **The three items the 18 December review left open for this slice.** Recommended answers:
-   - **Daudi's way to his own cash.** A venue manager sells and holds cash, but has no Finance
-     menu. Give him "Your cash" on his Overview, as an operator has it on Today: what he holds,
-     Hand over, and Count it when cash is handed to him.
-   - **Correct the amounts for What and Venue.** Correct changes What, Category, Venue and Amount.
-     The old line is cancelled and a new one written, as for the amount now.
-   - **The venue list a business manager sees.** In Expenses' "For" and filter, it is every venue
-     plus "The whole business", as the owner's is. A business manager keeps the whole business's
-     books.
-3. **One money service for every product.** business-money.md leaves this open, to settle "before
-   a third product handles money". Pigfarm has built no books yet, so HashiNet is the first.
-   - Recommended: build the books inside HashiNet, with the shared names and records, so they
-     could be lifted into a shared service later.
-4. **The order of the slices**, B1 to B5 below. Each is a journey that can be walked and accepted
-   live alone.
+1. **A venue manager keeps their venue's books.** Paul: "A venue manager should have a Finance menu, they
+   manage the venue, no? … the business manager sees the whole business finances, then the venue manager
+   should see the finances for the venue". The prototype is amended (AMENDMENTS, 23 December 2026;
+   `checks/venue-finance.journey.mjs`):
+   - Finance holds Sales, Expenses, Bills to pay and Cash, and Reports holds Financial, all for their
+     venues.
+   - They record, pay, correct and void their venues' expenses, count cash handed to them and approve
+     petty cash at their venues.
+   - The business's accounts, loans, statement checks, months, Cash flow, Owns and owes, Export for the
+     bank and HashiNet's invoices are not theirs.
+   - This replaces the open item "Daudi's way to his own cash".
+2. **The books are built inside HashiNet.** Paul: "you can build it now in hashinet we will see later if
+   it's worth it, i am starting to think it might not". business-money.md's shared names and records are
+   kept, and no shared service is planned.
+3. **Receipt photos, Correct, the business manager's venues and the slice order.** Paul said "proceed",
+   so these follow the recommendations:
+   - B3 stores receipt photos in a private bucket.
+   - Correct changes What, Category, Venue and Amount.
+   - A business manager sees every venue plus "The whole business".
+   - The slices are built in order, B1 to B5.
 
 ## Surprises & Discoveries
 
@@ -119,7 +116,8 @@ The prototype answers everything else. These four it doesn't.
   | Approve a petty-cash cost | the owner or the business manager |
   | Move money between accounts; check against a statement; close a month | the owner or the accountant |
   | Reopen a month | the owner alone |
-  | Record expenses; pay bills | everyone who keeps the books (owner, business manager, accountant) |
+  | Approve a petty-cash cost at their venues | the venue manager |
+  | Record expenses; pay bills | everyone who keeps the books (owner, business manager, accountant); a venue manager for their venues |
   | Count cash handed to them; hand over the cash they hold | whoever sells |
 
   Date/Author: 2026-12-23 / Claude, from the prototype.
@@ -190,6 +188,8 @@ mutation:
     invitations. The owner's invite lists them with the prototype's description.
   - New actions: `account.read`, `account.manage` (owner).
   - `payment_way.manage` stays the owner's.
+- **Menu (venue manager):** Finance holds Sales, Expenses, Bills to pay and Cash; Reports holds Financial,
+  Takings and Usage. Each appears as its slice lands.
 - **Menu (business):**
   - Finance holds Sales, Expenses, Bills to pay, Cash and loans and Accounts.
   - Reports holds Financial, Takings and Usage. Analytics is gone.
@@ -252,6 +252,9 @@ mutation:
 
 ### B3 Cash in people's hands
 
+A venue manager's Cash (`venueCash` in the prototype) comes with this slice: the cash in their people's
+hands, what waits to be counted or approved at their venues, and today's movements there.
+
 - **Schema:**
   - `cash_handovers`: from (membership), to a membership or an account, amount, `got`, counted at
     and by, and settled (`recover` or `written_off`) with by and at.
@@ -265,8 +268,8 @@ mutation:
   - Cash handed over but not yet counted is still the giver's, and can't be handed over twice.
   - Today's `yourCashTsh` becomes this figure.
 - **Screens:**
-  - Today (operator) and "Your cash" (venue manager, per decision 2): Hand over, Pay a cost
-    (operator), Count it.
+  - Today (operator): Hand over, Pay a cost, Count it. The venue manager's Cash: Hand over, Count it,
+    Costs to approve.
   - Cash and loans' "Waiting for you to count", "Costs to approve" and short handovers, where the
     owner chooses Recover or Write off. A write-off is a General cost paid from the giver's cash.
 - **Issues:** `cash_to_count` for the receiver, `cash_short` for the owner, `cost_to_approve` for
@@ -370,6 +373,9 @@ Expected result: verify passes, and the slice's new integration tests pass besid
   13 December (the review's fixes, months) and 14 December (categories, part payments).
 
 ## Interfaces And Dependencies
+
+- Every books query takes the reader's venues from the session's membership: the whole business for the
+  owner, the business manager and the accountant; their venues for a venue manager.
 
 - The web reads everything through `@hashinet/types` (a new `books.ts`).
 - Totals come from the API (ADR-0003).
