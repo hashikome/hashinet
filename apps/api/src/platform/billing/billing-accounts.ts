@@ -160,18 +160,10 @@ export class BillingAccounts {
           venues: { select: { routers: { select: { lastSetup: true } } } },
         },
       }),
-      // The months' fees in the period, and every one-off charge: those issued in it, or unpaid.
+      // Every invoice: the period's are picked below (`inPeriod`), and what is overdue now is from
+      // any month.
       this.db.invoice.findMany({
-        where: {
-          OR: [
-            {
-              kind: "monthly_fees",
-              period: { gte: new Date(`${first}T00:00:00Z`), lt: new Date(`${after}T00:00:00Z`) },
-            },
-            // One-off charges: a venue's package, an extra site.
-            { kind: { not: "monthly_fees" } },
-          ],
-        },
+        where: businessId === null ? {} : { businessId },
         include: INVOICE_INCLUDE,
       }),
     ]);

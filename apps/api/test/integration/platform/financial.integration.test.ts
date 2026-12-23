@@ -158,6 +158,8 @@ describe("HashiNet's own books", () => {
     // from last month, and says so.
     const billing = (await admin.request("GET", "/api/billing/overview")).body as BillingOverview;
     expect(billing.totals.owedNowTsh).toBe(v.owedNowTsh);
+    // Overdue now is from any month, so last month's fees count in this month's Billing too.
+    expect(billing.totals.overdueNowTsh).toBe(v.overdueNowTsh);
     expect(billing.totals.carriedTsh).toBe(10_000);
     const last = (
       await admin.request("GET", `/api/billing/overview?from=${lastMonth()}&to=${lastMonth()}`)
