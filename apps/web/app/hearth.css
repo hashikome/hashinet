@@ -55,6 +55,9 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  /* The scrollbar's room is kept even while the page fits, so a page that grows (an entry opened) never
+     shifts the menu and the content sideways. */
+  scrollbar-gutter: stable;
 }
 body {
   font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
