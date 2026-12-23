@@ -53,11 +53,27 @@ Before the owner approves the whole prototype, review it as the people who will 
   owner; what it already shows is not walked again live. Only what the prototype can't show, such as
   a router serving real phones, is accepted live. Order slices by journey, never by layer, starting with the smallest journey
   someone uses for real.
+- **Build the approved prototype, end to end.** Its screens, flows, states, words, controls and
+  layout are what gets built, every screen of it, not a mix of the old product and the prototype:
+  what the old design had that the prototype replaced goes. Adding to it is fine where the product
+  needs more than the prototype draws (error pages, paging, a security step); say what was added.
+- **Raise conflicts; don't settle them in the code.** Plans, ADRs, security and privacy rules and
+  the codebase's established patterns exist for a reason. Where the prototype disagrees with one, or
+  can't be built as drawn (data the system doesn't have, a cost out of proportion), raise it before
+  building, with the trade-off and a recommended alternative, and build what the owner decides.
+- **Checked against the prototype, screen by screen.** Each built screen is compared with its
+  prototype screen with the same data, at 1440, 768 and 390 wide, light and dark: structure, words,
+  controls, states, and the layout measured in the browser, not judged by eye. Each difference is
+  fixed or raised. A slice isn't done while one is open.
+- **Tested locally; live only for what dev can't reach.** Everything that can run in development is
+  tested there, against the local app and a local auth. A live check is only for what development
+  can't reproduce (the production sign-in service, real email delivery, the edge and its caching),
+  and it never writes test data into real people's data.
 - **One slice plan** ([build-in-slices.md](../docs/exec-plans/active/build-in-slices.md)) sets the order and each slice's acceptance; the detailed plans it
   relies on keep their detail and say the slice plan orders them.
 - **Resumable steps.** Each slice is a list of steps, each ending with `bun run verify` passing and a
   commit: schema; the API with its tests; the screens; removing what the slice replaced;
-  finish-work; merge, push and live acceptance.
+  finish-work; the journeys walked locally against the prototype; merge and push.
 - **Screens are audited as they are built:** design-build for each screen against its prototype, then
   design-audit at desktop and phone widths in light and dark, its P0 and P1 fixed before the next
   screen.
