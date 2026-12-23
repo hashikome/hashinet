@@ -16,6 +16,7 @@ export default function BillingPage() {
   return <PlatformBilling />;
 }
 
+/** A bill's state over a period: an invoice's, and two more for a period with nothing invoiced. */
 const STATE: Record<BillState, [string, PillKind]> = {
   ...INVOICE_STATE,
   open: ["Open", "neutral"],

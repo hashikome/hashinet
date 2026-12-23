@@ -122,7 +122,7 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       ...audit,
     ];
   }
-  // Issues sit right after the Overview, above Live sessions (prototype, 8 December 2026).
+  // Issues sit right after the Overview, above Live sessions.
   const top: NavLink[] = [{ href: "/overview", label: "Overview", icon: "overview" }, ...issues];
   if (can("session.read"))
     top.push({ href: "/sessions", label: "Live sessions", icon: "sessions" });
@@ -147,8 +147,8 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
     ...(can("device.read") ? [{ href: "/devices", label: "Devices" }] : []),
   ];
   if (manage.length) entries.push({ label: "Manage", icon: "manage", links: manage });
-  // Venues have a bigger scope than routers and devices: they belong with the business (prototype,
-  // 8 December 2026). A business's members are its People; Team is HashiNet's own staff.
+  // Venues have a bigger scope than routers and devices: they belong with the business. A
+  // business's members are its People; Team is HashiNet's own staff.
   const business = [
     ...(can("venue.list") ? [{ href: "/venues", label: "Venues" }] : []),
     ...(can("team.read") ? [{ href: "/team", label: "People" }] : []),

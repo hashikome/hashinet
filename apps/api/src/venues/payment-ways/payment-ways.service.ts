@@ -17,7 +17,7 @@ import { venueScope } from "../../core/access/venue-scope.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { oneLine } from "../../core/http/validation.js";
+import { digits, oneLine, optionalLine } from "../../core/http/validation.js";
 import type {
   MoneyAccount,
   PaymentWay as PaymentWayRow,
@@ -27,15 +27,10 @@ import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { VenuesService } from "../venues/venues.service.js";
 
 const required = (max: number) => oneLine(max).min(1, "is required");
-/** Left blank, it is absent. */
-const optional = (max: number) =>
-  oneLine(max)
-    .default("")
-    .transform((v) => v || null);
 const common = {
   /** The account its money lands in. */
   accountId: z.uuid("choose an account"),
-  label: optional(60),
+  label: optionalLine(60),
   /** Venues with no choice of their own read it out from now. */
   makeDefault: z.boolean().default(false),
 };
@@ -49,10 +44,7 @@ export const paymentWayInput = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("lipa_namba"),
     provider: required(60),
-    number: z
-      .string()
-      .trim()
-      .regex(/^[0-9 ]{4,40}$/, "must be digits, with spaces if you like"),
+    number: digits(),
     name: required(120),
     ...common,
   }),
@@ -70,19 +62,26 @@ type WayRow = PaymentWayRow & { account: MoneyAccount };
 /** A way's row with the account it lands in. */
 const WITH_ACCOUNT = { account: true } as const;
 
+/** A detail the CHECKs guarantee: missing, the row is broken, and nothing is read out. */
+function held(value: string | null, what: string, w: WayRow): string {
+  if (value === null) throw new Error(`payment way ${w.id} has no ${what}`);
+  return value;
+}
+
 /** What a guest pays to: a Lipa namba's own details, or its account's. */
 function wayOf(w: WayRow): PaymentWay {
   const lipa = w.kind === "lipa_namba";
-  const provider = lipa ? w.provider : w.account.provider;
+  const provider = lipa ? w.provider : held(w.account.provider, "provider", w);
+  // What whoever sells reads first: a Lipa namba and its provider, the network, or the bank.
+  const through = !lipa && provider ? provider : provider ? `${provider} Lipa namba` : "Lipa namba";
   return {
     kind: w.kind,
     provider,
-    number: (lipa ? w.number : w.account.number) ?? "",
-    name: (lipa ? w.name : w.account.holder) ?? "",
+    number: held(lipa ? w.number : w.account.number, "number", w),
+    name: held(lipa ? w.name : w.account.holder, "name", w),
     branch: lipa ? null : w.account.branch,
     label: w.label,
-    // What whoever sells reads first: a Lipa namba and its provider, the network, or the bank.
-    through: lipa ? (provider ? `${provider} Lipa namba` : "Lipa namba") : (provider ?? ""),
+    through,
   };
 }
 

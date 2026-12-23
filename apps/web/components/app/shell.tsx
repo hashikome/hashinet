@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import { homeOf, type NavEntry, navOf, ROLE_NAME } from "@/lib/nav";
 import { centredPage } from "@/lib/page-width";
-import { useSession } from "@/lib/session";
+import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 import { SellProvider, useSell } from "../sales/sell";
 import { BusinessMark } from "../ui/business-mark";
@@ -291,10 +291,13 @@ export function Shell({
   const openIssues = useOpenIssues(me);
   const { filter, setFilter, shown, businesses, business, setBusiness } = useVenues();
   // On a phone, anyone in a business working at one serving venue has its pages and Sell under the
-  // thumb (DESIGN.md): an operator always, an owner or manager once their view is one venue.
+  // thumb (DESIGN.md): an operator always, an owner or manager once their view is one venue. The
+  // accountant reaches none of those pages, so keeps the menu.
+  const counter = useCan()("session.read");
   const tabbed =
     !space &&
     me.active.scope === "business" &&
+    counter &&
     (me.active.role === "venue_operator" ||
       (shown.length === 1 && shown[0]?.selling.state !== "not-set-up"));
   return (

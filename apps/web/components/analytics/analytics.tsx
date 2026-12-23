@@ -13,7 +13,7 @@ import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 import { Button, Panel } from "../ui/ui";
 
-/** The filter as Analytics' address holds it. */
+/** The filter as a Reports page's address holds it. */
 export interface PeriodFilter {
   range: PeriodRange;
   /** Empty opens the range on its usual period, as the API decides it. */
@@ -101,7 +101,7 @@ export function periodTitle(p: AnalyticsPeriod): string {
 }
 
 /**
- * Analytics' filter (prototype `anFilters`), as the address holds it, so a period can be linked
+ * The Reports filter (prototype `anFilters`), as the address holds it, so a period can be linked
  * to; each person's last one is remembered here so Usage and Sales share it. Applies as it changes.
  */
 export function usePeriodFilter(): {

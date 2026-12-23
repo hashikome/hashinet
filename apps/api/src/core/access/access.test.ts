@@ -91,6 +91,7 @@ describe("the policy (ADR-0011)", () => {
     for (const action of [
       "books.read",
       "money_account.read",
+      "payment_way.read",
       "payment.read",
       "billing.read",
     ] as const) {

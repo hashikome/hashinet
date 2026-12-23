@@ -210,10 +210,10 @@ function readOut(
 }
 
 /**
- * Adding or changing a way, in two steps (the steps rule, 13 December 2026): its kind, what that kind
+ * Adding or changing a way, in two steps (the steps rule): its kind, what that kind
  * needs and the account it lands in; then what whoever sells reads out, to check before saving. A
  * Lipa namba (a till) lands in any account; a mobile money wallet or a bank account is one of the
- * accounts of that kind (prototype, 8 December 2026).
+ * accounts of that kind.
  */
 function WayDialog({
   way,
@@ -521,10 +521,17 @@ export function VenueWay({ venueId, choose }: { venueId: string; choose: boolean
   const ways = useWays(choose);
   const [busy, setBusy] = useState(false);
   const error = here.error ?? ways.error;
-  const settings = (
-    <Link className="link" href={ACCOUNTS}>
-      Finance › Accounts
-    </Link>
+  // Only whoever reads the business's accounts is sent there; a venue manager is told who keeps them.
+  const keptIn = useCan()("money_account.read") ? (
+    <>
+      Ways to pay are kept in{" "}
+      <Link className="link" href={ACCOUNTS}>
+        Finance › Accounts
+      </Link>
+      .
+    </>
+  ) : (
+    "The owner keeps the ways to pay."
   );
   const body = (() => {
     if (!here.data || !ways.data) return null;
@@ -563,9 +570,7 @@ export function VenueWay({ venueId, choose }: { venueId: string; choose: boolean
                 </option>
               ))}
           </select>
-          <div className="hint">
-            Whoever sells here reads it out. Ways to pay are kept in {settings}.
-          </div>
+          <div className="hint">Whoever sells here reads it out. {keptIn}</div>
         </div>
       );
     }
@@ -574,10 +579,7 @@ export function VenueWay({ venueId, choose }: { venueId: string; choose: boolean
         Guests pay at this venue to <b>{choiceOf(way)}</b>.
       </p>
     ) : (
-      <p>
-        No ways to pay yet: sales here are cash only. An owner or business manager adds them in{" "}
-        {choose ? settings : "Finance › Accounts"}.
-      </p>
+      <p>No ways to pay yet: sales here are cash only. {keptIn}</p>
     );
   })();
   return (

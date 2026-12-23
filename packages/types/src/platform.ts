@@ -164,7 +164,7 @@ export interface BillingProfile {
   payTo: HashiNetPayTo;
 }
 
-/** A business's account with HashiNet (`GET /api/billing/account`): a bill, or the owner's Billing. */
+/** A business's account with HashiNet (`GET /api/billing/account`): a bill, or the business's Bills to pay. */
 export interface BillingAccount extends BillingProfile {
   /** Everything it has paid HashiNet. */
   paidTsh: number;

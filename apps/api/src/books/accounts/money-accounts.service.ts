@@ -10,29 +10,24 @@ import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { oneLine, parseInput } from "../../core/http/validation.js";
+import { digits, oneLine, optionalLine, parseInput } from "../../core/http/validation.js";
 import { businessDayOf, dateOf } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
-
-/** Left blank, it is absent. */
-const optional = (max: number) =>
-  oneLine(max)
-    .default("")
-    .transform((v) => v || null);
 
 const accountInput = z
   .object({
     name: oneLine(80).min(1, "is required"),
     kind: z.enum(MONEY_ACCOUNT_KINDS, "choose a kind"),
-    provider: optional(60),
+    provider: optionalLine(60),
+    // Left blank, a cash box or a provider's balance has none.
     number: z
       .string()
       .trim()
-      .regex(/^([0-9 ]{4,40})?$/, "must be digits, with spaces if you like")
       .default("")
-      .transform((v) => v || null),
-    holder: optional(120),
-    branch: optional(60),
+      .transform((v) => v || null)
+      .pipe(digits().nullable()),
+    holder: optionalLine(120),
+    branch: optionalLine(60),
     openingTsh: z
       .number("must be a number")
       .int("must be whole shillings")

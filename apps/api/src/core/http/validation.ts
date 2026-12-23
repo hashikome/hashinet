@@ -24,6 +24,19 @@ export const oneLine = (max: number) =>
     .max(max)
     .regex(/^[^\p{Cc}]*$/u, "must be one line of text");
 
+/** One line of text that may be left blank: blank is absent (null). */
+export const optionalLine = (max: number) =>
+  oneLine(max)
+    .default("")
+    .transform((v) => v || null);
+
+/** A phone, till or account number: digits, spaced as the reader likes. */
+export const digits = () =>
+  z
+    .string()
+    .trim()
+    .regex(/^[0-9 ]{4,40}$/, "must be digits, with spaces if you like");
+
 /** Paragraph text: line breaks allowed, other control characters not. */
 export const paragraph = (max: number) =>
   z

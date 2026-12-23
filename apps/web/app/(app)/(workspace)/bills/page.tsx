@@ -80,5 +80,3 @@ export default function BillsPage() {
     </>
   );
 }
-
-/** A bill's state over a period: an invoice's, and two more for a period with nothing invoiced. */

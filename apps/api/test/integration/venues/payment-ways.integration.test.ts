@@ -194,10 +194,25 @@ describe("a business's ways to pay", () => {
       (x) => x.through === "M-Pesa" && x.number === WALLET.number,
     );
     expect(wallet).toMatchObject({ name: WALLET.holder, account: { name: WALLET.name } });
-    // Another business's account is refused.
+    // Another business's account is refused, on adding a way and on changing one.
+    const theirs = await t.db.moneyAccount.create({
+      data: {
+        businessId: await testBusinessId(t.db, "Other Business"),
+        name: "Their wallet",
+        kind: "mobile_money_wallet",
+        provider: "M-Pesa",
+        number: "0754 999 000",
+        holder: "OTHER LTD",
+        openingOn: new Date("2026-08-01"),
+      },
+    });
+    expect((await post({ ...LIPA, accountId: theirs.id })).status).toBe(400);
+    expect((await post({ kind: "mobile_number", accountId: theirs.id })).status).toBe(400);
     expect(
-      (await post({ ...LIPA, accountId: "0190f0b4-0000-7000-8000-000000000000" })).status,
+      (await owner.request("PUT", `/api/payment-ways/${w?.id}`, { ...LIPA, accountId: theirs.id }))
+        .status,
     ).toBe(400);
+    expect((await t.db.paymentWay.findMany({ where: { accountId: theirs.id } })).length).toBe(0);
   });
 
   test("the owner keeps the list; a venue manager chooses only for their venues", async () => {

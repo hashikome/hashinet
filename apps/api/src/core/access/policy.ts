@@ -35,8 +35,8 @@ const POLICY = {
   "venue.delete": PLATFORM_STAFF,
   // Where guests pay at the counter (ADR-0017, 4): the business's ways are kept by those who reach
   // the whole business, since every venue may read one out; a venue's managers choose its way, and
-  // whoever sells there reads it.
-  "payment_way.read": BUSINESS_MANAGERS,
+  // whoever sells there reads it. The accountant reads them beside the accounts they land in.
+  "payment_way.read": [...BUSINESS_MANAGERS, "accountant"],
   "payment_way.manage": ["owner"],
   "venue.payment_way.read": [...BUSINESS_MANAGERS, "venue_operator"],
   "venue.payment_way.choose": BUSINESS_MANAGERS,

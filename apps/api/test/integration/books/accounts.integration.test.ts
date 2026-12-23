@@ -58,6 +58,12 @@ describe("a business's accounts (Finance › Accounts)", () => {
       expect(accountsOf(listed.body)).toMatchObject([
         { name: WALLET.name, waysLanding: ["Lodge reception"] },
       ]);
+      // Accounts also lists the ways to be paid, and where each lands.
+      const ways = await reader.request("GET", "/api/payment-ways");
+      expect(ways.status).toBe(200);
+      expect((ways.body as { ways: unknown[] }).ways).toMatchObject([
+        { label: "Lodge reception", account: { id: wallet?.id, name: WALLET.name } },
+      ]);
       // The owner keeps the big ones: only they add accounts and ways to be paid.
       expect(
         (await reader.request("POST", "/api/money-accounts", { ...WALLET, name: "Another" }))
