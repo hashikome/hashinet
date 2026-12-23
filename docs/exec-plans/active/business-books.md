@@ -69,9 +69,11 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   depend on the seed. Then, from the advisor's and the automated security review: a credit note after
   a close, a cash cost approved after it, and a bill paid in a closed month hold the closed month; Close
   waits for the monthly run; fee lines whose venue is gone count business-wide; Expenses offers Correct
-  and Void only where they are allowed (`fixable`); the books' dates have a floor. 345 integration tests,
-  a clean full run. Walked against the prototype at 390
-  and 1440 as Neema and Daudi; Upendo closes, a manager can't, Neema reopens.
+  and Void only where they are allowed (`fixable`); the books' dates have a floor. Reviewed (finish-work,
+  code and security): a HashiNet invoice voided after a close is taken back in the month it was voided;
+  months reopen from the latest back; Close is offered from the first account's opening; only HashiNet's
+  own lines count as its fees. 347 integration tests, a clean full run. Walked against the prototype at
+  390, 768 and 1440, light and dark, as Neema and Daudi; Upendo closes, a manager can't, Neema reopens.
 
 Each slice records, separately:
 - built, with `bun run verify` and the integration tests passing;

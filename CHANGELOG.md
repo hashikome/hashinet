@@ -8,7 +8,8 @@
   each month's end, and what the business owns and owes. The month in progress carries HashiNet's fee
   to date. Export for the bank downloads the month's statements as one PDF. The owner or the accountant
   closes a month that is over, which keeps its figures; a record dated in it is booked in the open month
-  and Expenses marks it recorded late; only the owner reopens one. A statement check now opens on last
+  and Expenses marks it recorded late, as are a HashiNet credit note or void after the close; only the
+  owner reopens one, from the latest closed month back. A statement check now opens on last
   month's end, and a difference waiting for its cause shows what is left of it.
 - Cash and loans (B4). Each account's balance is worked out from its opening balance and everything
   that moved through it: mobile money sales, refunds, expenses and bills paid, HashiNet's invoices, cash
