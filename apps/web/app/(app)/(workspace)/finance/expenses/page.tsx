@@ -285,12 +285,13 @@ function LineAction({
     ...(e.leftTsh > 0
       ? [{ label: "Record payment", onSelect: () => open({ kind: "pay", line: e }), danger: false }]
       : []),
-    // What a closed month holds, or a handover or a statement stands on, isn't corrected or voided.
+    // What a handover or a statement stands on isn't corrected or voided; a closed month's is, in the
+    // open month.
     ...(e.fixable
       ? [{ label: "Correct", onSelect: () => open({ kind: "correct", line: e }), danger: false }]
       : []),
     // Paid on, a bill is corrected, never voided.
-    ...(e.fixable && !e.payments.length
+    ...(e.voidable
       ? [{ label: "Void", onSelect: () => open({ kind: "void", line: e }), danger: true }]
       : []),
   ];

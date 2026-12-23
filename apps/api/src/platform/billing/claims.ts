@@ -18,9 +18,7 @@ import { lockBusiness } from "./business-lock.js";
 import { tsh } from "./invoice-emails.js";
 import { leftOn, SETTLED_SELECT } from "./invoice-state.js";
 import { BillPayments } from "./payments.js";
-
-/** A payment HashiNet recorded with no "I've paid" whose account the business hasn't named yet. */
-export const UNNAMED = { accountId: null, claim: null } as const;
+import { UNNAMED } from "./unnamed.js";
 
 const claimInput = z.object({
   amountTsh: shillings(),

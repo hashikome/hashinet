@@ -20,8 +20,8 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine, optionalLine, parseInput, shillings } from "../../core/http/validation.js";
 import { businessDayOf, dateOf, longDay } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
-import { UNNAMED } from "../../platform/billing/claims.js";
 import { tsh } from "../../platform/billing/invoice-emails.js";
+import { UNNAMED, UNNAMED_SELECT, unnamedPayment } from "../../platform/billing/unnamed.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { cashHeld } from "../cash/held.js";
 import { ExpensesService } from "../expenses/expenses.service.js";
@@ -96,12 +96,7 @@ export class MoneyService {
       closedMonths(this.db, businessId),
       this.db.billPayment.findMany({
         where: { businessId, ...UNNAMED },
-        select: {
-          id: true,
-          amountTsh: true,
-          receivedOn: true,
-          allocations: { select: { invoice: { select: { number: true } } } },
-        },
+        select: UNNAMED_SELECT,
         orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }],
       }),
     ]);
@@ -199,12 +194,7 @@ export class MoneyService {
       cashFlowSince: sumFlows(months.map(flowOf)),
       added,
       loans,
-      unnamed: unnamed.map((p) => ({
-        paymentId: p.id,
-        invoices: p.allocations.map((a) => a.invoice.number).sort(),
-        amountTsh: p.amountTsh,
-        receivedOn: dateOf(p.receivedOn),
-      })),
+      unnamed: unnamed.map(unnamedPayment),
       canMove: allows(staff.role, "money_account.move"),
       canTransfer: allows(staff.role, "money_account.transfer"),
       canCheck: allows(staff.role, "money_account.check"),

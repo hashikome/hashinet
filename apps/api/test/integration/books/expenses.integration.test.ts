@@ -744,6 +744,13 @@ describe("a payment HashiNet recorded with no claim", () => {
       );
     const [asks] = await issues();
     expect(asks?.payment).toMatchObject({ invoices: ["INV-2026-11-0902"], amountTsh: 40_000 });
+    // Bills to pay offers to name it; HashiNet's team never learns whether it was named.
+    const paymentsOf = async (c: typeof owner, query: string) =>
+      (
+        (await c.request("GET", `/api/billing/account${query}`)).body as BillingAccount
+      ).payments.map((p) => p.unnamed);
+    expect(await paymentsOf(owner, "")).toEqual([true]);
+    expect(await paymentsOf(manager, `?businessId=${businessId}`)).toEqual([null]);
     // It left one of the accounts, but no account's balance says so until it is named.
     const waiting = await money();
     expect(waiting.inAccountsTsh).toBe(before.inAccountsTsh - 40_000);

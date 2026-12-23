@@ -66,10 +66,12 @@ export async function flowRecords(
  * money added less money taken out, the owner's own money paying a cost among it.
  */
 export function cashFlowOf(lines: ExpenseLine[], records: FlowRecords) {
+  // A bill pays only through its payments, each line its own share of them; anything else was paid
+  // when it is booked.
   const paidIn = (l: ExpenseLine, m: string) =>
-    l.payments.length > 0
+    l.owedTo !== null
       ? l.payments.filter((p) => monthKey(p.bookedOn) === m).reduce((s, p) => s + p.amountTsh, 0)
-      : l.status === "paid" && l.paidFrom !== null && monthKey(l.bookedOn) === m
+      : l.status === "paid" && monthKey(l.bookedOn) === m
         ? l.amountTsh
         : 0;
   const own = lines.filter((l) => !l.hashinet);

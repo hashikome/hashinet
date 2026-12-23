@@ -28,7 +28,7 @@ export const KIND_NAME: Record<IssueKind, string> = {
   cash_short: "Cash",
   cost_to_approve: "Cash",
   statement_difference: "Statement",
-  payment_account: "Payment",
+  payment_account: "Bill",
 };
 
 /** The kinds nobody claims or hands on: whoever sees one is who it is for. */
@@ -158,7 +158,7 @@ export function cashText(i: IssueRecord): string | null {
   }
   const p = i.payment;
   if (i.kind === "payment_account" && p !== null) {
-    return `HashiNet received ${tsh(p.amountTsh)} on ${shortDate(calendarDay(p.receivedOn))}, with no "I've paid" to say which account it left. Name it, and the books take it out of that account.`;
+    return `HashiNet's team recorded ${tsh(p.amountTsh)} paid on ${shortDate(calendarDay(p.receivedOn))}${p.reference ? ` (${p.reference})` : ""} with no "I've paid" from you. Name the account it left, so its balance is right.`;
   }
   const c = i.cash;
   if (c === null) return null;

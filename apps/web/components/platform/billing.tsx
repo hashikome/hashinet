@@ -146,9 +146,15 @@ export function InvoicesPanel({
   const pays = claims !== null && can("bill.claim");
   // The account a payment HashiNet recorded left is the business's to name, on the invoice it paid.
   const unnamed = (i: InvoiceRecord): UnnamedPayment | null => {
-    const p = payments?.find((x) => x.unnamed && x.invoices.includes(i.number));
+    const p = payments?.find((x) => x.unnamed === true && x.invoices.includes(i.number));
     return p && pays
-      ? { paymentId: p.id, invoices: p.invoices, amountTsh: p.amountTsh, receivedOn: p.receivedOn }
+      ? {
+          paymentId: p.id,
+          invoices: p.invoices,
+          amountTsh: p.amountTsh,
+          receivedOn: p.receivedOn,
+          reference: p.reference,
+        }
       : null;
   };
   const told = (i: InvoiceRecord) => claims?.find((c) => c.invoiceNumber === i.number) ?? null;

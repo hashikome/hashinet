@@ -163,6 +163,7 @@ function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: strin
     // Correct and Void: not for what settles a handover or explains a statement. In a closed month they
     // are booked in the open one (`bookedLines`).
     fixable: row.writtenOff === null && row.charges === null,
+    voidable: row.writtenOff === null && row.charges === null && paid.length === 0,
     corrected: row.reason,
     payments: paid.map((p) => ({
       on: dateOf(p.on),
@@ -199,7 +200,6 @@ function bookedLines(rows: Row[], current: ExpenseLine, closed: Map<string, Date
   const asBooked = (row: Row, on: string, id: string, what: string, sign: 1 | -1): ExpenseLine => ({
     ...current,
     id,
-    on: current.on,
     bookedOn: on,
     recordedLate: monthKey(on) !== monthKey(current.on),
     what,
@@ -214,6 +214,7 @@ function bookedLines(rows: Row[], current: ExpenseLine, closed: Map<string, Date
     // A bill's money is in its payments, on its current line; these lines move only its cost.
     paidFrom: row.paid === "owed" ? null : current.paidFrom,
     fixable: false,
+    voidable: false,
     corrected: row.reason,
     payments: [],
   });
@@ -325,7 +326,7 @@ export class ExpensesService {
           chain,
           r.voidedAt === null
             ? current
-            : { ...current, status: "void", leftTsh: 0, fixable: false },
+            : { ...current, status: "void", leftTsh: 0, fixable: false, voidable: false },
           closed,
         );
       })

@@ -154,8 +154,11 @@ export interface BillPaymentRecord {
   amountTsh: number;
   /** The invoice numbers it settled, oldest first. */
   invoices: string[];
-  /** Recorded by HashiNet with no "I've paid", and the business hasn't named the account it left yet. */
-  unnamed: boolean;
+  /**
+   * Recorded by HashiNet with no "I've paid", and the business hasn't named the account it left yet. Null
+   * on HashiNet's side: which account paid is the business's books.
+   */
+  unnamed: boolean | null;
 }
 
 /** Who a business is to HashiNet's billing: its name, who is billed, its terms, where it pays. */

@@ -18,6 +18,7 @@ import { z } from "zod";
 import { returnHandovers } from "../../books/cash/returns.js";
 import type { Principal } from "../../core/access/principal.js";
 import { assignableRoles, outranks } from "../../core/access/rank.js";
+import { reachesAll } from "../../core/access/venue-scope.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { requireConfirmed } from "../../core/auth/confirmed.js";
 import {
@@ -115,7 +116,7 @@ export class TeamService {
       members: members.map((m) => {
         const venues = m.venues.map((v) => v.venueId);
         const manageable =
-          m.id !== staff.membershipId && outranks(staff.role, m.role) && reaches(staff, venues);
+          m.id !== staff.membershipId && outranks(staff.role, m.role) && reachesAll(staff, venues);
         return {
           membershipId: m.id,
           name: m.user.name,
@@ -158,7 +159,7 @@ export class TeamService {
       where: { ...listed(), email: input.email, ...workspace(staff) },
       select: { role: true, venueIds: true },
     });
-    if (earlier.some((i) => !outranks(staff.role, i.role) || !reaches(staff, i.venueIds))) {
+    if (earlier.some((i) => !outranks(staff.role, i.role) || !reachesAll(staff, i.venueIds))) {
       throw new ConflictException(
         apiError("CONFLICT", "Someone above you has already invited this person."),
       );
@@ -369,7 +370,7 @@ export class TeamService {
       where: { id: { in: chosen }, businessId: staff.businessId },
     });
     if (found !== chosen.length) throw badVenues("must be this business's venues");
-    if (!reaches(staff, chosen)) throw outOfReach();
+    if (!reachesAll(staff, chosen)) throw outOfReach();
     return chosen;
   }
 
@@ -386,7 +387,7 @@ export class TeamService {
     }
     if (!outranks(staff.role, member.role)) throw outranked();
     const venues = member.venues.map((v) => v.venueId);
-    if (!reaches(staff, venues)) throw outOfReach();
+    if (!reachesAll(staff, venues)) throw outOfReach();
     return { id: member.id, userId: member.userId, role: member.role, venueIds: venues };
   }
 
@@ -397,7 +398,7 @@ export class TeamService {
     });
     if (!row) throw notFound();
     if (!outranks(staff.role, row.role)) throw outranked();
-    if (!reaches(staff, row.venueIds)) throw outOfReach();
+    if (!reachesAll(staff, row.venueIds)) throw outOfReach();
     return row;
   }
 
@@ -407,7 +408,7 @@ export class TeamService {
       include: { invitedBy: { include: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "desc" },
     });
-    return rows.filter((r) => reaches(staff, r.venueIds)).map(invitationRecordOf);
+    return rows.filter((r) => reachesAll(staff, r.venueIds)).map(invitationRecordOf);
   }
 
   private async pendingInvitation(staff: Principal, id: string): Promise<InvitationRecord> {
@@ -433,12 +434,4 @@ function workspace(staff: Principal) {
   return staff.scope === "platform"
     ? { scope: "platform" as const, businessId: null }
     : { scope: "business" as const, businessId: staff.businessId };
-}
-
-/** Whether the reader reaches these venues: every one, or a venue manager's own. A role over the
- * whole workspace (no venues) is reached only by a reader over the whole workspace too. */
-function reaches(staff: Principal, venueIds: string[]): boolean {
-  if (staff.venueIds === null) return true;
-  const own = staff.venueIds;
-  return venueIds.length > 0 && venueIds.every((v) => own.includes(v));
 }

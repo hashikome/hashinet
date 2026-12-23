@@ -21,11 +21,12 @@ import {
 import { passedSetup } from "../../network/routers/router-journey.js";
 import { BillReminders } from "./bill-reminders.js";
 import { BillingSettings, businessFeeTerms } from "./billing-settings.js";
-import { BillClaims, UNNAMED } from "./claims.js";
+import { BillClaims } from "./claims.js";
 import { INVOICE_INCLUDE, invoiceRecord } from "./invoice-record.js";
 import { BILLING_STARTS } from "./invoices.js";
 import { OWNERS } from "./owner-mail.js";
 import { ServiceAccessService } from "./service-access.js";
+import { UNNAMED } from "./unnamed.js";
 
 /** What Billing shows: a business's account, HashiNet's overview, and one invoice. */
 @Injectable()
@@ -111,7 +112,10 @@ export class BillingAccounts {
           .map((a) => a.invoice)
           .sort((x, y) => x.dueOn.getTime() - y.dueOn.getTime())
           .map((i) => i.number),
-        unnamed: p.accountId === UNNAMED.accountId && p.claim === UNNAMED.claim,
+        unnamed:
+          staff.scope === "business"
+            ? p.accountId === UNNAMED.accountId && p.claim === UNNAMED.claim
+            : null,
       })),
       access,
       claims,

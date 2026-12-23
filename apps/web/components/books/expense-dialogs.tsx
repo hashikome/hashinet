@@ -640,10 +640,14 @@ export function NamePaymentAccount({
   return (
     <Dialog label="Which account paid?" onClose={onClose}>
       <DialogClose onClose={onClose} />
-      <h2>Which account paid {paid}?</h2>
+      <h2>
+        Which account paid <span className="nowrap">{paid}</span>?
+      </h2>
       <p className="muted">
-        HashiNet received {tsh(payment.amountTsh)} on {shortDate(calendarDay(payment.receivedOn))}.
-        The books take it out of the account you name.
+        HashiNet's team recorded {tsh(payment.amountTsh)} on{" "}
+        {shortDate(calendarDay(payment.receivedOn))}
+        {payment.reference ? `, reference ${payment.reference}` : ""}. Choose the account it was
+        paid from.
       </p>
       <form
         className="form"

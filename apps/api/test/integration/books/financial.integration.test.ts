@@ -519,6 +519,55 @@ describe("Reports › Financial", () => {
     );
   });
 
+  test("a bill paid in full in its closed month and corrected later is paid once, and can't be voided", async () => {
+    const { owner, bank, lodge, month } = await setUp();
+    expect(
+      (
+        await owner.request("POST", "/api/expenses", {
+          venueId: lodge,
+          on: dayIn(month, 12),
+          category: "utilities",
+          what: "Electricity",
+          amountTsh: 40_000,
+          paid: "owed",
+          owedTo: "TANESCO",
+          invoiceNo: "TN-1",
+        })
+      ).status,
+    ).toBe(204);
+    const bill = await t.db.expense.findFirstOrThrow({ where: { what: "Electricity" } });
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${bill.id}/payments`, {
+          amountTsh: 40_000,
+          on: dayIn(month, 20),
+          reference: "",
+          accountId: bank,
+        })
+      ).status,
+    ).toBe(204);
+    const flowNow = async () => (await financialOf(owner, thisMonth())).cashFlow?.month;
+    const before = await flowNow();
+    expect((await owner.request("POST", `/api/books/months/${month}/close`)).status).toBe(204);
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${bill.id}/correct`, {
+          venueId: lodge,
+          category: "utilities",
+          what: "Electricity, lodge meter",
+          amountTsh: 40_000,
+          reason: "Named the meter",
+        })
+      ).status,
+    ).toBe(204);
+    // Its money left in the closed month: the open month pays nothing for it again.
+    expect(await flowNow()).toEqual(before);
+    const now = (
+      (await owner.request("GET", `/api/expenses?month=${thisMonth()}`)).body as ExpenseList
+    ).lines.find((l) => l.what === "Electricity, lodge meter");
+    expect(now).toMatchObject({ status: "paid", fixable: true, voidable: false });
+  });
+
   test("a cost paid from own money or from cash keeps its closed month when voided or corrected", async () => {
     const { owner, lodge, month, businessId } = await setUp();
     expect(

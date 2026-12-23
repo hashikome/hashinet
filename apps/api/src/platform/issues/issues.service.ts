@@ -33,6 +33,7 @@ import { oneLine } from "../../core/http/validation.js";
 import { businessDayOf, dateOf } from "../../core/time/business-day.js";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client.js";
 import type { IssueKind } from "../../generated/prisma/enums.js";
+import { UNNAMED_SELECT, unnamedPayment } from "../billing/unnamed.js";
 
 const DAY_MS = 86_400_000;
 
@@ -593,24 +594,9 @@ export class IssuesService {
     if (ids.length === 0) return new Map();
     const payments = await this.db.billPayment.findMany({
       where: { id: { in: ids } },
-      select: {
-        id: true,
-        amountTsh: true,
-        receivedOn: true,
-        allocations: { select: { invoice: { select: { number: true } } } },
-      },
+      select: UNNAMED_SELECT,
     });
-    return new Map(
-      payments.map((p) => [
-        `payment:${p.id}`,
-        {
-          paymentId: p.id,
-          invoices: p.allocations.map((a) => a.invoice.number),
-          amountTsh: p.amountTsh,
-          receivedOn: dateOf(p.receivedOn),
-        },
-      ]),
-    );
+    return new Map(payments.map((p) => [`payment:${p.id}`, unnamedPayment(p)]));
   }
 
   /** A statement difference's account and figures, by its check (`statement:<checkId>`). */

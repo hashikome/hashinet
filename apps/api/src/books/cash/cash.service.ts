@@ -19,6 +19,7 @@ import { z } from "zod";
 import { allows } from "../../core/access/policy.js";
 import type { Principal } from "../../core/access/principal.js";
 import { outranks } from "../../core/access/rank.js";
+import { reachesAll } from "../../core/access/venue-scope.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
@@ -84,9 +85,7 @@ const firstName = (name: string) => name.split(" ")[0] ?? name;
  * venues are theirs, as removing them asks (TeamService), since they hold the cash afterwards.
  */
 const mayStandIn = (staff: Principal, role: MembershipRole, venueIds: string[]) =>
-  outranks(staff.role, role) &&
-  (staff.venueIds === null ||
-    (venueIds.length > 0 && venueIds.every((v) => staff.venueIds?.includes(v))));
+  outranks(staff.role, role) && reachesAll(staff, venueIds);
 const NOTHING: Held = { heldTsh: 0, handedOutTsh: 0, waitingCostsTsh: 0 };
 /** Who cash can be handed to: whoever keeps a venue's or the business's money. */
 const RECEIVERS = ["owner", "business_manager", "venue_manager"] as const;
@@ -834,10 +833,6 @@ export class CashService {
   }
 
   /**
-   * A cost's receipt photo: for whoever keeps the books at its venue, whoever approves there, and the
-   * person whose cash paid it. Null when there is none to show.
-   */
-  /**
    * Declines a cost waiting at the reader's venues, with why: it never enters the books, its payer's cash
    * is free again, and they see why (`notices`). Whoever may approve it may decline it.
    */
@@ -979,6 +974,10 @@ export class CashService {
     }
   }
 
+  /**
+   * A cost's receipt photo: for whoever keeps the books at its venue, whoever approves there, and the
+   * person whose cash paid it. Null when there is none to show.
+   */
   async receipt(staff: Principal, id: string): Promise<Uint8Array> {
     const businessId = businessOf(staff);
     const cost = await this.db.expense.findFirst({

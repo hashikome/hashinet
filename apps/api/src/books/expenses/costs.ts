@@ -111,6 +111,7 @@ export function hashinetLines(
     dueOn: summary.dueOn,
     hashinet: true,
     fixable: false,
+    voidable: false,
     corrected: null,
     payments: [],
   };

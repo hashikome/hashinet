@@ -120,6 +120,8 @@ export interface ExpenseLine {
    * charges, and what is booked or paid on in a closed month.
    */
   fixable: boolean;
+  /** Whether Void is open on it: fixable, and nothing was ever paid on it (a bill paid on is corrected). */
+  voidable: boolean;
   /** Why it was last corrected, as the reader sees it. */
   corrected: string | null;
   /** Payments made on a bill so far. */
@@ -354,6 +356,8 @@ export interface UnnamedPayment {
   amountTsh: number;
   /** YYYY-MM-DD. */
   receivedOn: string;
+  /** As HashiNet recorded it, such as the mobile money message's. */
+  reference: string | null;
 }
 
 /** A statement check on an account's page: the statement against the books, and what caused a difference. */
