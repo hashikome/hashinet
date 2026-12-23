@@ -25,7 +25,7 @@ import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { freeOf, heldBy } from "../cash/held.js";
 import { receiptRoute } from "../cash/receipts.js";
-import { bookOn, booksDay, closedMonths, monthKey, refuseClosed } from "../months/closed.js";
+import { bookedFor, bookOn, booksDay, closedMonths, monthKey } from "../months/closed.js";
 import { GROUP_OF, hashinetLines } from "./costs.js";
 
 const expenseInput = z
@@ -136,13 +136,7 @@ function paidFromOf(
  * One expense as the reader sees it. `payer` is whoever paid it with their own money: the first row's
  * recorder, whoever corrected it since.
  */
-function lineOf(
-  row: Row,
-  paid: PaymentRow[],
-  payer: string | null,
-  today: string,
-  closed: Map<string, Date>,
-): ExpenseLine {
+function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: string): ExpenseLine {
   const paidTsh = paid.reduce((sum, p) => sum + p.amountTsh, 0);
   const owed = row.paid === "owed";
   const leftTsh = owed ? Math.max(0, row.amountTsh - paidTsh) : 0;
@@ -165,12 +159,9 @@ function lineOf(
     invoiceNo: row.invoiceNo,
     dueOn,
     hashinet: false,
-    // Correct and Void: not for what settles a handover or explains a statement, nor once it or a
-    // payment on it is booked in a closed month.
-    fixable:
-      row.writtenOff === null &&
-      row.charges === null &&
-      ![row.bookedOn, ...paid.map((p) => p.bookedOn)].some((d) => closed.has(monthKey(dateOf(d)))),
+    // Correct and Void: not for what settles a handover or explains a statement. In a closed month they
+    // are booked in the open one (`bookedLines`).
+    fixable: row.writtenOff === null && row.charges === null,
     corrected: row.reason,
     payments: paid.map((p) => ({
       on: dateOf(p.on),
@@ -180,6 +171,83 @@ function lineOf(
       reference: p.reference,
     })),
   };
+}
+
+/**
+ * An expense's lines in the months they are booked in. Its correction chain (`rows`, oldest first, the
+ * current row last) is read as states: each correction is booked when it was made, in its month unless
+ * that month was closed by then, and a void is a last state of nothing. Within one month only the last
+ * state counts, so an expense whose changes all fall in one month is its current line alone, or nothing
+ * once void. Across months, a closed month keeps the state it was closed with, and the next month takes
+ * it back and books what followed: a closed month's figures never move.
+ */
+function bookedLines(rows: Row[], current: ExpenseLine, closed: Map<string, Date>): ExpenseLine[] {
+  const head = rows[rows.length - 1];
+  const first = rows[0];
+  if (head === undefined || first === undefined) return [];
+  const states: { row: Row | null; on: string }[] = [];
+  let booked = dateOf(first.bookedOn);
+  rows.forEach((row, i) => {
+    if (i > 0) booked = bookedFor(closed, booked, row.createdAt);
+    states.push({ row, on: booked });
+  });
+  if (head.voidedAt !== null)
+    states.push({ row: null, on: bookedFor(closed, booked, head.voidedAt) });
+  // The last state of each month.
+  const months = states.filter((st, i) => monthKey(st.on) !== monthKey(states[i + 1]?.on ?? ""));
+  const asBooked = (row: Row, on: string, id: string, what: string, sign: 1 | -1): ExpenseLine => ({
+    ...current,
+    id,
+    on: current.on,
+    bookedOn: on,
+    recordedLate: monthKey(on) !== monthKey(current.on),
+    what,
+    category: row.category,
+    group: GROUP_OF[row.category],
+    venue: row.venue,
+    amountTsh: sign * row.amountTsh,
+    leftTsh: 0,
+    // A bill's money is in its payments, on its current line; these lines move only its cost.
+    paidFrom: row.paid === "owed" ? null : current.paidFrom,
+    fixable: false,
+    corrected: row.reason,
+    payments: [],
+  });
+  // A bill's payments stay with the line booked in their month, so the cash flow keeps their kind.
+  const paidIn = (from: string, to: string | null) =>
+    current.payments.filter(
+      (p) =>
+        monthKey(p.bookedOn) >= monthKey(from) &&
+        (to === null || monthKey(p.bookedOn) < monthKey(to)),
+    );
+  return months.flatMap((st, i) => {
+    const next = months[i + 1] ?? null;
+    if (st.row === null) return [];
+    const isCurrent = next === null;
+    const line = isCurrent
+      ? {
+          ...current,
+          bookedOn: st.on,
+          recordedLate: monthKey(st.on) !== monthKey(current.on),
+          payments: months.length > 1 ? paidIn(st.on, null) : current.payments,
+        }
+      : {
+          ...asBooked(st.row, st.on, `${current.id}~${i}`, st.row.what, 1),
+          payments: paidIn(i === 0 ? "0000-01" : st.on, next.on),
+        };
+    return next === null
+      ? [line]
+      : [
+          line,
+          asBooked(
+            st.row,
+            next.on,
+            `${current.id}~${i}r`,
+            `${st.row.what}, reversed (recorded late)`,
+            -1,
+          ),
+        ];
+  });
 }
 
 /**
@@ -200,15 +268,13 @@ export class ExpensesService {
   async linesFor(staff: Principal, now: Date): Promise<ExpenseLine[]> {
     const businessId = businessOf(staff);
     const today = businessDayOf(now);
-    const venues = staff.venueIds === null ? {} : { venueId: { in: staff.venueIds } };
     const [rows, invoices, closed] = await Promise.all([
       this.db.expense.findMany({
         // A cost from someone's cash counts once approved; until then it waits in Cash.
+        // Void ones too, and at every venue: what a closed month holds of them stays in it.
         where: {
           businessId,
-          voidedAt: null,
           correctedBy: null,
-          ...venues,
           OR: [{ paid: { not: "cash" } }, { approvedAt: { not: null } }],
         },
         include: ROW_INCLUDE,
@@ -218,7 +284,7 @@ export class ExpensesService {
       closedMonths(this.db, businessId),
     ]);
     const ownMoney = rows.filter((r) => r.paid === "own_money");
-    const [payments, firsts] = await Promise.all([
+    const [payments, firsts, earlier] = await Promise.all([
       this.db.expensePayment.findMany({
         where: { expenseId: { in: rows.map(firstOf) } },
         include: { account: { select: { name: true } } },
@@ -228,19 +294,38 @@ export class ExpensesService {
         where: { id: { in: ownMoney.map(firstOf) } },
         select: { id: true, recordedBy: { select: { user: { select: { name: true } } } } },
       }),
+      // The rows each current one corrected, oldest first.
+      this.db.expense.findMany({
+        where: {
+          businessId,
+          correctedBy: { isNot: null },
+          OR: [{ id: { in: rows.map(firstOf) } }, { firstId: { in: rows.map(firstOf) } }],
+        },
+        include: ROW_INCLUDE,
+        orderBy: { createdAt: "asc" },
+      }),
     ]);
     // Null once the person who paid has left and their membership is gone; the web says so.
     const payerOf = (r: Row) =>
       firsts.find((f) => f.id === firstOf(r))?.recordedBy?.user.name ?? null;
-    const entered = rows.map((r) =>
-      lineOf(
-        r,
-        payments.filter((p) => p.expenseId === firstOf(r)),
-        r.paid === "own_money" ? payerOf(r) : null,
-        today,
-        closed,
-      ),
-    );
+    const entered = rows
+      .flatMap((r) => {
+        const current = lineOf(
+          r,
+          payments.filter((p) => p.expenseId === firstOf(r)),
+          r.paid === "own_money" ? payerOf(r) : null,
+          today,
+        );
+        const chain = [...earlier.filter((e) => firstOf(e) === firstOf(r)), r];
+        return bookedLines(
+          chain,
+          r.voidedAt === null
+            ? current
+            : { ...current, status: "void", leftTsh: 0, fixable: false },
+          closed,
+        );
+      })
+      .filter((l) => reaches(staff, l.venue === null ? null : l.venue.id));
     const hashinet = invoices
       .flatMap((i) => hashinetLines(i, closed, now))
       .filter((l) => reaches(staff, l.venue === null ? null : l.venue.id));
@@ -417,14 +502,13 @@ export class ExpensesService {
     }
     const paid = await tx.expensePayment.findMany({
       where: { expenseId: firstOf(row) },
-      select: { amountTsh: true, bookedOn: true },
+      select: { amountTsh: true },
     });
     return {
       row,
       businessId,
       paidTsh: paid.reduce((sum, p) => sum + p.amountTsh, 0),
       payments: paid.length,
-      bookedOn: [row.bookedOn, ...paid.map((p) => p.bookedOn)].map(dateOf),
     };
   }
 
@@ -432,8 +516,7 @@ export class ExpensesService {
     const input = parseInput(correctInput, body);
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessOf(staff));
-      const { row, businessId, paidTsh, bookedOn } = await this.current(tx, staff, id);
-      refuseClosed(await closedMonths(tx, businessId), bookedOn);
+      const { row, businessId, paidTsh } = await this.current(tx, staff, id);
       await this.venueFor(tx, staff, businessId, input.venueId);
       if (input.amountTsh < paidTsh) {
         throw invalid({ amountTsh: `can't be below what was paid on it` });
@@ -532,8 +615,7 @@ export class ExpensesService {
     const input = parseInput(voidInput, body);
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessOf(staff));
-      const { row, businessId, payments, bookedOn } = await this.current(tx, staff, id);
-      refuseClosed(await closedMonths(tx, businessId), bookedOn);
+      const { row, businessId, payments } = await this.current(tx, staff, id);
       // Money paid out on it would then stand against nothing: correct it instead.
       if (payments > 0) {
         throw new ConflictException(

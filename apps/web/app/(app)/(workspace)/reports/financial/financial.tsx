@@ -227,7 +227,7 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                     </Pill>
                   ),
                   c.closed ? (
-                    v.canReopen && c.reopenable ? (
+                    v.canReopen ? (
                       <Button
                         key="a"
                         busy={acting === c.month}

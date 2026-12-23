@@ -349,7 +349,8 @@ export class FinancialService {
             .map((m) => ({
               month: m,
               closed: closed.has(m),
-              reopenable: closed.has(m) && ![...closed.keys()].some((c) => c > m),
+              // Reopening it reopens these: it and every later closed month.
+              reopens: closed.has(m) ? [...closed.keys()].filter((c) => c >= m).sort() : [],
               unchecked: accounts
                 .filter((a) => a.checkedTo === null || a.checkedTo < monthEnd(m))
                 .map((a) => a.name),
@@ -493,29 +494,26 @@ export class FinancialService {
       if (!row) {
         throw new ConflictException(apiError("CONFLICT", `${monthWords(m)} is open.`));
       }
-      // What was booked late out of it is booked in a later month: reopening under a closed one
-      // would move it back and change that month.
-      const later = [...(await closedMonths(tx, businessId)).keys()].filter((c) => c > m).sort();
-      if (later.length > 0) {
-        throw new ConflictException(
-          apiError(
-            "CONFLICT",
-            `${monthWords(later[later.length - 1] ?? m)} is closed too: reopen the later months first.`,
-          ),
+      // What was booked late out of it is booked in a later month: reopening it reopens every later
+      // closed month too, as accounting systems do, so no closed month moves; each is closed again.
+      const reopened = await tx.monthClose.findMany({
+        where: { businessId, month: { gte: row.month } },
+        orderBy: { month: "asc" },
+      });
+      await tx.monthClose.deleteMany({ where: { id: { in: reopened.map((c) => c.id) } } });
+      for (const c of reopened) {
+        await this.audit.record(
+          staff,
+          {
+            action: "month.reopen",
+            businessId,
+            venueId: null,
+            target: { type: "month_close", id: c.id },
+            change: { before: { month: monthWords(monthKey(dateOf(c.month))) }, after: {} },
+          },
+          tx,
         );
       }
-      await tx.monthClose.delete({ where: { id: row.id } });
-      await this.audit.record(
-        staff,
-        {
-          action: "month.reopen",
-          businessId,
-          venueId: null,
-          target: { type: "month_close", id: row.id },
-          change: { before: { month: monthWords(m) }, after: {} },
-        },
-        tx,
-      );
     });
   }
 }

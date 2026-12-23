@@ -11,6 +11,7 @@ import { CATEGORY_NAME } from "@hashinet/types";
 import { useRef, useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import { tsh } from "@/lib/money";
+import { shrinkPhoto } from "@/lib/photo";
 import { useSubmit } from "@/lib/submit";
 import { useVenues } from "@/lib/venues";
 import { firstName } from "@/lib/words";
@@ -373,7 +374,7 @@ export function PayCost({
               try {
                 const { receiptKey } = await api.upload<ReceiptUpload>(
                   "/api/cash/receipts",
-                  chosen,
+                  await shrinkPhoto(chosen),
                   "POST",
                 );
                 setD((was) => ({ ...was, receiptKey }));

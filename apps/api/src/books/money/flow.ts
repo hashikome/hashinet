@@ -69,7 +69,7 @@ export function cashFlowOf(lines: ExpenseLine[], records: FlowRecords) {
   const paidIn = (l: ExpenseLine, m: string) =>
     l.payments.length > 0
       ? l.payments.filter((p) => monthKey(p.bookedOn) === m).reduce((s, p) => s + p.amountTsh, 0)
-      : l.status === "paid" && monthKey(l.bookedOn) === m
+      : l.status === "paid" && l.paidFrom !== null && monthKey(l.bookedOn) === m
         ? l.amountTsh
         : 0;
   const own = lines.filter((l) => !l.hashinet);

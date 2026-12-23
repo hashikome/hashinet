@@ -232,12 +232,16 @@ happened (`on`, which the accounts' balances and statement checks read) and the 
 booked on the day it is recorded, and Expenses shows it "(recorded late)", with the day it is dated; a
 HashiNet invoice or payment for a closed month counts in the month it was issued or recorded, and a
 credit note issued after the close is a line of its own, taken off in the month it was issued. A cash
-cost approved after its month closed counts on the day it was approved. What is booked in a closed
-month, or a bill paid on in one, can't be corrected or voided until the owner reopens it, and Expenses
-doesn't offer it. A month can be closed once it is over, from the first account's opening month, and
+cost approved after its month closed counts on the day it was approved. Correct and Void stay open on
+what a closed month holds, as accounting systems book a correction in the open period: a correction or
+a void is booked when it is made, and once the month it changes is closed, that month keeps the line as
+booked and the open month takes it back ("…, reversed (recorded late)") and books what replaced it, or
+nothing for a void. A bill's payments stay with the line booked in their month. The expense's chain of
+corrections (`corrects_id`) is read this way in `bookedLines` (`books/expenses/expenses.service.ts`);
+nothing extra is stored. A month can be closed once it is over, from the first account's opening month, and
 from November 2026 once HashiNet's monthly run has invoiced it, so a closed month never holds the fee
-estimate. Months reopen from the latest back, since what was booked late out of a month sits in a later
-one. A HashiNet invoice voided after its month was closed (by HashiNet, or when a site or venue is
+estimate. Reopening a month reopens every later closed month with it, since what was booked late out
+of a month sits in a later one; the owner closes them again. A HashiNet invoice voided after its month was closed (by HashiNet, or when a site or venue is
 removed) stays in that month, and the void takes it back in the month it was voided, as a line of its own. The Months panel says which accounts aren't checked to its end. Closing and reopening are in
 the business's Audit log. The books' dates are never before 2000.
 

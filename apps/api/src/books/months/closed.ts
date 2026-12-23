@@ -1,7 +1,5 @@
-import { ConflictException } from "@nestjs/common";
 import { z } from "zod";
 import type { PrismaService } from "../../core/database/prisma.service.js";
-import { apiError } from "../../core/http/error-envelope.js";
 import { businessDayOf, dateOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
@@ -47,20 +45,4 @@ export function bookOn(closed: Map<string, Date>, day: string, today: string): s
 export function bookedFor(closed: Map<string, Date>, day: string, recordedAt: Date): string {
   const closedAt = closed.get(monthKey(day)) ?? null;
   return closedAt !== null && closedAt <= recordedAt ? businessDayOf(recordedAt) : day;
-}
-
-/**
- * Correcting or voiding a record booked in a closed month, or paid on in one, would change that month:
- * the owner reopens it first. `bookedOn` is the record's day and its payments'.
- */
-export function refuseClosed(closed: Map<string, Date>, bookedOn: string[]): void {
-  const month = bookedOn.map(monthKey).find((m) => closed.has(m)) ?? null;
-  if (month !== null) {
-    throw new ConflictException(
-      apiError(
-        "CONFLICT",
-        `${monthWords(month)} is closed: only the owner reopens it to change what is booked in it.`,
-      ),
-    );
-  }
 }

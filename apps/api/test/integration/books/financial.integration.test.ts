@@ -360,23 +360,45 @@ describe("Reports › Financial", () => {
     const thisOne = (await financialOf(owner, thisMonth())).figures;
     expect(thisOne.costs.find((c) => c.category === "general")?.amountTsh).toBe(3_000);
 
-    // The bill paid in the closed month is not corrected while it is closed; the web isn't offered it.
-    expect(list.lines.find((l) => l.id === water.id)?.fixable).toBe(false);
+    // The bill paid on in the closed month is corrected in the open one: November keeps it as booked,
+    // December takes it back and books it as corrected.
+    expect(list.lines.find((l) => l.id === water.id)?.fixable).toBe(true);
     expect(
       (
         await owner.request("POST", `/api/expenses/${water.id}/correct`, {
           venueId: lodge,
           category: "buildings_equipment",
-          what: "Water",
+          what: "Water tank",
           amountTsh: 30_000,
           reason: "It was a tank",
         })
       ).status,
-    ).toBe(409);
+    ).toBe(204);
+    const corrected = await financialOf(owner);
+    expect(corrected.figures).toEqual(before.figures);
+    expect(corrected.cashFlow?.month).toEqual(before.cashFlow?.month);
+    expect(corrected.venues).toEqual(before.venues);
+    const late = (await owner.request("GET", `/api/expenses?month=${thisMonth()}`))
+      .body as ExpenseList;
+    expect(late.lines.find((l) => l.what === "Water, reversed (recorded late)")).toMatchObject({
+      amountTsh: -30_000,
+      category: "utilities",
+      bookedOn: today(),
+      fixable: false,
+    });
+    expect(late.lines.find((l) => l.what === "Water tank")).toMatchObject({
+      amountTsh: 30_000,
+      category: "buildings_equipment",
+      bookedOn: today(),
+      recordedLate: true,
+      leftTsh: 20_000,
+      fixable: true,
+    });
     // Paying the rest of it now is booked now.
+    const tank = late.lines.find((l) => l.what === "Water tank")?.id ?? "";
     expect(
       (
-        await owner.request("POST", `/api/expenses/${water.id}/payments`, {
+        await owner.request("POST", `/api/expenses/${tank}/payments`, {
           amountTsh: 20_000,
           on: dayIn(month, 26),
           reference: "",
@@ -557,25 +579,38 @@ describe("Reports › Financial", () => {
     });
     expect(ledger).toBe(1);
 
-    // What is booked in a closed month is not corrected or voided until it is reopened.
+    // Voided after its month was closed, a cost is taken back in the open month; the closed month keeps it.
     const fibre = await t.db.expense.findFirstOrThrow({ where: { what: "Fibre", venueId: lodge } });
     expect(
       (await owner.request("POST", `/api/expenses/${fibre.id}/void`, { reason: "Mistake" })).status,
-    ).toBe(409);
+    ).toBe(204);
     expect((await financialOf(owner)).figures).toEqual(before);
+    const taken = (await owner.request("GET", `/api/expenses?month=${thisMonth()}`))
+      .body as ExpenseList;
+    expect(taken.lines.find((l) => l.what === "Fibre, reversed (recorded late)")).toMatchObject({
+      amountTsh: -fibre.amountTsh,
+      bookedOn: today(),
+    });
+    const kept = (await owner.request("GET", `/api/expenses?month=${month}`)).body as ExpenseList;
+    expect(kept.lines.find((l) => l.id === `${fibre.id}~0`)).toMatchObject({
+      amountTsh: fibre.amountTsh,
+      fixable: false,
+    });
 
-    // Months reopen from the latest back: a late record would otherwise move into a closed month.
-    expect((await reopen(owner, earlier)).status).toBe(409);
+    // Reopening a month reopens every later closed month with it.
     const closes = (await financialOf(owner)).closes ?? [];
-    expect(closes.find((c) => c.month === earlier)?.reopenable).toBe(false);
-    expect(closes.find((c) => c.month === month)?.reopenable).toBe(true);
+    expect(closes.find((c) => c.month === earlier)?.reopens).toEqual([earlier, month]);
+    expect(closes.find((c) => c.month === month)?.reopens).toEqual([month]);
     // Only the owner reopens.
     expect((await reopen(upendo)).status).toBe(403);
-    expect((await reopen(owner)).status).toBe(204);
+    expect((await reopen(owner, earlier)).status).toBe(204);
     expect((await reopen(owner)).status).toBe(409);
+    expect(((await financialOf(owner)).closes ?? []).some((c) => c.closed)).toBe(false);
+    // Reopened, the void counts in its own month again: the cost is gone from it.
     expect(
-      (await owner.request("POST", `/api/expenses/${fibre.id}/void`, { reason: "Mistake" })).status,
-    ).toBe(204);
+      (await financialOf(owner)).figures.costs.find((c) => c.category === "internet")?.amountTsh ??
+        0,
+    ).toBe((before.costs.find((c) => c.category === "internet")?.amountTsh ?? 0) - fibre.amountTsh);
 
     // Closing and reopening are in the business's audit log, never HashiNet's team's.
     const audit = (await owner.request("GET", "/api/audit")).body as AuditList;

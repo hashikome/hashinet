@@ -112,6 +112,25 @@ Each slice records, separately:
    and "since we have no router yet … let's build to the end". B3 to B5 are built back to back, each
    on its branch with finish-work, checked against the prototype; the pushes still wait for his word.
 
+5. **The open questions after B5, settled from practice (B6).** Each was put to Paul with how
+   established tools handle it (Xero and QuickBooks lock dates, NetSuite period close, petty cash and
+   cash-handling policies, Cloudflare's R2 guidance); Paul: "proceed with recommendations".
+   - **Correct and Void in a closed month** book the difference in the open month, recorded late, as
+     the prototype does; the closed record stays as it was. Reopening is for real restatements.
+   - **Reopening a month reopens every later closed month** (NetSuite), each audited; the owner closes
+     them again.
+   - **Close waits for HashiNet's monthly run**, and **a void after a close is a reversal line**: kept.
+   - **A waiting cash cost can be declined** with a reason; its cash is free again and the payer is told.
+   - **A handover to someone who leaves before counting it** returns to the giver, unless a manager
+     counts it in their place.
+   - **Self-approval**: only the owner approves their own cost, and it is shown as such.
+   - **Receipt photos** are shrunk on the phone before upload; the server keeps re-encoding them and
+     takes at most 5 MB.
+   - **Receipts get a private bucket of their own**, once Paul has created it and its key.
+   - **A mobile money refund of a cash sale, and a HashiNet payment without a claim, name their
+     account**: asked when recorded, an issue until named.
+   - **Kept as built:** an account page's sales a venue a day; a repayment picks its loan.
+
 ## Surprises & Discoveries
 
 - Observation: an operator's cash on Today is worked out for today only
