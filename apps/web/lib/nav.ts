@@ -52,8 +52,11 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
   const sales = can(platform ? "analytics.platform.read" : "analytics.read");
   const reports = can("analytics.read")
     ? [
-        // Financial is the books' report, for whoever keeps them (prototype `analytics`).
-        ...(can("books.read") ? [{ href: "/reports/financial", label: "Financial" }] : []),
+        // Financial is the books' report, for whoever keeps them (prototype `analytics`); on the
+        // platform, HashiNet's own books (prototype `pfinancial`).
+        ...(can(platform ? "books.platform.read" : "books.read")
+          ? [{ href: "/reports/financial", label: "Financial" }]
+          : []),
         ...(sales ? [{ href: "/reports/sales", label: platform ? "Sales" : "Takings" }] : []),
         { href: "/reports/usage", label: "Usage" },
       ]

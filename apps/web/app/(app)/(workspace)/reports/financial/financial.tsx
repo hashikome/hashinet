@@ -39,8 +39,8 @@ const TAB_NAME: Record<FinancialTab, string> = {
   owns: "Owns and owes",
 };
 /** A signed amount in words: a minus for a loss. */
-const signed = (n: number) => (n < 0 ? `−${tsh(-n)}` : tsh(n));
-const short = (m: string) => monthName(m).slice(0, 3);
+export const signed = (n: number) => (n < 0 ? `−${tsh(-n)}` : tsh(n));
+export const short = (m: string) => monthName(m).slice(0, 3);
 
 const andList = (words: string[]) =>
   new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" }).format(words);
@@ -511,7 +511,7 @@ function NeedsAttention({ items, month }: { items: FinancialAttention[]; month: 
 }
 
 /** Profit or loss by month as columns around zero: the chosen month marked, the month in progress "to date". */
-function ProfitBars({
+export function ProfitBars({
   months,
   chosen,
   current,

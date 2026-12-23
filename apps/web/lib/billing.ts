@@ -1,8 +1,10 @@
 import type {
   BillingAccount,
   BillPaymentMethod,
+  InvoiceKind,
   InvoiceRecord,
   InvoiceState,
+  PlatformCostKind,
 } from "@hashinet/types";
 import type { PillKind } from "@/components/ui/ui";
 import { calendarDay, longDate, monthName } from "./dates";
@@ -25,7 +27,7 @@ export const STATE: Record<InvoiceState, [string, PillKind]> = {
 };
 
 /** What an invoice is for: "November 2026 fees", "Bahari Beach Bar onboarding". */
-export function invoiceWhat(i: InvoiceRecord): string {
+export function invoiceWhat(i: Pick<InvoiceRecord, "kind" | "period" | "venueName">): string {
   if (i.kind === "monthly_fees" && i.period) return `${monthName(i.period)} fees`;
   return i.kind === "site_slot"
     ? `${i.venueName ?? "A venue"}'s extra site`
@@ -74,3 +76,20 @@ export function pausedText(a: BillingAccount): string {
   const since = a.access.overdueSince ? ` since ${fullDay(a.access.overdueSince)}` : "";
   return `Your bill of ${tsh(a.overdueTsh)} has been overdue${since}. Pay it to sell again. Vouchers already sold keep working.`;
 }
+
+/** What a cost of running HashiNet was, as Costs and HashiNet's Financial name it. */
+export const COST_KIND_NAME: Record<PlatformCostKind, string> = {
+  hosting: "Hosting",
+  sms: "SMS",
+  mobile_money_charges: "Mobile money charges",
+  email_delivery: "Email delivery",
+  routers_in_stock: "Routers held in stock",
+  other: "Other",
+};
+
+/** What HashiNet bills, as its Financial names each kind. */
+export const INVOICE_KIND_NAME: Record<InvoiceKind, string> = {
+  monthly_fees: "Monthly fees",
+  onboarding: "Onboarding and router setups",
+  site_slot: "Extra sites",
+};

@@ -5,20 +5,13 @@ import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button, Field, Head, Panel, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
+import { COST_KIND_NAME } from "@/lib/billing";
 import { calendarDay, shortDate, todayIso, writtenDay } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
 
-const KIND_NAME: Record<PlatformCostKind, string> = {
-  hosting: "Hosting",
-  sms: "SMS",
-  mobile_money_charges: "Mobile money charges",
-  email_delivery: "Email delivery",
-  routers_in_stock: "Routers held in stock",
-  other: "Other",
-};
 const count = (n: number) => `${n} ${n === 1 ? "cost" : "costs"}`;
 
 /**
@@ -60,7 +53,7 @@ export default function CostsPage() {
                   <div key="what" className="name">
                     {c.what}
                   </div>,
-                  KIND_NAME[c.kind],
+                  COST_KIND_NAME[c.kind],
                   c.recordedBy ?? "—",
                   tsh(c.amountTsh),
                 ],
@@ -144,7 +137,7 @@ function AddCost({ onClose, onDone }: { onClose: () => void; onDone: () => void 
             </option>
             {PLATFORM_COST_KINDS.map((k) => (
               <option key={k} value={k}>
-                {KIND_NAME[k]}
+                {COST_KIND_NAME[k]}
               </option>
             ))}
           </select>

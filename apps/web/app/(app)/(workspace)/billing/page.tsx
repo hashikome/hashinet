@@ -110,7 +110,10 @@ function PlatformBilling() {
             [
               "Billed",
               tsh(t.billedTsh),
-              `${t.venues} ${t.venues === 1 ? "venue" : "venues"} · ${tsh(t.salesTsh)} in sales`,
+              // One-offs unpaid from earlier months ride on the period as a worklist: the figure says so.
+              t.carriedTsh
+                ? `with ${tsh(t.carriedTsh)} unpaid from earlier months`
+                : `${t.venues} ${t.venues === 1 ? "venue" : "venues"} · ${tsh(t.salesTsh)} in sales`,
             ],
             [
               "Paid",

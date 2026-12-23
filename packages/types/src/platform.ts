@@ -247,6 +247,8 @@ export interface BillingOverview {
     collectedBp: number | null;
     salesTsh: number;
     venues: number;
+    /** Of `billedTsh`, one-off charges issued before the period and still unpaid, carried as a worklist. */
+    carriedTsh: number;
     /** Owed and overdue now, from any month: the period never hides them. */
     owedNowTsh: number;
     overdueNowTsh: number;
@@ -745,4 +747,85 @@ export interface PlatformCost {
 export interface PlatformCostList {
   costs: PlatformCost[];
   totalTsh: number;
+}
+
+/** One month of HashiNet's own books: what it billed, by kind, less credit notes, its costs, and what came in. */
+export interface PlatformMonth {
+  /** YYYY-MM. */
+  month: string;
+  /** Billed by kind, before credit notes: every kind either month compared has. */
+  billed: { kind: InvoiceKind; amountTsh: number }[];
+  /** Credit notes issued in the month. */
+  creditsTsh: number;
+  /** Billed less credit notes. */
+  netTsh: number;
+  /** Costs dated in the month, by kind: every kind either month compared has. */
+  costs: { kind: PlatformCostKind; amountTsh: number }[];
+  costsTsh: number;
+  /** How many costs were recorded for the month. */
+  costCount: number;
+  profitTsh: number;
+  /** Payments businesses made, by the day each arrived. */
+  receivedTsh: number;
+  /** The month in progress: its fees are what the run would price so far. */
+  feeToDate: boolean;
+}
+
+/** A business's line on HashiNet's books: what it was billed and paid in the month, what it owes now. */
+export interface PlatformFinancialBusiness {
+  businessId: string;
+  name: string;
+  netTsh: number;
+  paidTsh: number;
+  owedTsh: number;
+  overdueTsh: number;
+}
+
+/** An overdue invoice, for Needs attention. */
+export interface PlatformOverdue {
+  businessId: string;
+  business: string;
+  /** What the invoice is for, as Billing names it from these. */
+  kind: InvoiceKind;
+  period: string | null;
+  venueName: string | null;
+  amountTsh: number;
+  /** YYYY-MM-DD. */
+  dueOn: string;
+}
+
+/**
+ * `GET /api/platform/financial`: HashiNet's own books for a month, from its invoices, credit notes,
+ * payments and costs; never a business's own books.
+ */
+export interface PlatformFinancialView {
+  month: string;
+  /** Newest first. */
+  months: string[];
+  /** The month in progress. */
+  current: string;
+  figures: PlatformMonth;
+  /** The month before, to compare; null for the first month billed. */
+  before: PlatformMonth | null;
+  /** Every month, oldest first. */
+  byMonth: { month: string; profitTsh: number }[];
+  /** Owed to HashiNet now, from any month, as Billing's Due now. */
+  owedNowTsh: number;
+  overdueNowTsh: number;
+  overdue: PlatformOverdue[];
+  /** Each business billed, paid or owing; none for the others. */
+  businesses: PlatformFinancialBusiness[];
+  /** Payments in and costs paid, in the month and since billing began (`since`) to it. */
+  cashFlow: {
+    since: string;
+    month: PlatformCashFlow;
+    sinceFigures: PlatformCashFlow;
+  };
+}
+
+/** HashiNet's cash over a period: what businesses paid in, its costs paid, and the change. */
+export interface PlatformCashFlow {
+  receivedTsh: number;
+  costsTsh: number;
+  changeTsh: number;
 }

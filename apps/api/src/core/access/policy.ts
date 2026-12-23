@@ -134,6 +134,8 @@ const POLICY = {
   // What running HashiNet costs: its admin and managers keep it; operators don't see it.
   "cost.read": PLATFORM_STAFF,
   "cost.add": PLATFORM_STAFF,
+  // HashiNet's own books, read from its invoices, payments and costs: whoever keeps those.
+  "books.platform.read": PLATFORM_STAFF,
   "billing.record": PLATFORM_STAFF,
   // Confirming a business's "I've paid" records the payment, as recording one does (ADR-0013, 6).
   "bill.confirm": PLATFORM_STAFF,

@@ -181,6 +181,7 @@ const TRIED: Record<string, string> = {
   route: "do something no role may",
   "cost.read": "see what running HashiNet costs",
   "cost.add": "add a cost",
+  "books.platform.read": "see HashiNet's own books",
   "venue.read": "open a venue",
   "venue.list": "list the venues",
   "venue.site.manage": "change a venue's free sites",

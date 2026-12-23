@@ -202,6 +202,12 @@ export class BillingAccounts {
       return issued <= to && (issued >= from || i.dueTsh > 0);
     };
     const openInPeriod = thisMonth >= first && thisMonth < after;
+    // Billed counts these too, so its figure says how much of it they are.
+    const carried = (i: InvoiceRecord) =>
+      i.kind !== "monthly_fees" &&
+      i.state !== "void" &&
+      i.dueTsh > 0 &&
+      businessDayOf(new Date(i.issuedAt)).slice(0, 7) < from;
 
     const result: BillingRow[] = businesses.map((b) => {
       const terms = businessFeeTerms(b);
@@ -289,6 +295,10 @@ export class BillingAccounts {
       rows: result,
       totals: {
         billedTsh: total((r) => r.billedTsh),
+        carriedTsh: businesses
+          .flatMap((b) => byBusiness.get(b.id) ?? [])
+          .filter(carried)
+          .reduce((sum, i) => sum + i.totalTsh - i.creditedTsh, 0),
         paidTsh: total((r) => r.paidTsh),
         collectedBp:
           total((r) => r.billedTsh) > 0
