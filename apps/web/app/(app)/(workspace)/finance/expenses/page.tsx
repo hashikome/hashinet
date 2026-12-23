@@ -249,7 +249,9 @@ function PaidCell({ line: e }: { line: ExpenseLine }) {
       <div className="sub nowrap">
         {e.status === "paid"
           ? paidFromText(e)
-          : `${e.owedTo ?? ""}${e.dueOn ? `, due ${day(e.dueOn)}` : ""}`}
+          : e.status === "void" || e.status === "credited"
+            ? e.owedTo
+            : `${e.owedTo ?? ""}${e.dueOn ? `, due ${day(e.dueOn)}` : ""}`}
       </div>
     </span>
   );

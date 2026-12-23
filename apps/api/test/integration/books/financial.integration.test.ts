@@ -351,7 +351,12 @@ describe("Reports › Financial", () => {
     expect(list.lines.find((l) => l.id === invoice.id)?.amountTsh).toBe(30_000);
     expect(
       list.lines.find((l) => l.what === "Credit note CN-TEST-0101 on INV-TEST-0100"),
-    ).toMatchObject({ amountTsh: -4_000, bookedOn: today(), recordedLate: true });
+    ).toMatchObject({
+      amountTsh: -4_000,
+      bookedOn: today(),
+      recordedLate: true,
+      status: "credited",
+    });
     const thisOne = (await financialOf(owner, thisMonth())).figures;
     expect(thisOne.costs.find((c) => c.category === "general")?.amountTsh).toBe(3_000);
 
@@ -390,7 +395,8 @@ describe("Reports › Financial", () => {
     const fees = async (m: string) =>
       (await financialOf(owner, m)).figures.costs.find((c) => c.category === "hashinet_fees")
         ?.amountTsh ?? 0;
-    const before = (await financialOf(owner, month)).figures;
+    const before = await financialOf(owner, month);
+    const openBefore = await financialOf(owner, thisMonth());
     const nowBefore = await fees(thisMonth());
     await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
     const admin = browser(api);
@@ -402,18 +408,48 @@ describe("Reports › Financial", () => {
         })
       ).status,
     ).toBe(204);
-    expect((await financialOf(owner, month)).figures).toEqual(before);
+    const after = await financialOf(owner, month);
+    expect(after.figures).toEqual(before.figures);
+    expect(after.cashFlow?.month).toEqual(before.cashFlow?.month);
+    // Nothing was paid on it: the open month's cash flow doesn't move either.
+    expect((await financialOf(owner, thisMonth())).cashFlow?.month).toEqual(
+      openBefore.cashFlow?.month,
+    );
     expect(await fees(thisMonth())).toBe(nowBefore - 40_000);
     const list = (await owner.request("GET", "/api/expenses")).body as ExpenseList;
     expect(list.lines.find((l) => l.id === invoice.id)).toMatchObject({
       amountTsh: 40_000,
       leftTsh: 0,
+      status: "void",
     });
     expect(list.lines.find((l) => l.what === "INV-TEST-0100 voided")).toMatchObject({
       amountTsh: -40_000,
+      status: "void",
       bookedOn: today(),
       recordedLate: true,
     });
+  });
+
+  test("a month before the first account opened is reported, never offered to close", async () => {
+    const { owner, businessId, lodge } = await setUp();
+    const neema = await t.db.membership.findFirstOrThrow({
+      where: { businessId, user: { email: "neema@example.com" } },
+    });
+    // A sale in June; the account opened on 1 August.
+    await t.db.payment.create({
+      data: {
+        provider: "cash",
+        status: "paid",
+        paidAt: at("2026-06-15"),
+        amountTsh: 5_000,
+        venueId: lodge,
+        recordedById: neema.id,
+      },
+    });
+    const view = await financialOf(owner);
+    expect(view.byMonth[0]?.month).toBe("2026-06");
+    expect(view.closes?.some((c) => c.month < "2026-08")).toBe(false);
+    expect(view.closes?.some((c) => c.month === "2026-08")).toBe(true);
   });
 
   test("a bill typed with a HashiNet invoice's number still counts", async () => {

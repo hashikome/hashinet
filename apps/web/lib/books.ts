@@ -12,6 +12,8 @@ export const STATUS: Record<ExpenseStatus, [string, PillKind]> = {
   paid: ["Paid", "ok"],
   due: ["Due", "wait"],
   overdue: ["Overdue", "bad"],
+  void: ["Void", "neutral"],
+  credited: ["Credited", "neutral"],
 };
 
 /** How it was paid, under its Paid pill. */

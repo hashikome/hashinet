@@ -77,7 +77,8 @@ export const EXPENSE_PAID = ["business", "own_money", "owed"] as const;
 export type ExpensePaid = (typeof EXPENSE_PAID)[number];
 
 /** Where an expense stands: paid, or a bill still owed, due or overdue. */
-export type ExpenseStatus = "paid" | "due" | "overdue";
+/** `void` and `credited`: one of HashiNet's invoices, or what it took back of one, after its month closed. */
+export type ExpenseStatus = "paid" | "due" | "overdue" | "void" | "credited";
 
 /** One line of Finance › Expenses: an entered expense, or one of HashiNet's invoices by itself. */
 export interface ExpenseLine {

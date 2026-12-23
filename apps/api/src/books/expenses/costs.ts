@@ -1,4 +1,4 @@
-import type { CostCategory, CostGroup, ExpenseLine } from "@hashinet/types";
+import type { CostCategory, CostGroup, ExpenseLine, ExpenseStatus } from "@hashinet/types";
 import { dateOf, monthEnd } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
@@ -26,6 +26,13 @@ const MONTH_NAME = new Intl.DateTimeFormat("en-GB", {
 });
 
 type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof INVOICE_INCLUDE }>;
+
+/** A HashiNet line's status: void once voided, else as its invoice stands. */
+function statusOf(voided: boolean, settled: boolean, overdue: boolean): ExpenseStatus {
+  if (voided) return "void";
+  if (settled) return "paid";
+  return overdue ? "overdue" : "due";
+}
 
 /**
  * One of HashiNet's invoices as lines of the books, derived and never copied: a month's fees are a
@@ -64,6 +71,7 @@ export function hashinetLines(
   const takenBack = [
     ...row.creditNotes.map((c) => ({
       id: c.id,
+      status: "credited" as const,
       what: `Credit note ${c.number} on ${row.number}`,
       amountTsh: c.amountTsh,
       bookedOn: bookedFor(closed, on, c.issuedAt),
@@ -73,6 +81,7 @@ export function hashinetLines(
       : [
           {
             id: `${row.id}-void`,
+            status: "void" as const,
             what: `${row.number} voided`,
             amountTsh: row.totalTsh - creditedTsh,
             bookedOn: bookedFor(closed, on, row.voidedAt),
@@ -95,8 +104,7 @@ export function hashinetLines(
     venue,
     amountTsh: row.totalTsh - credited,
     leftTsh: row.voidedAt === null ? summary.dueTsh : 0,
-    status:
-      settled || row.voidedAt !== null ? "paid" : summary.state === "overdue" ? "overdue" : "due",
+    status: statusOf(row.voidedAt !== null, settled, summary.state === "overdue"),
     paidFrom: settled ? { kind: "hashinet" } : null,
     owedTo: "HashiNet",
     invoiceNo: row.number,
@@ -116,9 +124,9 @@ export function hashinetLines(
         bookedOn: c.bookedOn,
         recordedLate: true,
         what: c.what,
+        status: c.status,
         amountTsh: -c.amountTsh,
         leftTsh: 0,
-        status: "paid",
         paidFrom: null,
         dueOn: null,
       }),
