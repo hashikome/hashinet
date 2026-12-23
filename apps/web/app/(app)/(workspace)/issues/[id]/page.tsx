@@ -4,6 +4,7 @@ import type { BillingAccount, IssueDetail, IssueMoved, VenueOnboarding } from "@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, use, useState } from "react";
+import { NamePaymentAccount } from "@/components/books/expense-dialogs";
 import { Attention, Button, Field, Head, Panel, Pill, Table, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { owedText, owedTitle, pausedByBill, pausedText } from "@/lib/billing";
@@ -33,6 +34,7 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
   const { id } = use(params);
   const { me } = useSession();
   const can = useCan();
+  const [naming, setNaming] = useState(false);
   const data = useLoad("issue", async () => {
     const detail = await api.get<IssueDetail>(`/api/issues/${id}`);
     // Only a venue's package and setup issues follow its onboarding.
@@ -167,6 +169,33 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
             </li>
           </ul>
         </Panel>
+      ) : null}
+      {open && issue.payment ? (
+        <Panel title="What to do">
+          <ul className="rows">
+            <li>
+              <div>
+                <b>Name the account</b>
+                <span className="sub">
+                  The account the money left. This closes once it is named.
+                </span>
+              </div>
+              <Button kind="primary" onClick={() => setNaming(true)}>
+                Name the account
+              </Button>
+            </li>
+          </ul>
+        </Panel>
+      ) : null}
+      {naming && issue.payment ? (
+        <NamePaymentAccount
+          payment={issue.payment}
+          onClose={() => setNaming(false)}
+          onDone={() => {
+            setNaming(false);
+            void data.reload();
+          }}
+        />
       ) : null}
       {open && CASH_STEP[issue.kind] ? (
         // Counting, settling and approving are done where the cash is, beside everyone else's.

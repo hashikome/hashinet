@@ -28,6 +28,7 @@ export const KIND_NAME: Record<IssueKind, string> = {
   cash_short: "Cash",
   cost_to_approve: "Cash",
   statement_difference: "Statement",
+  payment_account: "Payment",
 };
 
 /** The kinds nobody claims or hands on: whoever sees one is who it is for. */
@@ -38,6 +39,7 @@ export const FOR_READER: IssueKind[] = [
   "cash_short",
   "cost_to_approve",
   "statement_difference",
+  "payment_account",
 ];
 
 /** The plans as an owner and the team read them (ADR-0013, 2): each one goes a step further. */
@@ -131,6 +133,11 @@ export function issueTitle(i: IssueRecord): string {
         ? `${c.from} asks to pay ${tsh(c.amountTsh)} from their cash`
         : `${whose(c.from, "cost")} was approved`;
     }
+    case "payment_account": {
+      const p = i.payment;
+      const paid = p === null ? "a payment to HashiNet" : p.invoices.join(" and ");
+      return open ? `Which account paid ${paid}?` : `The account that paid ${paid} was named`;
+    }
     case "statement_difference": {
       const t = i.statement;
       if (t === null)
@@ -148,6 +155,10 @@ export function cashText(i: IssueRecord): string | null {
   const t = i.statement;
   if (i.kind === "statement_difference" && t !== null) {
     return `Its statement to ${shortDate(calendarDay(t.statementOn))} says ${tsh(t.statementTsh)}; HashiNet had ${tsh(t.booksTsh)}. Record what caused it.`;
+  }
+  const p = i.payment;
+  if (i.kind === "payment_account" && p !== null) {
+    return `HashiNet received ${tsh(p.amountTsh)} on ${shortDate(calendarDay(p.receivedOn))}, with no "I've paid" to say which account it left. Name it, and the books take it out of that account.`;
   }
   const c = i.cash;
   if (c === null) return null;
@@ -198,6 +209,7 @@ export function issuePill(i: IssueRecord): [string, PillKind] {
   if (i.kind === "cash_short") return ["Short", "bad"];
   if (i.kind === "cost_to_approve") return ["To approve", "wait"];
   if (i.kind === "statement_difference") return ["To explain", "bad"];
+  if (i.kind === "payment_account") return ["To name", "wait"];
   if (i.kind === "router_setup") return ["Setup failed", "bad"];
   return i.kind === "router_offline" ? ["Offline", "bad"] : ["Waiting", "wait"];
 }

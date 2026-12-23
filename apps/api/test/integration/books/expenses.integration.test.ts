@@ -6,6 +6,7 @@ import type {
   IssueDetail,
   IssueList,
   MoneyAccountList,
+  MoneyView,
 } from "@hashinet/types";
 import { SupplierBillIssues } from "../../../src/books/expenses/bill-issues.js";
 import { addDays, businessDayOf } from "../../../src/core/time/business-day.js";
@@ -701,6 +702,59 @@ describe("issues by who keeps what", () => {
       ((await c.request("GET", "/api/issues")).body as IssueList).issues.map((i) => i.kind);
     expect(await kinds(upendo)).toEqual([]);
     expect(await kinds(grace)).toEqual(["router_offline"]);
+  });
+});
+
+describe("a payment HashiNet recorded with no claim", () => {
+  test("the business names the account it left, once; until then an issue asks", async () => {
+    const { owner, bank } = await setUp();
+    const businessId = await testBusinessId(t.db);
+    const invoice = await t.db.invoice.create({
+      data: {
+        number: "INV-2026-11-0902",
+        businessId,
+        kind: "monthly_fees",
+        period: new Date("2026-10-01T00:00:00Z"),
+        issuedAt: new Date("2026-11-01T06:00:00Z"),
+        dueOn: new Date("2026-11-07T00:00:00Z"),
+        totalTsh: 40_000,
+        lines: { create: [{ position: 0, label: "Lodge", amountTsh: 40_000 }] },
+      },
+    });
+    const inAccounts = async () =>
+      ((await owner.request("GET", "/api/money")).body as MoneyView).inAccountsTsh;
+    const before = await inAccounts();
+    const manager = await staff("manager");
+    expect(
+      (
+        await manager.request("POST", "/api/billing/payments", {
+          businessId,
+          invoiceId: invoice.id,
+          amountTsh: 40_000,
+          receivedOn: today(),
+          method: "mobile_money",
+          reference: "",
+        })
+      ).status,
+    ).toBe(204);
+    const issues = async () =>
+      ((await owner.request("GET", "/api/issues")).body as IssueList).issues.filter(
+        (i) => i.kind === "payment_account",
+      );
+    const [asks] = await issues();
+    expect(asks?.payment).toMatchObject({ invoices: ["INV-2026-11-0902"], amountTsh: 40_000 });
+    // No account knows of it yet.
+    expect(await inAccounts()).toBe(before);
+
+    const name = (accountId: string) =>
+      owner.request("POST", `/api/billing/payments/${asks?.payment?.paymentId}/account`, {
+        accountId,
+      });
+    expect((await name("01900000-0000-7000-8000-000000000000")).status).toBe(400);
+    expect((await name(bank)).status).toBe(204);
+    expect((await name(bank)).status).toBe(404);
+    expect(await inAccounts()).toBe(before - 40_000);
+    expect(await issues()).toEqual([]);
   });
 });
 

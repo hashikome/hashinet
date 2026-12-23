@@ -13,6 +13,7 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine, parseInput, shillings } from "../../core/http/validation.js";
 import { businessDayOf, dateOf } from "../../core/time/business-day.js";
 import type { MoneyAccountKind } from "../../generated/prisma/enums.js";
+import { IssuesService } from "../issues/issues.service.js";
 import { lockBusiness } from "./business-lock.js";
 import { tsh } from "./invoice-emails.js";
 import { leftOn, SETTLED_SELECT } from "./invoice-state.js";
@@ -24,6 +25,8 @@ const claimInput = z.object({
   reference: oneLine(80).min(1, "is required"),
   paidOn: z.iso.date("must be a date"),
 });
+
+const nameInput = z.object({ accountId: z.uuid("choose an account") });
 
 const invalid = (fields: Record<string, string>) =>
   new BadRequestException(apiError("VALIDATION_FAILED", "Check the highlighted fields.", fields));
@@ -53,6 +56,7 @@ export class BillClaims {
     private readonly db: PrismaService,
     private readonly audit: AuditLog,
     private readonly payments: BillPayments,
+    private readonly issues: IssuesService,
   ) {}
 
   /** A business's claims waiting for HashiNet, oldest first. */
@@ -151,14 +155,19 @@ export class BillClaims {
       if (claim.state !== "waiting") {
         throw new ConflictException(apiError("CONFLICT", "It is already confirmed."));
       }
-      const paid = await this.payments.recordLocked(tx, staff, {
-        businessId: claim.businessId,
-        invoiceId: claim.invoiceId,
-        amountTsh: claim.amountTsh,
-        receivedOn: dateOf(claim.paidOn),
-        method: METHOD_OF[claim.account.kind],
-        reference: claim.reference,
-      });
+      const paid = await this.payments.recordLocked(
+        tx,
+        staff,
+        {
+          businessId: claim.businessId,
+          invoiceId: claim.invoiceId,
+          amountTsh: claim.amountTsh,
+          receivedOn: dateOf(claim.paidOn),
+          method: METHOD_OF[claim.account.kind],
+          reference: claim.reference,
+        },
+        claim.accountId,
+      );
       await tx.billClaim.update({
         where: { id: claim.id },
         data: {
@@ -183,6 +192,46 @@ export class BillClaims {
         tx,
       );
       return { businessId: claim.businessId, amountTsh: paid.amountTsh, invoices: paid.invoices };
+    });
+  }
+
+  /**
+   * A payment HashiNet recorded with no "I've paid": the business names the account it left, as the
+   * claim would have, so its books take the money out of it on the day it arrived. Once.
+   */
+  async nameAccount(staff: Principal, paymentId: string, body: unknown): Promise<void> {
+    const { accountId } = parseInput(nameInput, body);
+    const businessId = staff.businessId;
+    const missing = () =>
+      new NotFoundException(apiError("NOT_FOUND", "There is no such payment to name."));
+    if (businessId === null) throw missing();
+    await this.db.$transaction(async (tx) => {
+      await lockBusiness(tx, businessId);
+      const payment = await tx.billPayment.findFirst({
+        where: { id: paymentId, businessId, accountId: null, claim: null },
+        select: { id: true, amountTsh: true },
+      });
+      if (!payment) throw missing();
+      const account = await tx.moneyAccount.findFirst({ where: { id: accountId, businessId } });
+      if (!account) throw invalid({ accountId: "isn't one of the business's accounts" });
+      await tx.billPayment.update({ where: { id: payment.id }, data: { accountId: account.id } });
+      await this.issues.resolve(
+        { scope: "business", businessId },
+        `payment:${payment.id}`,
+        { reason: "named" },
+        tx,
+      );
+      await this.audit.record(
+        staff,
+        {
+          action: "bill_payment.account",
+          businessId,
+          venueId: null,
+          target: { type: "bill_payment", id: payment.id },
+          change: { before: {}, after: { amountTsh: payment.amountTsh, from: account.name } },
+        },
+        tx,
+      );
     });
   }
 }

@@ -457,7 +457,8 @@ export type IssueKind =
   | "cash_to_count"
   | "cash_short"
   | "cost_to_approve"
-  | "statement_difference";
+  | "statement_difference"
+  | "payment_account";
 export type IssueStatus = "open" | "resolved";
 export type IssueAction =
   | "opened"
@@ -501,6 +502,16 @@ export interface IssueStatement {
   booksTsh: number;
 }
 
+/** A payment HashiNet recorded with no "I've paid": what it paid, and when it arrived. */
+export interface IssuePayment {
+  paymentId: string;
+  /** The invoices it paid, by number. */
+  invoices: string[];
+  amountTsh: number;
+  /** YYYY-MM-DD. */
+  receivedOn: string;
+}
+
 /** What a step or a resolution was, as bounded facts the web words. */
 export type IssueEventData = Record<string, string | number | boolean | null>;
 
@@ -531,6 +542,8 @@ export interface IssueRecord {
   /** A cash issue: the handover or the cost it is about. */
   cash: IssueCash | null;
   statement: IssueStatement | null;
+  /** A payment to HashiNet whose account isn't named yet. */
+  payment: IssuePayment | null;
   /** A bill issue or a selling-paused one: its business's access, and when its bills pause
    * selling; null for other kinds. */
   access: {

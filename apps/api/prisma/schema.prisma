@@ -1181,6 +1181,9 @@ enum IssueKind {
   /// An account's statement differs from the books on its day: for the owner and the accountant, until
   /// they record its cause.
   statement_difference
+  /// A payment HashiNet recorded with no "I've paid" to say which account it left: for whoever tells
+  /// HashiNet a bill is paid, until they name the account.
+  payment_account
 
   @@map("issue_kind")
 }
@@ -1571,14 +1574,19 @@ model BillPayment {
   reference    String?           @db.VarChar(80)
   /// Who recorded it; null for a payment carried over from before invoices.
   recordedById String?           @map("recorded_by_id") @db.Uuid
+  /// The business's account it left, as its "I've paid" said or the business named since; null until
+  /// named (an issue asks), or once the business and its accounts are deleted.
+  accountId    String?           @map("account_id") @db.Uuid
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business    Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
   recordedBy  Membership?      @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  account     MoneyAccount?    @relation(fields: [accountId], references: [id], onDelete: SetNull)
   allocations BillAllocation[]
   claim       BillClaim?
 
   @@index([businessId, receivedOn])
+  @@index([accountId])
   @@map("bill_payments")
 }
 
@@ -1754,6 +1762,7 @@ model MoneyAccount {
   expenses        Expense[]
   expensePayments ExpensePayment[]
   billClaims      BillClaim[]
+  billPayments    BillPayment[]
   handovers       CashHandover[]
   moves           MoneyMove[]
   transfersOut    AccountTransfer[] @relation("TransferFrom")

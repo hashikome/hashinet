@@ -157,7 +157,8 @@ describe("service access by a business's bills", () => {
     expect(paid.status).toBe(204);
     expect(await access()).toBe("enabled");
     expect(api.email.sent.map((m) => m.subject)).toContain("Test Business can sell again");
-    expect(await issues(grace)).toEqual([]);
+    // Selling's issue is gone; what is left asks which account the payment left, as it had no "I've paid".
+    expect((await issues(grace)).map((i) => i.kind)).toEqual(["payment_account"]);
   });
 
   test("a first late bill stays in its grace period, and managers hear nothing", async () => {

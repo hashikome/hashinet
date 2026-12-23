@@ -71,10 +71,12 @@ export async function ledger(db: Db, businessId: string): Promise<LedgerLine[]> 
     FROM expense_payments ep JOIN expenses e ON e.id = ep.expense_id
     WHERE e.business_id = ${businessId}::uuid
     UNION ALL
-    SELECT c.account_id, to_char(bp.received_on, 'YYYY-MM-DD'), 'hashinet', i.number, NULL, -bp.amount_tsh
-    FROM bill_claims c JOIN bill_payments bp ON bp.id = c.bill_payment_id
-    JOIN invoices i ON i.id = c.invoice_id
-    WHERE c.business_id = ${businessId}::uuid
+    SELECT bp.account_id, to_char(bp.received_on, 'YYYY-MM-DD'), 'hashinet',
+           (SELECT string_agg(i.number, ', ' ORDER BY i.number) FROM bill_allocations ba
+            JOIN invoices i ON i.id = ba.invoice_id WHERE ba.payment_id = bp.id),
+           NULL, -bp.amount_tsh
+    FROM bill_payments bp
+    WHERE bp.business_id = ${businessId}::uuid AND bp.account_id IS NOT NULL
     UNION ALL
     SELECT h.account_id, to_char(h.on, 'YYYY-MM-DD'), 'banked', u.name, NULL, h.got_tsh
     FROM cash_handovers h JOIN memberships m ON m.id = h.from_id JOIN users u ON u.id = m.user_id

@@ -72,6 +72,7 @@ export const AUDIT_ACTIONS = [
   "cash.limit",
   "bill_claim.create",
   "bill_claim.confirm",
+  "bill_payment.account",
   "router.create",
   "router.update",
   "router.delete",

@@ -96,6 +96,7 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "cash.limit": "Changed the petty-cash limit",
   "bill_claim.create": "Told HashiNet a bill is paid",
   "bill_claim.confirm": "Confirmed a payment to HashiNet",
+  "bill_payment.account": "Named the account that paid HashiNet",
   "brand.update": "Changed a venue's captive portal",
   "brand.reset": "Restored a venue's captive portal",
   "brand.image.upload": "Uploaded a venue's logo",

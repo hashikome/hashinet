@@ -7,6 +7,7 @@ import {
   type IssueEventData,
   type IssueList,
   type IssueMoved,
+  type IssuePayment,
   type IssuePerson,
   type IssueRecord,
   type IssueStatement,
@@ -65,6 +66,8 @@ const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean; holder:
   cost_to_approve: { seenBy: "cash.approve", worked: false, holder: "about" },
   // Recording its cause is what closes it.
   statement_difference: { seenBy: "money_account.check", worked: false, holder: "worker" },
+  // Naming the account is what closes it.
+  payment_account: { seenBy: "bill.claim", worked: false, holder: "worker" },
 };
 const holderIs = (is: HolderIs) =>
   (Object.keys(KINDS) as IssueKind[]).filter((k) => KINDS[k].holder === is);
@@ -90,6 +93,7 @@ type Facts = {
   bills: Map<string, IssueBill>;
   cash: Map<string, IssueCash>;
   statements: Map<string, IssueStatement>;
+  payments: Map<string, IssuePayment>;
 };
 
 export const handInput = z.object({ to: z.uuid(), note: oneLine(500).nullable().default(null) });
@@ -572,12 +576,41 @@ export class IssuesService {
    * newest correction, and what is left on it.
    */
   private async factsOf(rows: Row[]): Promise<Facts> {
-    const [bills, cash, statements] = await Promise.all([
+    const [bills, cash, statements, payments] = await Promise.all([
       this.billsOf(rows),
       this.cashOf(rows),
       this.statementsOf(rows),
+      this.paymentsOf(rows),
     ]);
-    return { bills, cash, statements };
+    return { bills, cash, statements, payments };
+  }
+
+  /** A payment to HashiNet with no account named, by its payment (`payment:<billPaymentId>`). */
+  private async paymentsOf(rows: Row[]): Promise<Map<string, IssuePayment>> {
+    const ids = rows
+      .filter((r) => r.kind === "payment_account")
+      .map((r) => r.key.slice("payment:".length));
+    if (ids.length === 0) return new Map();
+    const payments = await this.db.billPayment.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        amountTsh: true,
+        receivedOn: true,
+        allocations: { select: { invoice: { select: { number: true } } } },
+      },
+    });
+    return new Map(
+      payments.map((p) => [
+        `payment:${p.id}`,
+        {
+          paymentId: p.id,
+          invoices: p.allocations.map((a) => a.invoice.number),
+          amountTsh: p.amountTsh,
+          receivedOn: dateOf(p.receivedOn),
+        },
+      ]),
+    );
   }
 
   /** A statement difference's account and figures, by its check (`statement:<checkId>`). */
@@ -721,6 +754,7 @@ export class IssuesService {
       bill: row.kind === "supplier_bill_due" ? (facts.bills.get(row.key) ?? null) : null,
       cash: facts.cash.get(row.key) ?? null,
       statement: facts.statements.get(row.key) ?? null,
+      payment: facts.payments.get(row.key) ?? null,
       access:
         (row.kind === "bill_due" || row.kind === "selling_paused") && row.business
           ? {

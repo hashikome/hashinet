@@ -85,16 +85,35 @@ export class BillPayments {
       // One payment at a time for a business, so two at once can't settle the same amount twice.
       const locked = await lockBusiness(tx, input.businessId);
       if (!locked) throw new NotFoundException(apiError("NOT_FOUND", "There is no such business."));
-      const paid = await this.recordLocked(tx, staff, input);
+      const paid = await this.recordLocked(tx, staff, input, null);
+      // With no "I've paid" to say where it left from, the business names the account, or its books
+      // never show the money leaving.
+      await this.issues.open(
+        {
+          scope: "business",
+          businessId: input.businessId,
+          kind: "payment_account",
+          key: `payment:${paid.paymentId}`,
+          venueId: null,
+          routerId: null,
+          holderId: null,
+          cause: null,
+        },
+        tx,
+      );
       return { amountTsh: paid.amountTsh, invoices: paid.invoices };
     });
   }
 
-  /** Records it inside a transaction that already holds the business's lock (a claim's Confirm too). */
+  /**
+   * Records it inside a transaction that already holds the business's lock (a claim's Confirm too),
+   * with the business's account it left when a claim says so (`accountId`), or none yet.
+   */
   async recordLocked(
     tx: Prisma.TransactionClient,
     staff: Principal,
     input: z.infer<typeof recordPaymentInput>,
+    accountId: string | null,
   ): Promise<{ amountTsh: number; invoices: string[]; paymentId: string }> {
     if (input.receivedOn > businessDayOf(new Date())) {
       throw invalid("receivedOn", "can't be in the future");
@@ -136,6 +155,7 @@ export class BillPayments {
         method: input.method,
         reference: input.reference,
         recordedById: staff.membershipId,
+        accountId,
         allocations: {
           create: parts.map((p) => ({ invoiceId: p.invoice.id, amountTsh: p.amountTsh })),
         },

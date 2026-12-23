@@ -119,6 +119,18 @@ export class BillingController {
     await this.claims.claim(staff, id, body);
   }
 
+  /** A payment HashiNet recorded with no "I've paid": the business names the account it left. */
+  @Post("payments/:id/account")
+  @HttpCode(204)
+  @Can("bill.claim")
+  async nameAccount(
+    @CurrentPrincipal() staff: Principal,
+    @Param("id", idParam()) id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    await this.claims.nameAccount(staff, id, body);
+  }
+
   /** The money a business told HashiNet about arrived: recorded on its invoice, once. */
   @Post("claims/:id/confirm")
   @HttpCode(204)

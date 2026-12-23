@@ -6,12 +6,13 @@ import {
   type ExpenseCategory,
   type ExpenseLine,
   type ExpensePaid,
+  type IssuePayment,
   type MoneyAccountChoices,
 } from "@hashinet/types";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { paidTsh } from "@/lib/books";
-import { todayIso, writtenDay } from "@/lib/dates";
+import { calendarDay, shortDate, todayIso, writtenDay } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useSession } from "@/lib/session";
@@ -614,6 +615,65 @@ export function PayBill({
             Record payment
           </Button>
           <Button onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Which account paid (prototype `nameDialog`): a payment HashiNet recorded with no "I've paid"; the
+ * business names the account it left, with the claim's own field.
+ */
+export function NamePaymentAccount({
+  payment,
+  onClose,
+  onDone,
+}: {
+  payment: IssuePayment;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { busy, errors, missing, check, clear, run } = useSubmit();
+  const [accountId, setAccountId] = useState("");
+  const paid = payment.invoices.join(" and ");
+  return (
+    <Dialog label="Which account paid?" onClose={onClose}>
+      <DialogClose onClose={onClose} />
+      <h2>Which account paid {paid}?</h2>
+      <p className="muted">
+        HashiNet received {tsh(payment.amountTsh)} on {shortDate(calendarDay(payment.receivedOn))}.
+        The books take it out of the account you name.
+      </p>
+      <form
+        className="form"
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!check([["na", accountId ? null : "Choose the account it was paid from."]])) return;
+          const sent = await run(
+            () => api.post(`/api/billing/payments/${payment.paymentId}/account`, { accountId }),
+            "Named: the books take it out of that account.",
+          );
+          if (sent) onDone();
+        }}
+      >
+        <AccountSelect
+          id="na"
+          value={accountId}
+          onChange={(id) => {
+            clear("na");
+            setAccountId(id);
+          }}
+          error={missing.na ?? said("The account", errors.accountId)}
+        />
+        <div className="dialog-actions">
+          <Button kind="primary" type="submit" busy={busy}>
+            Save
+          </Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
         </div>
       </form>
     </Dialog>
