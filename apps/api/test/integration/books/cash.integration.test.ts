@@ -603,6 +603,12 @@ describe("cash in people's hands", () => {
       c.request("POST", `/api/cash/handovers/${id}/count-for`, { gotTsh });
     expect((await countFor(daudi, first?.id ?? "", 7000)).status).toBe(404);
     expect((await countFor(asha, first?.id ?? "", 7000)).status).toBe(404);
+    // Nor another venue manager at the café: only someone who outranks Joseph, as removing him asks.
+    const baraka = await person("venue_manager", "baraka@example.com", [cafe]);
+    expect((await countFor(baraka, first?.id ?? "", 7000)).status).toBe(404);
+    expect(
+      ((await cashOf(baraka)).people ?? []).find((p) => p.name === "Daudi Test")?.countFor,
+    ).toBeNull();
     expect((await countFor(owner, first?.id ?? "", 7000)).status).toBe(204);
     expect((await cashOf(owner)).me).toMatchObject({ heldTsh: 7000 });
 

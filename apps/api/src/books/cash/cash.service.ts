@@ -6,6 +6,7 @@ import type {
   CostToApprove,
   HandoverTarget,
   HandoverToCount,
+  MembershipRole,
   ReceiptUpload,
 } from "@hashinet/types";
 import {
@@ -17,6 +18,7 @@ import {
 import { z } from "zod";
 import { allows } from "../../core/access/policy.js";
 import type { Principal } from "../../core/access/principal.js";
+import { outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
@@ -77,6 +79,14 @@ const businessOf = (staff: Principal): string => {
 const reaches = (staff: Principal, venueId: string | null) =>
   staff.venueIds === null || (venueId !== null && staff.venueIds.includes(venueId));
 const firstName = (name: string) => name.split(" ")[0] ?? name;
+/**
+ * Whether the reader may count cash in another's place: only for someone they outrank, all of whose
+ * venues are theirs, as removing them asks (TeamService), since they hold the cash afterwards.
+ */
+const mayStandIn = (staff: Principal, role: MembershipRole, venueIds: string[]) =>
+  outranks(staff.role, role) &&
+  (staff.venueIds === null ||
+    (venueIds.length > 0 && venueIds.every((v) => staff.venueIds?.includes(v))));
 const NOTHING: Held = { heldTsh: 0, handedOutTsh: 0, waitingCostsTsh: 0 };
 /** Who cash can be handed to: whoever keeps a venue's or the business's money. */
 const RECEIVERS = ["owner", "business_manager", "venue_manager"] as const;
@@ -153,15 +163,20 @@ export class CashService {
     };
     // A manager counts a handover in its receiver's place: never their own, given or received, and a
     // venue manager only for someone at their venues.
-    const mayCountFor = (fromId: string, toId: string) =>
-      allows(staff.role, "cash.count") &&
-      fromId !== staff.membershipId &&
-      toId !== staff.membershipId &&
-      (staff.venueIds === null ||
-        (members
-          .find((m) => m.id === toId)
-          ?.venues.some((v) => staff.venueIds?.includes(v.venueId)) ??
-          false));
+    const mayCountFor = (fromId: string, toId: string) => {
+      const to = members.find((m) => m.id === toId);
+      return (
+        allows(staff.role, "cash.count") &&
+        fromId !== staff.membershipId &&
+        toId !== staff.membershipId &&
+        to !== undefined &&
+        mayStandIn(
+          staff,
+          to.role,
+          to.venues.map((v) => v.venueId),
+        )
+      );
+    };
     // A venue manager sees the people who work at their venues, and themselves.
     const inView = (m: (typeof members)[number]) =>
       staff.venueIds === null ||
@@ -507,15 +522,28 @@ export class CashService {
               gotTsh: null,
               fromId: { not: staff.membershipId },
               toId: { not: staff.membershipId },
-              to:
-                staff.venueIds === null
-                  ? {}
-                  : { venues: { some: { venueId: { in: staff.venueIds } } } },
             }
           : { id, businessId, toId: staff.membershipId, gotTsh: null },
-        select: { id: true, amountTsh: true, from: NAME, to: NAME },
+        select: {
+          id: true,
+          amountTsh: true,
+          from: NAME,
+          to: {
+            select: { role: true, user: NAME.select.user, venues: { select: { venueId: true } } },
+          },
+        },
       });
-      if (!h) throw noHandover();
+      if (!h || h.to === null) throw noHandover();
+      if (
+        inPlace &&
+        !mayStandIn(
+          staff,
+          h.to.role,
+          h.to.venues.map((v) => v.venueId),
+        )
+      ) {
+        throw noHandover();
+      }
       if (input.gotTsh > h.amountTsh) {
         throw invalid({
           gotTsh: `${firstName(h.from.user.name)} handed over ${tsh(h.amountTsh)}: count again`,

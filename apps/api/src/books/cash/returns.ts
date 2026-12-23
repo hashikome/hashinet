@@ -17,6 +17,15 @@ export async function returnHandovers(
   issues: IssuesService,
 ): Promise<void> {
   if (membershipIds.length === 0) return;
+  // Their businesses' locks first, always in the same order, as every cash change takes its business's;
+  // then what waits for them is read under the locks, so a count at the same moment can't be undone.
+  const businesses = await tx.membership.findMany({
+    where: { id: { in: membershipIds }, businessId: { not: null } },
+    select: { businessId: true },
+  });
+  for (const businessId of [...new Set(businesses.flatMap((m) => m.businessId ?? []))].sort()) {
+    await lockBusiness(tx, businessId);
+  }
   const waiting = await tx.cashHandover.findMany({
     where: { toId: { in: membershipIds }, gotTsh: null },
     select: {
@@ -27,16 +36,13 @@ export async function returnHandovers(
     },
     orderBy: [{ businessId: "asc" }, { createdAt: "asc" }],
   });
-  // One business at a time, always in the same order, as every cash change locks its business.
-  for (const businessId of [...new Set(waiting.map((h) => h.businessId))]) {
-    await lockBusiness(tx, businessId);
-  }
   const now = new Date();
   for (const h of waiting) {
-    await tx.cashHandover.update({
-      where: { id: h.id },
+    const { count } = await tx.cashHandover.updateMany({
+      where: { id: h.id, gotTsh: null },
       data: { gotTsh: 0, countedAt: now, settled: "returned", settledAt: now },
     });
+    if (count === 0) continue;
     await issues.resolve(
       { scope: "business", businessId: h.businessId },
       `handover:${h.id}`,
