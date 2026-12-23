@@ -4,15 +4,16 @@ import { lockBusiness } from "../../platform/billing/business-lock.js";
 import type { IssuesService } from "../../platform/issues/issues.service.js";
 
 /**
- * Cash handed to someone who leaves before counting it (removed, deactivated or leaving HashiNet) goes back
- * to its giver: counted at nothing and settled `returned`, so the giver holds it again and sees why
- * (`CashService.notices`). A manager who counted it in their place first holds it instead. Called in the
- * transaction that ends their membership or their account.
+ * Cash handed to someone who goes before counting it (removed, deactivated, or deleted 30 days after
+ * leaving HashiNet) goes back to its giver: counted at nothing and settled `returned`, so the giver holds
+ * it again and sees why (`CashService.notices`). A manager who counted it in their place first holds it
+ * instead. Called in the transaction that ends their membership or their account; `actor` is null when
+ * the server does it.
  */
 export async function returnHandovers(
   tx: Prisma.TransactionClient,
   membershipIds: string[],
-  actor: AuditActor,
+  actor: AuditActor | null,
   audit: AuditLog,
   issues: IssuesService,
 ): Promise<void> {
@@ -49,16 +50,13 @@ export async function returnHandovers(
       { reason: "returned" },
       tx,
     );
-    await audit.record(
-      actor,
-      {
-        action: "cash.return",
-        businessId: h.businessId,
-        venueId: null,
-        target: { type: "cash_handover", id: h.id },
-        change: { before: { to: h.to?.user.name ?? null }, after: { amountTsh: h.amountTsh } },
-      },
-      tx,
-    );
+    const event = {
+      action: "cash.return",
+      businessId: h.businessId,
+      venueId: null,
+      target: { type: "cash_handover", id: h.id },
+      change: { before: { to: h.to?.user.name ?? null }, after: { amountTsh: h.amountTsh } },
+    } as const;
+    await (actor === null ? audit.atServer(event, tx) : audit.record(actor, event, tx));
   }
 }

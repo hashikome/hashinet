@@ -1,8 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { returnHandovers } from "../../books/cash/returns.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { SIGN_IN_SERVICE, type SignInService } from "../../core/auth/sign-in-service.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
+import { IssuesService } from "../../platform/issues/issues.service.js";
 import { soleHolder } from "./rules.js";
 
 /** The job asks auth as the server, not on a visitor's behalf. */
@@ -25,6 +27,7 @@ export class PeopleDeletion {
   constructor(
     private readonly db: PrismaService,
     @Inject(SIGN_IN_SERVICE) private readonly service: SignInService,
+    private readonly issues: IssuesService,
   ) {
     this.audit = new AuditLog(db);
   }
@@ -69,6 +72,18 @@ export class PeopleDeletion {
         data: { deletedAt: now },
       });
       if (claimed.count === 0) return;
+      // Cash handed to them and never counted goes back to its giver as their roles end.
+      const memberships = await tx.membership.findMany({
+        where: { userId, status: "active" },
+        select: { id: true },
+      });
+      await returnHandovers(
+        tx,
+        memberships.map((m) => m.id),
+        null,
+        this.audit,
+        this.issues,
+      );
       await tx.membership.updateMany({
         where: { userId, status: "active" },
         data: { status: "removed" },

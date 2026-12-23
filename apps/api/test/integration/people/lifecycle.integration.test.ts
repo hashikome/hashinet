@@ -31,6 +31,34 @@ async function heldBy(holderId: string, businessId: string | null = null) {
   return async () => (await t.db.issue.findUniqueOrThrow({ where: { id: issue.id } })).holderId;
 }
 
+/** Cash handed to `toId` that isn't counted yet (by Daudi, unless `fromId`); returns how it stands now. */
+async function handedTo(toId: string, fromId: string | null = null) {
+  const businessId = await testBusinessId(t.db);
+  const giver =
+    fromId ??
+    (
+      await businessMember(t.db, {
+        email: "daudi@example.com",
+        name: "Daudi",
+        role: "venue_manager",
+      })
+    ).membershipId;
+  const h = await t.db.cashHandover.create({
+    data: {
+      businessId,
+      fromId: giver,
+      toId,
+      amountTsh: 5_000,
+      on: new Date(`${businessDayOf(new Date())}T00:00:00Z`),
+    },
+  });
+  return async () =>
+    t.db.cashHandover.findUniqueOrThrow({
+      where: { id: h.id },
+      select: { gotTsh: true, settled: true },
+    });
+}
+
 const userOf = (email: string) => t.db.user.findUniqueOrThrow({ where: { email } });
 const within = (at: Date | null, ms: number) =>
   at !== null && Math.abs(at.getTime() - (Date.now() + ms)) < 60_000;
@@ -45,8 +73,14 @@ describe("leaving HashiNet", () => {
       body: { code: "CONFIRM_REQUIRED" },
     });
 
+    const handover = await handedTo(
+      (await t.db.membership.findFirstOrThrow({ where: { user: { email: "musa@example.com" } } }))
+        .id,
+    );
     const musa = await confirmed("musa@example.com");
     expect((await musa.request("POST", "/api/me/leave")).status).toBe(204);
+    // What was handed to him stays his to count while he may still cancel.
+    expect(await handover()).toEqual({ gotTsh: null, settled: null });
     expect((await musa.request("GET", "/api/me")).status).toBe(401);
     expect((await withPassword.request("GET", "/api/me")).status).toBe(401);
     const left = await userOf("musa@example.com");
@@ -208,14 +242,23 @@ describe("deactivating an account", () => {
     });
 
     const holder = await heldBy(musa.membershipId, await testBusinessId(t.db));
+    const handover = await handedTo(
+      musa.membershipId,
+      (
+        await t.db.membership.findFirstOrThrow({
+          where: { user: { email: "manager@example.com" } },
+        })
+      ).id,
+    );
     expect((await manager.request("POST", `${path}/deactivate`, { reason: "x" })).status).toBe(403);
     expect((await admin.request("POST", `${path}/deactivate`, { reason: " " })).status).toBe(400);
     expect(
       (await admin.request("POST", `${path}/deactivate`, { reason: "Shared his sign-in" })).status,
     ).toBe(204);
     expect((await musaIn.request("GET", "/api/me")).status).toBe(401);
-    // What he held goes back to his team.
+    // What he held goes back to his team, and the cash handed to him to its giver.
     expect(await holder()).toBeNull();
+    expect(await handover()).toEqual({ gotTsh: 0, settled: "returned" });
     expect(await signIn(api, browser(api), "musa@example.com")).toMatchObject({
       status: 403,
       body: { problem: "deactivated" },
@@ -605,6 +648,21 @@ describe("the deletion job", () => {
     });
     await deletion.deleteOne(musa.id, new Date());
     expect(await userOf("musa@example.com")).toMatchObject({ deletedAt: null, state: "active" });
+  });
+
+  test("cash handed to someone who left and never counted it goes back to its giver on their day", async () => {
+    const { PeopleDeletion } = await import("../../../src/people/lifecycle/deletion.js");
+    const musa = await businessMember(t.db, {
+      email: "musa@example.com",
+      name: "Musa",
+      role: "venue_operator",
+    });
+    const handover = await handedTo(musa.membershipId);
+    await due(musa.id, "leaving", 31);
+    await api.app.get(PeopleDeletion).sweep();
+    expect(await handover()).toEqual({ gotTsh: 0, settled: "returned" });
+    const log = await t.db.auditLog.findFirstOrThrow({ where: { action: "cash.return" } });
+    expect(log.actorUserId).toBeNull();
   });
 
   test("never deletes HashiNet's admin or a business's only owner", async () => {

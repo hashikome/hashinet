@@ -100,8 +100,8 @@ export class LifecycleService {
       );
       // What they held goes back to the team, so nobody waits on someone who has left.
       await this.issues.releaseAllHeldByPerson(principal.userId, principal, tx);
-      // Cash handed to them and not counted goes back to its giver: nobody counts it once they've gone.
-      await this.returnHandovers(tx, principal.userId, principal);
+      // Cash handed to them and not counted stays theirs to count if they cancel; it goes back to its
+      // giver when the account is deleted (PeopleDeletion), unless a manager counts it for them first.
       return this.endSessions(tx, principal.userId);
     });
     await this.endServiceSessions(visitor, ended);
