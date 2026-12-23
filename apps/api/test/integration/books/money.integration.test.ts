@@ -261,6 +261,26 @@ describe("Cash and loans", () => {
     expect(await balanceOf(owner, bank)).toBe(246_500);
     const page = await pageOf(owner, bank);
     expect(page.moves[0]?.what).toMatch(/^Charges on CRDB current account, to /);
+    // The charges stand with the check they explained: Correct and Void refuse them.
+    const charges = await t.db.expense.findFirstOrThrow({
+      where: { what: { startsWith: "Charges on" } },
+    });
+    expect(
+      (await owner.request("POST", `/api/expenses/${charges.id}/void`, { reason: "Mistake" }))
+        .status,
+    ).toBe(409);
+    expect((await moneyOf(owner)).accounts.find((a) => a.id === bank)?.checkedTo).toBe(today());
+    // A cost dated on the statement day afterwards unchecks it: the books no longer say what it said.
+    await owner.request("POST", "/api/expenses", {
+      venueId: null,
+      on: today(),
+      category: "general",
+      what: "Bank card fee",
+      amountTsh: 1000,
+      paid: "business",
+      accountId: bank,
+    });
+    expect((await moneyOf(owner)).accounts.find((a) => a.id === bank)?.checkedTo).toBeNull();
     expect(page.checks[0]).toMatchObject({
       cause: "Charges, recorded as a cost",
       differenceTsh: -3500,

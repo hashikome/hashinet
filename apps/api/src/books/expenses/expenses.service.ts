@@ -370,7 +370,11 @@ export class ExpensesService {
     const businessId = businessOf(staff);
     const row = await tx.expense.findFirst({
       where: { id, businessId },
-      include: { correctedBy: { select: { id: true } }, writtenOff: { select: { id: true } } },
+      include: {
+        correctedBy: { select: { id: true } },
+        writtenOff: { select: { id: true } },
+        charges: { select: { id: true } },
+      },
     });
     if (!row || !reaches(staff, row.venueId)) throw notFound();
     if (row.paid === "cash" && row.approvedAt === null) {
@@ -379,6 +383,10 @@ export class ExpensesService {
     // A short handover's write-off stands with the handover it settled.
     if (row.writtenOff !== null) {
       throw new ConflictException(apiError("CONFLICT", "It settles a short handover."));
+    }
+    // Charges recorded from a statement check stand with the check they explained.
+    if (row.charges !== null) {
+      throw new ConflictException(apiError("CONFLICT", "It explains a statement check."));
     }
     if (row.voidedAt !== null) {
       throw new ConflictException(apiError("CONFLICT", "It is void."));

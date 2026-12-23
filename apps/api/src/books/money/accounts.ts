@@ -2,7 +2,7 @@ import type { MoneyAccount } from "@hashinet/types";
 import type { PrismaService } from "../../core/database/prisma.service.js";
 import { businessDayOf, dateOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-import { balanceOn, type LedgerLine, ledger } from "./ledger.js";
+import { balanceOn, type LedgerLine, ledger, type Opening } from "./ledger.js";
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -22,7 +22,9 @@ const wayName = (w: {
 
 /**
  * A business's accounts, oldest first, each with its balance at the end of today and the last statement
- * day it agrees with or was explained to; and the ledger they were worked out from.
+ * day it is checked to; and the ledger they were worked out from. A check counts while the books on its
+ * day still say what the statement said (a charge or money found, once recorded, makes them), or while
+ * its cause is a missing record said in words: a record dated on or before it later unchecks it.
  */
 export async function accountsOf(
   db: Db,
@@ -36,16 +38,25 @@ export async function accountsOf(
       include: { ways: { select: { label: true, kind: true, provider: true, number: true } } },
     }),
     ledger(db, businessId),
-    db.$queryRaw<{ account_id: string; on: string }[]>`
-      SELECT account_id, to_char(MAX(statement_on), 'YYYY-MM-DD') AS on FROM statement_checks
-      WHERE business_id = ${businessId}::uuid AND (statement_tsh = books_tsh OR cause IS NOT NULL)
-      GROUP BY account_id`,
+    db.statementCheck.findMany({
+      where: { businessId },
+      select: { accountId: true, statementOn: true, statementTsh: true, cause: true },
+    }),
   ]);
   const today = businessDayOf(now);
+  const checkedTo = (account: Opening): string | null =>
+    checked
+      .filter((c) => c.accountId === account.id)
+      .map((c) => ({ ...c, on: dateOf(c.statementOn) }))
+      .filter((c) => c.cause === "missing" || balanceOn(account, lines, c.on) === c.statementTsh)
+      .map((c) => c.on)
+      .sort()
+      .at(-1) ?? null;
   return {
     lines,
     accounts: rows.map((a): MoneyAccount => {
       const openingOn = dateOf(a.openingOn);
+      const opening = { id: a.id, openingTsh: a.openingTsh, openingOn };
       return {
         id: a.id,
         name: a.name,
@@ -57,8 +68,8 @@ export async function accountsOf(
         openingTsh: a.openingTsh,
         openingOn,
         waysLanding: a.ways.map(wayName),
-        balanceTsh: balanceOn({ id: a.id, openingTsh: a.openingTsh, openingOn }, lines, today),
-        checkedTo: checked.find((c) => c.account_id === a.id)?.on ?? null,
+        balanceTsh: balanceOn(opening, lines, today),
+        checkedTo: checkedTo(opening),
       };
     }),
   };
