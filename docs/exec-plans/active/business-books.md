@@ -45,7 +45,10 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   counted, short counts settled, petty costs with their receipts and the limit, the three cash issues,
   Finance › Cash, Today's and Sales' cash, Settings' Petty cash; 330 integration tests; walked against
   the prototype at 390 and 1440 as Musa, Grace and Neema. A raised cash cost is approved again by whoever
-  raises it, who must approve costs; a receipt backs one cost.
+  raises it, who must approve costs; a receipt backs one cost. (2026-12-23) Reviewed (code, security):
+  a venue manager's movements kept to their venues, a corrected cost moves once, a cost to approve never
+  reaches its payer, Count it matched by id; 331 integration tests. Not merged: B3 to B5 go to Paul
+  together.
 - [ ] B4 Cash and loans, and statement checks.
 - [ ] B5 Reports › Financial and closing months.
 

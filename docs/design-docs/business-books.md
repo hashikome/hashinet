@@ -136,7 +136,8 @@ A small cost is paid from cash (`expenses.paid = cash`, `held_by_id`) with a pho
 whose file is the cost's alone. Up to the business's limit (`businesses.petty_limit_tsh`, TSh 20,000
 until the owner changes it in Settings › General) it counts at once; above it, it waits out of the
 books and is kept back from the payer's free cash until the owner, or a manager at its venue other
-than the payer, approves it (`cost_to_approve`). Raising one above the limit by Correct needs the
+than the payer, approves it (`cost_to_approve`: an issue for those who may approve it, never its payer
+unless they are the owner). Raising one above the limit by Correct needs the
 same approval, given by whoever corrects it. Voiding a cost from cash gives the cash back.
 
 **Receipts** are re-encoded as WebP, at most 1600px, without the phone's metadata, and kept in the
@@ -147,6 +148,7 @@ names after a day.
 
 Finance › Cash shows the cash in people's hands and the reader's own; what waits for them to count;
 the costs to approve, each with its receipt; where the cash is, person by person, with Count it,
-Recover and Write off; and today's movements. A venue manager's covers the people at their venues.
+Recover and Write off; and today's movements, each once as it stands now. A venue manager's covers the
+people at their venues, and only what they sold, refunded or spent there.
 An operator's cash is on Today, with Pay a cost and Hand over cash. The API is `/api/cash`
 (`apps/api/src/books/cash/`).
