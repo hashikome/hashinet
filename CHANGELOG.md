@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- HashiNet's own books. On the platform, Reports › Financial shows HashiNet's admin and managers its own
+  accounts, from its invoices, credit notes, payments and costs: what needs attention, profit or loss by
+  month, the profit and loss against the month before, what each business was billed, paid and owes, and
+  the cash that came in less costs. Billing's Billed says how much of it is one-off charges still unpaid
+  from earlier months, and its Overdue now counts an earlier month's overdue fees.
+
 - The books' open questions, settled (B6). Correcting or voiding a record of a closed month books the
   difference in the open month, and the closed month keeps its figures; reopening a month reopens every
   later closed month, which the confirmation names. A cost waiting for approval can be declined with a

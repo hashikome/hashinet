@@ -35,8 +35,9 @@ A business's menu (prototype `NAV`):
   invoices and the other bills), Cash and loans (`/finance/cash`), Accounts (`/finance/accounts`). A
   venue manager's Finance holds Sales, Expenses, Bills to pay and Cash, for their venues alone.
 - **Reports:** Financial (`/reports/financial`, for whoever keeps the books), Takings
-  (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own Reports have Sales across businesses
-  in place of Takings.
+  (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own Reports have its own books as
+  Financial ([HashiNet's own books](#hashinets-own-books)) and Sales across businesses in place of
+  Takings.
 - **Business:** Venues and People. **Manage:** Routers and Devices.
 
 ## Accounts
@@ -272,3 +273,21 @@ the business's Audit log. The books' dates are never before 2000.
 The API is `/api/books/financial` (`apps/api/src/books/financial/`), with `statements` for the PDF and
 `/api/books/months/:month/close` and `reopen`; which months are closed and how a record is booked is
 `apps/api/src/books/months/closed.ts`.
+
+## HashiNet's own books
+
+On the platform, Reports › Financial (`/reports/financial`, for HashiNet's admin and managers,
+`books.platform.read`) is HashiNet's own accounts, read from its invoices, credit notes, payments and
+Costs: nothing is entered there, and a business's own sales and books never appear in it. Its tabs are
+Overview (a loss and every overdue invoice, profit or loss by month, where the month's billing went),
+Profit and loss against the month before (billed by kind, less credit notes, then costs by kind),
+Businesses (what each was billed in the month, what it paid in it and what it owes now) and Cash flow
+(what businesses paid in less costs, for the month and since billing began).
+
+A month's fees count in the month they are for, and the month the monthly run hasn't priced yet at its
+fee to date (`platform/billing/month-fees.ts`); a one-off charge counts in the month it was issued; a
+credit note, a payment and a cost count in the month each is dated, and a void invoice was never billed.
+HashiNet closes no months: an issued invoice is never changed, and a correction is a credit note dated
+when it is issued. What is owed and overdue now are Billing's Due now and Overdue now, from any month.
+Billing's Billed, a worklist, also carries one-off charges still unpaid from earlier months, and says how
+much of it they are. The API is `/api/platform/financial` (`apps/api/src/platform/financial/`).
