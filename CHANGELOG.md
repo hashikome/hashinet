@@ -9,7 +9,7 @@
   supplier; Correct keeps both rows with the reason, and Void takes an expense entered in error out of the
   figures. A venue manager keeps their venues' expenses and bills. Bills to pay lists the suppliers' bills,
   paid in parts or all at once; one due within 3 days or overdue is an issue for whoever keeps the whole
-  books. "I've paid" tells HashiNet an invoice is paid, from which account and with what reference;
+  books. While anything is due, Bills to pay says how to pay HashiNet. "I've paid" tells HashiNet an invoice is paid, from which account and with what reference;
   HashiNet's admin or a manager confirms it on the business's bill page, which records the payment, and
   Verify identity then reads the last 3 digits of the number paid from. A bill's issue follows the bill to
   its venue and, once closed, says whether it was paid or voided. The accountant reads the books' issues,
