@@ -57,7 +57,7 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   balances from the records, money added and taken out, loans and repayments, transfers, statement
   checks and their causes, the `statement_difference` issue, Cash and loans' figures, cash flow and
   loans, each account's page, Accounts' balance today; the seed's history booked into its accounts
-  (mobile money by its way's account, each day's cash banked by its seller); 336 integration tests. (2026-12-23) Reviewed (code, security): a cause books the difference as it stands, one difference at a time, charges from a check stand, "checked to" follows the books, HashiNet's invoices in the cash flow by their payments; 341 integration tests.
+  (mobile money by its way's account, each day's cash banked by its seller); 336 integration tests. (2026-12-23) Reviewed (code, security): a cause books the difference as it stands, one difference at a time, charges from a check stand, "checked to" follows the books, HashiNet's invoices in the cash flow by their payments; 339 integration tests (two portal tests failed once under load and pass on rerun).
   Walked against the prototype at 390 and 1440 as Neema: a check found TSh 5,250 short and explained as
   charges, a transfer, own money put in, the dialogs' empty states.
 - [ ] B5 Reports › Financial and closing months.
