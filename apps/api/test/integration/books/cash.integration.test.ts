@@ -436,6 +436,26 @@ describe("cash in people's hands", () => {
       (m) => m.what === "Sugar for the café",
     );
     expect(sugars.map((m) => m.amountTsh)).toEqual([-1500]);
+    // Raised within the limit, it keeps the approval it had: an accountant approves nothing.
+    const upendo = await person("accountant", "upendo@example.com");
+    const sugarNow = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines.find(
+      (l) => l.what === "Sugar for the café",
+    );
+    expect(
+      (
+        await upendo.request("POST", `/api/expenses/${sugarNow?.id}/correct`, {
+          what: "Sugar for the café",
+          category: "general",
+          venueId: cafe,
+          amountTsh: 1800,
+          reason: "Two receipts",
+        })
+      ).status,
+    ).toBe(204);
+    const raised = await t.db.expense.findFirstOrThrow({
+      where: { what: "Sugar for the café", amountTsh: 1800 },
+    });
+    expect(raised.approvedById).not.toBe(await idOf("upendo@example.com"));
 
     // Daudi's own cost above the limit asks the owner, never Daudi himself.
     await sell(daudi, cafe, 50);

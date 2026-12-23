@@ -50,7 +50,8 @@ Before the owner approves the whole prototype, review it as the people who will 
 - **Vertical slices.** The build ships one complete journey at a time that a real person can rely on:
   schema, API and screens, through the normal release path. The approved prototype is the
   acceptance: each slice is checked against it, and only a trade-off it doesn't settle goes to the
-  owner; what it already shows is never walked again live. Order slices by journey, never by layer, starting with the smallest journey
+  owner; what it already shows is not walked again live. Only what the prototype can't show, such as
+  a router serving real phones, is accepted live. Order slices by journey, never by layer, starting with the smallest journey
   someone uses for real.
 - **One slice plan** ([build-in-slices.md](../docs/exec-plans/active/build-in-slices.md)) sets the order and each slice's acceptance; the detailed plans it
   relies on keep their detail and say the slice plan orders them.

@@ -13,7 +13,8 @@ External documents are references only. Keep this file short: it is a map, not a
 
 `apps/api` is NestJS on Bun with Prisma on PostgreSQL 18, and `apps/web` runs on it through
 `lib/api.ts` and `@hashinet/types`, including the captive portal. HashiNet is rebuilt from the
-approved Hearth prototype in slices, each one complete journey checked against the prototype before the next
+approved Hearth prototype in slices, each one complete journey checked against the approved prototype before the next; only what a
+router must prove is accepted live on it
 ([build-in-slices](docs/exec-plans/active/build-in-slices.md), which sets the order; read it before
 changing anything under `apps/`). Selling at the counter is the launch workflow (ADR-0017);
 self-service mobile money and SMS are built and held until their providers' credentials exist. The detail stays in [business-scopes](docs/exec-plans/active/business-scopes.md) (schema,
@@ -126,7 +127,8 @@ or discard user data without explicit approval.
   prototype skill. Publish artifacts only when explicitly asked.
 - **From prototype to product:** a journey and role review is the approval gate; the build ships in
   vertical slices on local branches (never pushed, no pull requests), each merged with
-  `git merge --ff-only` once it matches the approved prototype, which is its acceptance (no second live
-  walk of what the prototype already shows); screens are audited as they are built,
+  `git merge --ff-only` once it matches the approved prototype, which is its acceptance: what the
+  prototype already shows is not walked again live, and only what a router must prove is accepted
+  live on it; screens are audited as they are built,
   and finish-work runs at each slice's end
   ([prototypes/README.md](prototypes/README.md#from-the-approved-prototype-to-the-product)).

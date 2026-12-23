@@ -8,7 +8,8 @@ proceeds.
 
 HashiNet is rebuilt from the approved Hearth prototype (`prototypes/hearth-design/prototype/`) as six
 slices. Each slice ships one complete journey that a real person can rely on, from the database to
-the screen, through the normal release path, and is accepted live before the next starts. Nothing is
+the screen, through the normal release path, and is checked against the approved prototype before the
+next starts; only what the prototype can't show (a router serving real phones) is accepted live. Nothing is
 built for a journey that isn't in the slice being built, and nothing is kept for one that has been
 replaced.
 
@@ -844,8 +845,8 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [ ] Reviewed; accepted live.
 
 Each slice records, separately: implemented and `bun run verify` passing locally; published (pushed,
-CI green); deployed (the platform's deploy agent running the new release); accepted live (the slice's acceptance, done on
-`hashinet.hashikome.com`).
+CI green); deployed (the platform's deploy agent running the new release); and accepted: checked against the
+approved prototype, plus, for what only a router can prove, live on `hashinet.hashikome.com`.
 
 ## Surprises & Discoveries
 
@@ -1450,7 +1451,8 @@ Slice 1's reset, 13 November 2026 (UTC), with the owner's go:
 
 ## Validation And Acceptance
 
-- Each slice's live acceptance above, done by the owner or with them, on `hashinet.hashikome.com`.
+- Each slice checked against the approved prototype; what only a router can prove (slice 2 (i), slice 6,
+  slice 7's real phones) accepted live by the owner or with them, on `hashinet.hashikome.com`.
 - `bun run verify` and `bun run test:integration` pass; the access policy has a test for each role's
   allowed and refused actions in the slice.
 - design-audit reports no P0 or P1 on the slice's screens at 1280 and 375 pixels, light and dark.

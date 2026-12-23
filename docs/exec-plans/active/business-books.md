@@ -47,8 +47,12 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   the prototype at 390 and 1440 as Musa, Grace and Neema. A raised cash cost is approved again by whoever
   raises it, who must approve costs; a receipt backs one cost. (2026-12-23) Reviewed (code, security):
   a venue manager's movements kept to their venues, a corrected cost moves once, a cost to approve never
-  reaches its payer, Count it matched by id; 331 integration tests. Not merged: B3 to B5 go to Paul
-  together.
+  reaches its payer, Count it matched by id; a correction re-approved only above the limit; a photo
+  that fails to upload says why under the field; 331 integration tests. Walked through every path at 390
+  (and Cash, Settings at 1440): a cost paid at once and one approved with its receipt, a 10 MB photo
+  refused, the count issue, a venue manager's empty Cash, the Expenses row, Sales' Your cash. Design
+  checked against the prototype in light at 390 and 1440 only; 768 and dark not audited. Not merged: B3
+  to B5 go to Paul together.
 - [ ] B4 Cash and loans, and statement checks.
 - [ ] B5 Reports › Financial and closing months.
 

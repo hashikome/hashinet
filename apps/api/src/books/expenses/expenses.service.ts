@@ -402,6 +402,8 @@ export class ExpensesService {
       if (input.amountTsh < paidTsh) {
         throw invalid({ amountTsh: `can't be below what was paid on it` });
       }
+      // Raised above the petty-cash limit, its new amount is approved by whoever corrects it.
+      let reapproved = false;
       // Paid from someone's cash, a higher amount takes more of it: they must hold it.
       if (row.paid === "cash" && row.heldById !== null && input.amountTsh > row.amountTsh) {
         const free = freeOf(await heldBy(tx, businessId, row.heldById));
@@ -426,6 +428,7 @@ export class ExpensesService {
             amountTsh: `is above the ${tsh(pettyLimitTsh)} limit: someone else corrects it`,
           });
         }
+        reapproved = input.amountTsh > pettyLimitTsh;
       }
       const fixed = await tx.expense.create({
         data: {
@@ -444,13 +447,8 @@ export class ExpensesService {
           dueOn: row.dueOn,
           heldById: row.heldById,
           receiptKey: row.receiptKey,
-          // Raised above what was approved, it is approved again by whoever raised it.
-          approvedAt:
-            row.paid === "cash" && input.amountTsh > row.amountTsh ? new Date() : row.approvedAt,
-          approvedById:
-            row.paid === "cash" && input.amountTsh > row.amountTsh
-              ? staff.membershipId
-              : row.approvedById,
+          approvedAt: reapproved ? new Date() : row.approvedAt,
+          approvedById: reapproved ? staff.membershipId : row.approvedById,
           recordedById: staff.membershipId,
           correctsId: row.id,
           firstId: firstOf(row),

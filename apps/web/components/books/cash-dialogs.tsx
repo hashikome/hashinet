@@ -8,7 +8,7 @@ import type {
   ReceiptUpload,
 } from "@hashinet/types";
 import { useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { api, messageOf } from "@/lib/api";
 import { CATEGORY_NAME } from "@/lib/books";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
@@ -233,6 +233,8 @@ export function PayCost({
   const { busy, errors, missing, check, clear, run } = useSubmit();
   const file = useRef<HTMLInputElement>(null);
   const [taking, setTaking] = useState(false);
+  // Why the photo didn't upload, kept under the button until another is taken.
+  const [photoFailed, setPhotoFailed] = useState<string | null>(null);
   const [d, setD] = useState({
     what: "",
     category: "" as ExpenseCategory | "",
@@ -367,14 +369,17 @@ export function PayCost({
               if (!chosen) return;
               setTaking(true);
               clear("pr");
-              await run(async () => {
+              setPhotoFailed(null);
+              try {
                 const { receiptKey } = await api.upload<ReceiptUpload>(
                   "/api/cash/receipts",
                   chosen,
                   "POST",
                 );
                 setD((was) => ({ ...was, receiptKey }));
-              }, null);
+              } catch (failed) {
+                setPhotoFailed(messageOf(failed));
+              }
               setTaking(false);
             }}
           />
@@ -388,6 +393,8 @@ export function PayCost({
           </Button>
           {missing.pr ? (
             <div className="hint danger">{missing.pr}</div>
+          ) : photoFailed ? (
+            <div className="hint danger">{photoFailed}</div>
           ) : errors.receiptKey ? (
             <div className="hint danger">{said("The receipt", errors.receiptKey)}</div>
           ) : null}
