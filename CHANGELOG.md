@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Cash in people's hands (B3). Cash stays with whoever took it, across days, until they hand it over and
+  the one who takes it counts it, or it is paid into an account. A count found short stays with whoever
+  handed it over until the owner recovers it or writes it off. Whoever holds cash pays a small cost from
+  it with a photo of the receipt; above the business's petty-cash limit, which the owner sets in Settings
+  › General, a manager at its venue approves it first. Finance › Cash (Cash and loans for the whole
+  books) shows where the cash is, what waits to be counted or approved, and the day's movements. Cash to
+  count, a short handover and a cost to approve are issues. Today and Sales show the cash still in your
+  hands, not only today's. Receipt photos are kept private beside the logos, read only through the books.
 - The books' expenses and bills (B2). Finance › Expenses lists what the business spends, HashiNet's invoices
   among them by themselves (fees a cost, a router setup an investment, credit notes taken off), with the
   last whole month's costs, what is owed now and what was invested. Whoever keeps the books adds an

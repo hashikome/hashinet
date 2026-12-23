@@ -1,7 +1,7 @@
 # A business's books
 
-Status: current for the accountant, the menus, Accounts, Expenses and Bills to pay; cash in people's
-hands, Cash and loans, and Reports › Financial with closing months are planned
+Status: current for the accountant, the menus, Accounts, Expenses, Bills to pay and cash in people's
+hands; Cash and loans' accounts and loans, and Reports › Financial with closing months, are planned
 ([business-books plan](../exec-plans/active/business-books.md)).
 
 How a business keeps its books in HashiNet. Why they are records with every figure derived is
@@ -16,13 +16,16 @@ How a business keeps its books in HashiNet. Why they are records with every figu
 | Business manager | the whole business's; reads Accounts and the ways to be paid |
 | Accountant | the whole business's; reads Accounts and the ways to be paid; never sells, refunds, or reaches vouchers, sessions or devices |
 | Venue manager | their venues' Sales, Expenses and bills; never Accounts, HashiNet's bills or "I've paid" |
-| Venue operator | none: their day is on Today |
+| Venue operator | their own cash on Today: hand it over, pay a small cost from it |
 
 `books.read` gives the Finance menu; `money_account.read` (owner, business manager, accountant) Accounts;
 `money_account.manage` and `payment_way.manage` are the owner's. `expense.read` and `expense.record` are
 everyone's who keeps books, a venue manager's for their venues; `money_account.choose` lets them pick an
 account by name to say where money left. `bill.claim` ("I've paid") is the whole business's books'
-people's; `bill.confirm` is HashiNet's admin's and managers'. HashiNet's staff have none of the books'
+people's; `bill.confirm` is HashiNet's admin's and managers'. Cash: `cash.read`, `cash.hand_over` and
+`cash.pay_cost` are whoever sells' (owner, managers, operators; the accountant reads); `cash.count` and
+`cash.approve` the owner's and managers' (a venue manager at their venues); `cash.settle` and
+`cash.limit` the owner's. HashiNet's staff have none of the books'
 own actions, and never see `expense.*` or `money_account.*` entries in the Audit log.
 
 ## Menus
@@ -30,8 +33,8 @@ own actions, and never see `expense.*` or `money_account.*` entries in the Audit
 A business's menu (prototype `NAV`):
 
 - **Finance:** Sales (`/sales`), Expenses (`/finance/expenses`), Bills to pay (`/bills`: HashiNet's
-  invoices and the other bills), Accounts (`/finance/accounts`). A venue manager's Finance holds Sales,
-  Expenses and Bills to pay with their venues' bills alone.
+  invoices and the other bills), Cash and loans (`/finance/cash`), Accounts (`/finance/accounts`). A
+  venue manager's Finance holds Sales, Expenses, Bills to pay and Cash, for their venues alone.
 - **Reports:** Takings (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own Reports have
   Sales across businesses in place of Takings.
 - **Business:** Venues and People. **Manage:** Routers and Devices.
@@ -109,3 +112,41 @@ a wallet or provider by mobile money, a cash box in cash). Confirm refuses a cla
 or voided since, and records nothing. The last confirmed claim's account gives Verify identity its third
 fact (ADR-0020, 6): the last 3 digits of its number, never counted while a way to be paid lands in that
 account, since guests may have seen it.
+
+## Cash in people's hands
+
+Cash stays with whoever took it, across days, until it is handed over and counted or paid into an
+account. Nothing stores the figure: `books/cash/held.ts` works it out for everyone at once from the
+records:
+
+- **held:** the cash sales a person recorded, and the handovers they received and counted; less their
+  cash refunds, the counted handovers they gave, and the approved costs paid from their cash;
+- **handed out:** what they handed over that isn't counted yet, still theirs;
+- **free:** held, less what is handed out and the costs waiting for approval. Only free cash is handed
+  over or spent.
+
+`cash_handovers` records each handover: from a person to a person, or into an account (`account_id`,
+counted at once). The person it went to counts it, and only they see it to count (`cash_to_count`, an
+issue of theirs alone). A count can't be more than was handed; found short, only what arrived moves,
+and the shortfall stays with the giver as a `cash_short` issue for the owner, who **recovers** it
+(it stays with them to hand over) or **writes it off**: a General cost paid from the giver's cash,
+approved at once and linked to the handover (`write_off_id`).
+
+A small cost is paid from cash (`expenses.paid = cash`, `held_by_id`) with a photo of its receipt,
+whose file is the cost's alone. Up to the business's limit (`businesses.petty_limit_tsh`, TSh 20,000
+until the owner changes it in Settings › General) it counts at once; above it, it waits out of the
+books and is kept back from the payer's free cash until the owner, or a manager at its venue other
+than the payer, approves it (`cost_to_approve`). Raising one above the limit by Correct needs the
+same approval, given by whoever corrects it. Voiding a cost from cash gives the cash back.
+
+**Receipts** are re-encoded as WebP, at most 1600px, without the phone's metadata, and kept in the
+private file store (`core/files/`, shared with the logos: Cloudflare R2 in production) under
+`receipts/<business>/`. They are read only through `GET /api/cash/receipts/:expenseId`, by the payer
+or by whoever reads that venue's expenses or approves its costs; a daily job removes a photo no cost
+names after a day.
+
+Finance › Cash shows the cash in people's hands and the reader's own; what waits for them to count;
+the costs to approve, each with its receipt; where the cash is, person by person, with Count it,
+Recover and Write off; and today's movements. A venue manager's covers the people at their venues.
+An operator's cash is on Today, with Pay a cost and Hand over cash. The API is `/api/cash`
+(`apps/api/src/books/cash/`).

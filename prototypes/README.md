@@ -48,8 +48,9 @@ Before the owner approves the whole prototype, review it as the people who will 
   also shows what is approved but not built yet (a held slice), so it is the whole product, ahead of
   the app only by the slices still to come.
 - **Vertical slices.** The build ships one complete journey at a time that a real person can rely on:
-  schema, API, screens and live acceptance, through the normal release path, each accepted live
-  before the next. Order slices by journey, never by layer, starting with the smallest journey
+  schema, API and screens, through the normal release path. The approved prototype is the
+  acceptance: each slice is checked against it, and only a trade-off it doesn't settle goes to the
+  owner; what it already shows is never walked again live. Order slices by journey, never by layer, starting with the smallest journey
   someone uses for real.
 - **One slice plan** ([build-in-slices.md](../docs/exec-plans/active/build-in-slices.md)) sets the order and each slice's acceptance; the detailed plans it
   relies on keep their detail and say the slice plan orders them.
@@ -70,5 +71,5 @@ Before the owner approves the whole prototype, review it as the people who will 
   fresh baseline that drops a deployed database is its own owner-run step, just before the deploy
   that needs it: back up, reset, deploy, bootstrap only the first admin, then set up again whatever
   the reset disconnects.
-- The plan records separately for each slice: implemented and verified locally, published,
-  deployed, and accepted live.
+- The plan records separately for each slice: implemented and verified locally, checked against the
+  prototype, published and deployed.

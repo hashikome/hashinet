@@ -35,8 +35,10 @@ another address.
    business gets the same readable screens and support can describe them; the portal's foot and
    the admin sidebar's foot keep a small HashiFi credit.
 3. **Files in R2, keys in PostgreSQL.** The private `hashifi` bucket holds the files; the backups
-   bucket stays backups only. `BrandStore` has an R2 implementation on Bun's S3 client and a disk
-   one under `data/brand/`, so nobody needs a bucket to run HashiFi. R2 is required in production.
+   bucket stays backups only. The file store (`core/files/`, `FileStore`) has an R2 implementation on
+   Bun's S3 client and a disk one under `data/files/`, so nobody needs a bucket to run HashiNet. R2 is
+   required in production. The books' receipt photos share it, under `receipts/`, read only through
+   the books ([business-books](../design-docs/business-books.md#cash-in-peoples-hands)).
 4. **Served from the portal's own origin.** `GET /api/guest/brand/:ownerId/:file` streams through
    the API on the path the web already proxies, so a phone reaches it through the walled garden
    with no router change and ADR-0008's one host still holds. A file is named by its content, so it
@@ -52,7 +54,7 @@ another address.
 
 `brand.integration.test.ts`: the default and its fallback, per-venue saves, re-encoding with
 transparency kept and metadata gone, replacement, refused uploads, manager scope, public route
-names and guest context. `brand-store.test.ts` checks the R2 store's signed requests
+names and guest context. `file-store.test.ts` checks the R2 store's signed requests
 against a local S3-style server. Walked in a browser: upload, preview, guest page, printed card.
 
 Against the real `hashifi` bucket on 31 October, with a key limited to it: an upload through the

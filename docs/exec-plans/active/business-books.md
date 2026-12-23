@@ -31,7 +31,8 @@ A business's books are its own. HashiNet's team never sees a business's expenses
 - [x] (2026-12-23) Paul's answers; the prototype amended for the venue manager's books.
 - [x] (2026-12-23) B1 The accountant, the menus and Accounts: built on `books-b1`, `bun run verify`
   and the 306 integration tests passing, screens checked at 390 and 1440. Reviewed (code, security,
-  design) on the same branch; released 2026-12-23 (4558d8c), Paul's live acceptance pending.
+  design) on the same branch; released 2026-12-23 (4558d8c). No live walk: the approved prototype is
+  the acceptance (decision 4).
 - [ ] B2 Expenses and Bills to pay. On `books-b2`: (2026-12-23) the API: expenses with Correct and
   Void, supplier bills paid in parts, "I've paid" and HashiNet's Confirm, Verify identity's third
   fact, the `supplier_bill_due` issue; (2026-12-23) the screens: Finance › Expenses, Bills to pay's
@@ -39,8 +40,12 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   issue; seeded expenses; 321 integration tests; walked at 390 and 1440 as every business role.
   (2026-12-23) Reviewed (code, security, design) on the same branch: a bill's issue follows its venue
   and says a void, amounts within Int, no person's name in the audit change; 325 integration tests.
-  Not merged: waits for Paul's acceptance of B1 live and his word.
-- [ ] B3 Cash in people's hands.
+  Released 2026-12-23 (6f66a1f), run 51328560723 green and deployed; no live walk (decision 4).
+- [ ] B3 Cash in people's hands. On `books-b3`: (2026-12-23) built: cash held across days, handovers
+  counted, short counts settled, petty costs with their receipts and the limit, the three cash issues,
+  Finance › Cash, Today's and Sales' cash, Settings' Petty cash; 330 integration tests; walked against
+  the prototype at 390 and 1440 as Musa, Grace and Neema. A raised cash cost is approved again by whoever
+  raises it, who must approve costs; a receipt backs one cost.
 - [ ] B4 Cash and loans, and statement checks.
 - [ ] B5 Reports › Financial and closing months.
 
@@ -69,10 +74,17 @@ Each slice records, separately:
    kept, and no shared service is planned.
 3. **Receipt photos, Correct, the business manager's venues and the slice order.** Paul said "proceed",
    so these follow the recommendations:
-   - B3 stores receipt photos in a private bucket.
+   - B3 stores receipt photos privately: in the file store the logos use (the private R2 bucket),
+     under `receipts/`, read only through the books' route. A bucket of their own is Paul's to ask for.
    - Correct changes What, Category, Venue and Amount.
    - A business manager sees every venue plus "The whole business".
    - The slices are built in order, B1 to B5.
+
+4. **The approved prototype is the acceptance.** Paul: "the prototype was already approved, we don't
+   have to repeat the same acceptance test again, you can just check what you develop against the
+   approved prototype and raise questions for things that involve tradeoffs that need to be settled",
+   and "since we have no router yet … let's build to the end". B3 to B5 are built back to back, each
+   on its branch with finish-work, checked against the prototype; the pushes still wait for his word.
 
 ## Surprises & Discoveries
 
