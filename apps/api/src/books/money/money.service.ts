@@ -101,7 +101,7 @@ export class MoneyService {
     const businessId = businessOf(staff);
     const today = businessDayOf(now);
     const month = monthOf(today);
-    const [{ accounts }, held, moves, lines, sales] = await Promise.all([
+    const [{ accounts }, held, moves, lines, sales, hashinetPaid] = await Promise.all([
       accountsOf(this.db, businessId, now),
       cashHeld(this.db, businessId),
       this.db.moneyMove.findMany({
@@ -110,10 +110,22 @@ export class MoneyService {
       }),
       this.expenses.linesFor(staff, now),
       this.salesByMonth(businessId),
+      // HashiNet's invoices by what was paid on them, on the day it arrived, as the ledger takes it.
+      this.db.billAllocation.findMany({
+        where: { payment: { businessId } },
+        select: {
+          amountTsh: true,
+          payment: { select: { receivedOn: true } },
+          invoice: { select: { kind: true } },
+        },
+      }),
     ]);
     const inAccountsTsh = accounts.reduce((s, a) => s + a.balanceTsh, 0);
     const inHandsTsh = [...held.values()].reduce((s, h) => s + h.heldTsh, 0);
-    const ownMoney = lines.filter((l) => l.paidFrom?.kind === "own_money");
+    // The owner's own money paying a cost, with who paid it.
+    const ownMoney = lines.flatMap((l) =>
+      l.paidFrom?.kind === "own_money" ? [{ ...l, who: l.paidFrom.who }] : [],
+    );
 
     // A month's cash flow: sales taken less refunds; costs as they were paid (a bill by its payments);
     // money added less money taken out, the owner's own money paying a cost among it.
@@ -123,13 +135,22 @@ export class MoneyService {
         : l.status === "paid" && monthOf(l.on) === m
           ? l.amountTsh
           : 0;
+    const toHashiNet = (m: string, setUp: boolean) =>
+      hashinetPaid
+        .filter(
+          (a) =>
+            (a.invoice.kind === "onboarding") === setUp &&
+            monthOf(dateOf(a.payment.receivedOn)) === m,
+        )
+        .reduce((s, a) => s + a.amountTsh, 0);
+    const own = lines.filter((l) => !l.hashinet);
     const flowOf = (m: string): CashFlowFigures => {
-      const costsTsh = lines
-        .filter((l) => l.group !== "investment")
-        .reduce((s, l) => s + paidIn(l, m), 0);
-      const investedTsh = lines
-        .filter((l) => l.group === "investment")
-        .reduce((s, l) => s + paidIn(l, m), 0);
+      const costsTsh =
+        own.filter((l) => l.group !== "investment").reduce((s, l) => s + paidIn(l, m), 0) +
+        toHashiNet(m, false);
+      const investedTsh =
+        own.filter((l) => l.group === "investment").reduce((s, l) => s + paidIn(l, m), 0) +
+        toHashiNet(m, true);
       const addedTsh =
         moves
           .filter((mv) => monthOf(dateOf(mv.on)) === m)
@@ -141,12 +162,14 @@ export class MoneyService {
         costsTsh,
         investedTsh,
         addedTsh,
+        tradingTsh: salesTsh - costsTsh,
         changeTsh: salesTsh - costsTsh - investedTsh + addedTsh,
       };
     };
     const sum = (all: CashFlowFigures[]): CashFlowFigures => ({
       salesTsh: all.reduce((s, f) => s + f.salesTsh, 0),
       costsTsh: all.reduce((s, f) => s + f.costsTsh, 0),
+      tradingTsh: all.reduce((s, f) => s + f.tradingTsh, 0),
       investedTsh: all.reduce((s, f) => s + f.investedTsh, 0),
       addedTsh: all.reduce((s, f) => s + f.addedTsh, 0),
       changeTsh: all.reduce((s, f) => s + f.changeTsh, 0),
@@ -208,7 +231,7 @@ export class MoneyService {
           on: l.on,
           kind: "own_money",
           what: "Own money put in",
-          who: l.paidFrom?.kind === "own_money" ? (l.paidFrom.who ?? "Someone who left") : "",
+          who: l.who ?? "Someone who left",
           note: `For ${l.what}`,
           amountTsh: l.amountTsh,
         }),
@@ -224,6 +247,7 @@ export class MoneyService {
       accounts,
       inAccountsTsh,
       inHandsTsh,
+      cashTodayTsh: cashToday,
       addedNetTsh,
       loansOwedTsh: loans.reduce((s, l) => s + l.owedTsh, 0),
       burnTsh,
@@ -452,6 +476,19 @@ export class MoneyService {
       if (input.statementOn < account.openingOn) {
         throw invalid({ statementOn: "is before the account's opening balance" });
       }
+      // One difference at a time: the next check would count the same one again.
+      const unexplained = await tx.statementCheck.findMany({
+        where: { accountId, cause: null },
+        select: { statementTsh: true, booksTsh: true },
+      });
+      if (unexplained.some((c) => c.statementTsh !== c.booksTsh)) {
+        throw new ConflictException(
+          apiError(
+            "CONFLICT",
+            "A difference on this account waits for its cause: record it first.",
+          ),
+        );
+      }
       const booksTsh = balanceOn(account, lines, input.statementOn);
       const made = await tx.statementCheck.create({
         data: {
@@ -504,7 +541,12 @@ export class MoneyService {
         booksTsh,
         differenceTsh,
         cause: null,
-        by: null,
+        by: (
+          await tx.membership.findUniqueOrThrow({
+            where: { id: staff.membershipId },
+            select: { user: { select: { name: true } } },
+          })
+        ).user.name,
         at: made.createdAt.toISOString(),
       };
     });
@@ -531,8 +573,20 @@ export class MoneyService {
           apiError("NOT_FOUND", "There is no such difference waiting for its cause."),
         );
       }
-      const differenceTsh = c.statementTsh - c.booksTsh;
+      // What the cause books is the difference as the books stand now, not when it was found.
       const day = dateOf(c.statementOn);
+      const { accounts, lines } = await accountsOf(tx, businessId, now);
+      const account = accounts.find((a) => a.id === c.accountId);
+      if (!account) throw noAccount();
+      const differenceTsh = c.statementTsh - balanceOn(account, lines, day);
+      if (input.cause === "charge" && differenceTsh === 0) {
+        throw new ConflictException(
+          apiError(
+            "CONFLICT",
+            "The books now agree with this statement: record it as a missing record, saying what was added.",
+          ),
+        );
+      }
       let expenseId: string | null = null;
       let moveId: string | null = null;
       if (input.cause === "charge" && differenceTsh < 0) {

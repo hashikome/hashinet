@@ -180,7 +180,6 @@ export class ExpensesService {
     private readonly issues: IssuesService,
   ) {}
 
-  /** Every current line the reader reaches: entered expenses not corrected or voided, and HashiNet's. */
   /** Every current line in the reader's reach, HashiNet's invoices among them; Cash and loans reads them. */
   async linesFor(staff: Principal, now: Date): Promise<ExpenseLine[]> {
     const businessId = businessOf(staff);

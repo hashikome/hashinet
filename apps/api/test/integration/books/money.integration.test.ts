@@ -333,4 +333,133 @@ describe("Cash and loans", () => {
     expect(((await check("2026-09-30")).body as StatementCheckRecord).booksTsh).toBe(0);
     expect(((await check("2026-10-01")).body as StatementCheckRecord).booksTsh).toBe(1500);
   });
+
+  test("one difference at a time, and its cause books the difference as the books stand", async () => {
+    const { owner, bank } = await setUp();
+    const check = (statementTsh: number) =>
+      owner.request("POST", `/api/money/accounts/${bank}/checks`, {
+        statementOn: today(),
+        statementTsh,
+      });
+    const first = (await check(246_500)).body as StatementCheckRecord;
+    expect(first.differenceTsh).toBe(-3500);
+    // A second check would count the same difference again.
+    expect((await check(246_500)).status).toBe(409);
+    // 1,000 of it is found meanwhile and recorded: the cause books what is left.
+    await owner.request("POST", "/api/expenses", {
+      venueId: null,
+      on: today(),
+      category: "general",
+      what: "Bank card fee",
+      amountTsh: 1000,
+      paid: "business",
+      accountId: bank,
+    });
+    expect(
+      (await owner.request("POST", `/api/money/checks/${first.id}/cause`, { cause: "charge" }))
+        .status,
+    ).toBe(204);
+    expect(await balanceOf(owner, bank)).toBe(246_500);
+    expect((await moneyOf(owner)).accounts.find((a) => a.id === bank)?.checkedTo).toBe(today());
+    expect((await check(246_500)).status).toBe(201);
+  });
+
+  test("HashiNet's invoice counts in the cash flow when it was paid, not for the month it bills", async () => {
+    const { owner } = await setUp();
+    const businessId = await testBusinessId(t.db);
+    const month = today().slice(0, 7);
+    const [y, m] = month.split("-").map(Number);
+    const last = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 2, 1));
+    const invoice = await t.db.invoice.create({
+      data: {
+        number: "INV-TEST-0001",
+        businessId,
+        kind: "monthly_fees",
+        period: last,
+        issuedAt: last,
+        dueOn: last,
+        totalTsh: 40_000,
+        lines: { create: [{ position: 0, label: "Lodge", amountTsh: 40_000 }] },
+      },
+    });
+    // Paid in part this month.
+    await t.db.billPayment.create({
+      data: {
+        businessId,
+        amountTsh: 25_000,
+        receivedOn: new Date(`${today()}T00:00:00Z`),
+        method: "mobile_money",
+        allocations: { create: [{ invoiceId: invoice.id, amountTsh: 25_000 }] },
+      },
+    });
+    const view = await moneyOf(owner);
+    expect(view.cashFlow.costsTsh).toBe(25_000);
+    expect(view.cashFlowSince.costsTsh).toBe(25_000);
+  });
+
+  test("a corrected cost counts once, a void one and one before the opening not at all; the runway", async () => {
+    const { owner, bank } = await setUp();
+    const businessId = await testBusinessId(t.db);
+    const add = (what: string, amountTsh: number, on = today()) =>
+      owner.request("POST", "/api/expenses", {
+        venueId: null,
+        on,
+        category: "general",
+        what,
+        amountTsh,
+        paid: "business",
+        accountId: bank,
+      });
+    const idOf = async (what: string) =>
+      (await t.db.expense.findFirstOrThrow({ where: { businessId, what } })).id;
+    await add("Printer ink", 10_000);
+    await owner.request("POST", `/api/expenses/${await idOf("Printer ink")}/correct`, {
+      what: "Printer ink",
+      category: "general",
+      venueId: null,
+      amountTsh: 12_000,
+      reason: "The receipt says 12,000",
+    });
+    await add("Entered twice", 5_000);
+    await owner.request("POST", `/api/expenses/${await idOf("Entered twice")}/void`, {
+      reason: "Entered twice",
+    });
+    // Before the account's opening day: already in its opening balance.
+    await t.db.expense.create({
+      data: {
+        businessId,
+        what: "Before the books",
+        category: "general",
+        amountTsh: 7_000,
+        on: new Date("2026-07-20T00:00:00Z"),
+        bookedOn: new Date("2026-07-20T00:00:00Z"),
+        paid: "business",
+        accountId: bank,
+      },
+    });
+    expect(await balanceOf(owner, bank)).toBe(250_000 - 12_000);
+
+    // The last three whole months each paid 30,000 in costs, with no sales: the cash lasts that long.
+    const [y, m] = today().split("-").map(Number);
+    for (const back of [1, 2, 3]) {
+      const on = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 - back, 5));
+      await t.db.expense.create({
+        data: {
+          businessId,
+          what: `Rent ${back}`,
+          category: "rent",
+          amountTsh: 30_000,
+          on,
+          bookedOn: on,
+          paid: "business",
+          accountId: bank,
+        },
+      });
+    }
+    const view = await moneyOf(owner);
+    expect(view.burnMonths).toHaveLength(3);
+    expect(view.burnTsh).toBe(30_000);
+    expect(view.cashTodayTsh).toBe(250_000 - 12_000 - 90_000);
+    expect(view.runwayMonths).toBe(Math.floor((250_000 - 12_000 - 90_000) / 30_000));
+  });
 });

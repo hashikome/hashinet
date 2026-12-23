@@ -203,7 +203,7 @@ export default function CashPage() {
           items={[
             [
               "Cash today",
-              tsh(money.inAccountsTsh + money.inHandsTsh),
+              tsh(money.cashTodayTsh),
               `${tsh(money.inAccountsTsh)} in the business's accounts, ${tsh(money.inHandsTsh)} in people's hands`,
             ],
             [
@@ -343,7 +343,7 @@ export default function CashPage() {
                 };
               }),
             ]}
-            total={["Total", "", tsh(money.inAccountsTsh + money.inHandsTsh), ""]}
+            total={["Total", "", tsh(money.cashTodayTsh), ""]}
           />
         ) : people.length ? (
           <Table
@@ -503,7 +503,7 @@ function CashFlow({ money }: { money: MoneyView }) {
           [`Since ${monthName(money.since)}`, true],
         ]}
         rows={[
-          row("trading", <b key="t">Trading</b>, a.salesTsh - a.costsTsh, b.salesTsh - b.costsTsh),
+          row("trading", <b key="t">Trading</b>, a.tradingTsh, b.tradingTsh),
           row(
             "sales",
             <span key="s" className="stmt-line">

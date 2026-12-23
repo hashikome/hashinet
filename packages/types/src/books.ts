@@ -226,6 +226,8 @@ export interface CashFlowFigures {
   salesTsh: number;
   /** Trading costs paid out. */
   costsTsh: number;
+  /** Sales less trading costs. */
+  tradingTsh: number;
   /** Routers and equipment paid for. */
   investedTsh: number;
   /** Money added, less money taken out. */
@@ -265,6 +267,8 @@ export interface MoneyView {
   inAccountsTsh: number;
   /** Cash in people's hands. */
   inHandsTsh: number;
+  /** In the accounts and in people's hands. */
+  cashTodayTsh: number;
   /** Own money put in, less drawings. */
   addedNetTsh: number;
   loansOwedTsh: number;
