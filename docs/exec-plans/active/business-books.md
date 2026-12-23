@@ -66,7 +66,11 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   the bank as one A4 PDF, "(recorded late)" in Expenses, the seed's August and September closed; B4's
   leftovers: a waiting difference shown as it stands, a statement dated to last month's end by default.
   The tests build last month's books from invented records rather than the seed's October, so they don't
-  depend on the seed. 343 integration tests in the books and beyond. Walked against the prototype at 390
+  depend on the seed. Then, from the advisor's and the automated security review: a credit note after
+  a close, a cash cost approved after it, and a bill paid in a closed month hold the closed month; Close
+  waits for the monthly run; fee lines whose venue is gone count business-wide; Expenses offers Correct
+  and Void only where they are allowed (`fixable`); the books' dates have a floor. 345 integration tests,
+  a clean full run. Walked against the prototype at 390
   and 1440 as Neema and Daudi; Upendo closes, a manager can't, Neema reopens.
 
 Each slice records, separately:

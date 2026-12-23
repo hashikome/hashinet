@@ -230,10 +230,14 @@ and owns and owes as one A4 PDF.
 happened (`on`, which the accounts' balances and statement checks read) and the day it counts
 (`booked_on`, which Financial, Expenses and the cash flow read). A record dated in a closed month is
 booked on the day it is recorded, and Expenses shows it "(recorded late)", with the day it is dated; a
-HashiNet invoice or payment for a closed month counts in the month it was issued or recorded. What is
-booked in a closed month can't be corrected or voided until the owner reopens it. Only a month that is
-over can be closed; the Months panel says which accounts aren't checked to its end. Closing and
-reopening are in the business's Audit log.
+HashiNet invoice or payment for a closed month counts in the month it was issued or recorded, and a
+credit note issued after the close is a line of its own, taken off in the month it was issued. A cash
+cost approved after its month closed counts on the day it was approved. What is booked in a closed
+month, or a bill paid on in one, can't be corrected or voided until the owner reopens it, and Expenses
+doesn't offer it. A month can be closed once it is over, from the first account's opening month, and
+from November 2026 once HashiNet's monthly run has invoiced it, so a closed month never holds the fee
+estimate. The Months panel says which accounts aren't checked to its end. Closing and reopening are in
+the business's Audit log. The books' dates are never before 2000.
 
 The API is `/api/books/financial` (`apps/api/src/books/financial/`), with `statements` for the PDF and
 `/api/books/months/:month/close` and `reopen`; which months are closed and how a record is booked is

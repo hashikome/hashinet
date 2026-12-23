@@ -16,6 +16,10 @@ const lastMonth = () => {
   const [y, m] = thisMonth().split("-").map(Number) as [number, number];
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 };
+const monthBefore = (month: string) => {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
 const dayIn = (month: string, d: number) => `${month}-${String(d).padStart(2, "0")}`;
 const at = (day: string, hour = 12) =>
   new Date(`${day}T${String(hour - 3).padStart(2, "0")}:00:00Z`);
@@ -159,6 +163,14 @@ async function setUp() {
       issuedAt: at(`${thisMonth()}-02`),
     },
   });
+  // The monthly run priced last month and the one before: their fees are invoiced.
+  await t.db.invoiceRun.createMany({
+    data: [m, monthBefore(m)].map((x) => ({
+      period: new Date(`${x}-01T00:00:00Z`),
+      completedAt: new Date(),
+    })),
+    skipDuplicates: true,
+  });
   return { businessId, owner, bank, lodge, cafe, month: m };
 }
 
@@ -255,6 +267,137 @@ describe("Reports › Financial", () => {
     ).toBe(403);
   });
 
+  test("a close holds against a late credit note, a bill paid in it and a cost approved after it", async () => {
+    const { owner, bank, lodge, month, businessId } = await setUp();
+    const close = () => owner.request("POST", `/api/books/months/${month}/close`);
+    // Not before the books begin, and not before its HashiNet fees are invoiced.
+    expect((await owner.request("POST", "/api/books/months/2026-01/close")).status).toBe(400);
+    const period = new Date(`${month}-01T00:00:00Z`);
+    await t.db.invoiceRun.delete({ where: { period } });
+    expect((await close()).status).toBe(409);
+    await t.db.invoiceRun.create({ data: { period, completedAt: new Date() } });
+
+    // Before the close: a bill owed in the month and paid in part in it, and the owner's cash cost
+    // waiting for approval, from cash they took at the counter.
+    const neema = await t.db.membership.findFirstOrThrow({
+      where: { businessId, user: { email: "neema@example.com" } },
+    });
+    await t.db.payment.create({
+      data: {
+        provider: "cash",
+        status: "paid",
+        paidAt: at(dayIn(month, 24)),
+        amountTsh: 20_000,
+        venueId: lodge,
+        recordedById: neema.id,
+      },
+    });
+    await owner.request("POST", "/api/expenses", {
+      venueId: lodge,
+      on: dayIn(month, 21),
+      category: "utilities",
+      what: "Water",
+      amountTsh: 30_000,
+      paid: "owed",
+      owedTo: "MWAUWASA",
+      invoiceNo: "W-100",
+      dueOn: dayIn(month, 28),
+    });
+    const water = await t.db.expense.findFirstOrThrow({ where: { what: "Water" } });
+    const paidPart = await owner.request("POST", `/api/expenses/${water.id}/payments`, {
+      amountTsh: 10_000,
+      on: dayIn(month, 22),
+      reference: "",
+      accountId: bank,
+    });
+    expect(paidPart.status).toBe(204);
+    const waiting = await t.db.expense.create({
+      data: {
+        businessId,
+        venueId: lodge,
+        what: "Padlock",
+        category: "general",
+        amountTsh: 3_000,
+        on: new Date(`${dayIn(month, 25)}T00:00:00Z`),
+        bookedOn: new Date(`${dayIn(month, 25)}T00:00:00Z`),
+        paid: "cash",
+        heldById: neema.id,
+      },
+    });
+    const before = await financialOf(owner);
+    expect((await close()).status).toBe(204);
+
+    // HashiNet credits 4,000 of last month's invoice after the close: it counts this month.
+    const invoice = await t.db.invoice.findFirstOrThrow({ where: { number: "INV-TEST-0100" } });
+    await t.db.creditNote.create({
+      data: {
+        number: "CN-TEST-0101",
+        businessId,
+        invoiceId: invoice.id,
+        amountTsh: 4_000,
+        reason: "A day without service",
+        issuedAt: new Date(),
+      },
+    });
+    // The cash cost, approved after the close, counts today.
+    expect((await owner.request("POST", `/api/cash/costs/${waiting.id}/approve`)).status).toBe(204);
+    const approved = await t.db.expense.findUniqueOrThrow({ where: { id: waiting.id } });
+    expect(approved.bookedOn.toISOString().slice(0, 10)).toBe(today());
+
+    const after = await financialOf(owner);
+    expect(after.figures).toEqual(before.figures);
+    expect(after.cashFlow?.month).toEqual(before.cashFlow?.month);
+    const list = (await owner.request("GET", "/api/expenses")).body as ExpenseList;
+    expect(list.lines.find((l) => l.id === invoice.id)?.amountTsh).toBe(30_000);
+    expect(
+      list.lines.find((l) => l.what === "Credit note CN-TEST-0101 on INV-TEST-0100"),
+    ).toMatchObject({ amountTsh: -4_000, bookedOn: today(), recordedLate: true });
+    const thisOne = (await financialOf(owner, thisMonth())).figures;
+    expect(thisOne.costs.find((c) => c.category === "general")?.amountTsh).toBe(3_000);
+
+    // The bill paid in the closed month is not corrected while it is closed; the web isn't offered it.
+    expect(list.lines.find((l) => l.id === water.id)?.fixable).toBe(false);
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${water.id}/correct`, {
+          venueId: lodge,
+          category: "buildings_equipment",
+          what: "Water",
+          amountTsh: 30_000,
+          reason: "It was a tank",
+        })
+      ).status,
+    ).toBe(409);
+    // Paying the rest of it now is booked now.
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${water.id}/payments`, {
+          amountTsh: 20_000,
+          on: dayIn(month, 26),
+          reference: "",
+          accountId: bank,
+        })
+      ).status,
+    ).toBe(204);
+    expect((await financialOf(owner)).cashFlow?.month).toEqual(before.cashFlow?.month);
+  });
+
+  test("HashiNet's fees on a removed venue's line count as the whole business's", async () => {
+    const { owner, month } = await setUp();
+    const invoice = await t.db.invoice.findFirstOrThrow({ where: { number: "INV-TEST-0100" } });
+    await t.db.invoiceLine.updateMany({
+      where: { invoiceId: invoice.id, label: "Café" },
+      data: { venueId: null },
+    });
+    const view = await financialOf(owner, month);
+    // Still 30,000 in all: the café's share (12,000 after the credit) is business-wide now.
+    expect(view.figures.directTsh).toBe(30_000);
+    expect(view.sharedTsh).toBe(68_750 + 12_000);
+    expect(view.venues.reduce((s, v) => s + v.profitTsh, 0) - (view.sharedTsh ?? 0)).toBe(
+      view.figures.profitTsh,
+    );
+  });
+
   test("a closed month keeps its figures: a record dated in it is booked in the open month", async () => {
     const { owner, bank, lodge, month, businessId } = await setUp();
     const upendo = await person("accountant", "upendo@example.com");
@@ -295,8 +438,7 @@ describe("Reports › Financial", () => {
       recordedLate: true,
     });
     // HashiNet's invoice for a closed month, issued after the close, counts in the open month too.
-    const [py, pm] = month.split("-").map(Number) as [number, number];
-    const earlier = pm === 1 ? `${py - 1}-12` : `${py}-${String(pm - 1).padStart(2, "0")}`;
+    const earlier = monthBefore(month);
     expect((await close(upendo, earlier)).status).toBe(204);
     const feesNow = async () =>
       (await financialOf(owner, thisMonth())).figures.costs.find(

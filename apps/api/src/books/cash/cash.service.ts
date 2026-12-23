@@ -20,10 +20,11 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine, parseInput, shillings } from "../../core/http/validation.js";
-import { businessDayOf, businessDayStart } from "../../core/time/business-day.js";
+import { businessDayOf, businessDayStart, dateOf } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { tsh } from "../../platform/billing/invoice-emails.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
+import { bookOn, closedMonths } from "../months/closed.js";
 import { cashHeld, freeOf, type Held, heldBy } from "./held.js";
 import { Receipts, receiptRoute } from "./receipts.js";
 
@@ -663,7 +664,14 @@ export class CashService {
           voidedAt: null,
           correctedBy: null,
         },
-        select: { id: true, venueId: true, heldById: true, amountTsh: true, what: true },
+        select: {
+          id: true,
+          venueId: true,
+          heldById: true,
+          amountTsh: true,
+          what: true,
+          bookedOn: true,
+        },
       });
       if (!cost || !reaches(staff, cost.venueId) || cost.heldById === null) throw noCost();
       if (cost.heldById === staff.membershipId && staff.role !== "owner") {
@@ -675,9 +683,20 @@ export class CashService {
       if (cost.amountTsh > free) {
         throw conflict(`They hold ${tsh(Math.max(0, free))} for it now: not enough.`);
       }
+      // It counts once approved: if its month was closed meanwhile, in the open month, recorded late.
+      const now = new Date();
+      const booked = bookOn(
+        await closedMonths(tx, businessId),
+        dateOf(cost.bookedOn),
+        businessDayOf(now),
+      );
       await tx.expense.update({
         where: { id: cost.id },
-        data: { approvedAt: new Date(), approvedById: staff.membershipId },
+        data: {
+          approvedAt: now,
+          approvedById: staff.membershipId,
+          bookedOn: new Date(`${booked}T00:00:00Z`),
+        },
       });
       await this.issues.resolve(
         { scope: "business", businessId },

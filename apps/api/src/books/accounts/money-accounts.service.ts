@@ -18,6 +18,7 @@ import { digits, oneLine, optionalLine, parseInput } from "../../core/http/valid
 import { businessDayOf } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { accountsOf } from "../money/accounts.js";
+import { booksDay } from "../months/closed.js";
 
 const accountInput = z
   .object({
@@ -37,7 +38,7 @@ const accountInput = z
       .number("must be a number")
       .int("must be whole shillings")
       .min(0, "can't be below zero"),
-    openingOn: z.iso.date("must be a date"),
+    openingOn: booksDay,
   })
   .superRefine((a, ctx) => {
     // Guests pay to a bank account or a wallet: its bank or network, number and name are needed.

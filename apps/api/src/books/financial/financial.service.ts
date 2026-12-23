@@ -70,6 +70,8 @@ class Tally {
   }
 }
 const at = (venueId: string, month: string) => `${venueId}:${month}`;
+/** Fees on an invoice line whose venue was removed: the whole business's. */
+const BUSINESS = "business";
 /** The cost categories in the statement's order: direct costs, overheads, finance, investment. */
 const CATEGORIES = Object.keys(GROUP_OF) as CostCategory[];
 
@@ -108,7 +110,7 @@ export class FinancialService {
       }),
       this.db.invoice.findMany({
         where: { businessId, kind: "monthly_fees", voidedAt: null },
-        include: { lines: true, creditNotes: { select: { amountTsh: true } } },
+        include: { lines: true, creditNotes: { select: { amountTsh: true, issuedAt: true } } },
       }),
       this.db.invoiceRun.findMany({ select: { period: true } }),
     ]);
@@ -148,20 +150,31 @@ export class FinancialService {
       refunds.add(at(r.venue_id, r.month), r.refunds);
     }
 
-    // HashiNet's fees, venue by venue, in the month each invoice is booked; less what a credit note
-    // took off, in proportion. A month not invoiced yet has its fee to date, as the run would price it.
+    // HashiNet's fees, venue by venue, in the month each invoice is booked, and each credit note's
+    // share off them in the month it is booked (`BUSINESS` for a line whose venue is gone). A month not
+    // invoiced yet has its fee to date, as the run would price it.
     const fees = new Tally();
     const feeToDate = new Set<string>();
-    const feeInvoices = new Set(invoices.map((i) => i.id));
+    const feeInvoices = new Set(invoices.map((i) => i.number));
     for (const i of invoices) {
       if (i.period === null) continue;
       const total = i.lines.reduce((s, l) => s + l.amountTsh, 0);
       if (total <= 0) continue;
-      const kept = (total - i.creditNotes.reduce((s, c) => s + c.amountTsh, 0)) / total;
-      const booked = monthKey(bookedFor(closed, monthEnd(monthKey(dateOf(i.period))), i.issuedAt));
-      for (const l of i.lines) {
-        if (l.venueId !== null) fees.add(at(l.venueId, booked), Math.round(l.amountTsh * kept));
-      }
+      const end = monthEnd(monthKey(dateOf(i.period)));
+      const share = (amountTsh: number, issuedAt: Date) => {
+        const booked = monthKey(bookedFor(closed, end, issuedAt));
+        // Spread by running totals, so the shares add up to the amount to the shilling.
+        let before = 0;
+        let given = 0;
+        for (const l of i.lines) {
+          before += l.amountTsh;
+          const upTo = Math.round((before * amountTsh) / total);
+          fees.add(at(l.venueId ?? BUSINESS, booked), upTo - given);
+          given = upTo;
+        }
+      };
+      share(total, i.issuedAt);
+      for (const c of i.creditNotes) share(-c.amountTsh, c.issuedAt);
     }
     const invoiced = new Set(
       invoices.flatMap((i) => (i.period ? [monthKey(dateOf(i.period))] : [])),
@@ -178,7 +191,7 @@ export class FinancialService {
     // Costs booked in a month, investment apart; HashiNet's month fees come from `fees` above.
     const inView = (l: ExpenseLine) => all || (l.venue !== null && venueIds.includes(l.venue.id));
     const costLines = lines.filter(
-      (l) => l.group !== "investment" && !feeInvoices.has(l.id) && inView(l),
+      (l) => l.group !== "investment" && !feeInvoices.has(l.invoiceNo ?? "") && inView(l),
     );
     const inMonth = (l: ExpenseLine, m: string) => monthKey(l.bookedOn) === m;
     const profitOf = (
@@ -192,7 +205,8 @@ export class FinancialService {
       for (const l of costLines.filter((x) => inMonth(x, m))) {
         byCategory.set(l.category, (byCategory.get(l.category) ?? 0) + l.amountTsh);
       }
-      const fee = venueIds.reduce((s, v) => s + fees.of(at(v, m)), 0);
+      const fee =
+        venueIds.reduce((s, v) => s + fees.of(at(v, m)), 0) + (all ? fees.of(at(BUSINESS, m)) : 0);
       if (fee !== 0) byCategory.set("hashinet_fees", (byCategory.get("hashinet_fees") ?? 0) + fee);
       const group = (g: string) =>
         [...byCategory].filter(([c]) => GROUP_OF[c] === g).reduce((s, [, n]) => s + n, 0);
@@ -243,7 +257,7 @@ export class FinancialService {
     const sharedTsh = all
       ? costLines
           .filter((l) => l.venue === null && inMonth(l, month))
-          .reduce((s, l) => s + l.amountTsh, 0)
+          .reduce((s, l) => s + l.amountTsh, fees.of(at(BUSINESS, month)))
       : null;
 
     const attention: FinancialAttention[] = [
@@ -415,6 +429,28 @@ export class FinancialService {
       await lockBusiness(tx, businessId);
       if ((await closedMonths(tx, businessId)).has(m)) {
         throw new ConflictException(apiError("CONFLICT", `${monthWords(m)} is closed already.`));
+      }
+      // The books begin with the first account's opening balance.
+      const first = await tx.moneyAccount.findFirst({
+        where: { businessId },
+        orderBy: { openingOn: "asc" },
+        select: { openingOn: true },
+      });
+      if (first === null || m < monthKey(dateOf(first.openingOn))) {
+        throw invalid({ month: "is before the books begin" });
+      }
+      // Its HashiNet fees are what the monthly run priced, never the estimate it carried before.
+      const priced =
+        m < monthKey(BILLING_STARTS) ||
+        (await tx.invoiceRun.findUnique({ where: { period: new Date(`${m}-01T00:00:00Z`) } })) !==
+          null;
+      if (!priced) {
+        throw new ConflictException(
+          apiError(
+            "CONFLICT",
+            `HashiNet's fees for ${monthWords(m)} aren't invoiced yet: close it once they are.`,
+          ),
+        );
       }
       const row = await tx.monthClose.create({
         data: {

@@ -274,25 +274,18 @@ function LineAction({
       <span className="muted small">HashiNet's</span>
     );
   }
-  return (
-    <RowMenu
-      label={`Actions for ${e.what}`}
-      items={[
-        ...(e.leftTsh > 0
-          ? [
-              {
-                label: "Record payment",
-                onSelect: () => open({ kind: "pay", line: e }),
-                danger: false,
-              },
-            ]
-          : []),
-        { label: "Correct", onSelect: () => open({ kind: "correct", line: e }), danger: false },
-        // Paid on, a bill is corrected, never voided.
-        ...(e.payments.length
-          ? []
-          : [{ label: "Void", onSelect: () => open({ kind: "void", line: e }), danger: true }]),
-      ]}
-    />
-  );
+  const items = [
+    ...(e.leftTsh > 0
+      ? [{ label: "Record payment", onSelect: () => open({ kind: "pay", line: e }), danger: false }]
+      : []),
+    // What a closed month holds, or a handover or a statement stands on, isn't corrected or voided.
+    ...(e.fixable
+      ? [{ label: "Correct", onSelect: () => open({ kind: "correct", line: e }), danger: false }]
+      : []),
+    // Paid on, a bill is corrected, never voided.
+    ...(e.fixable && !e.payments.length
+      ? [{ label: "Void", onSelect: () => open({ kind: "void", line: e }), danger: true }]
+      : []),
+  ];
+  return items.length ? <RowMenu label={`Actions for ${e.what}`} items={items} /> : null;
 }

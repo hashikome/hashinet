@@ -25,10 +25,8 @@ import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { freeOf, heldBy } from "../cash/held.js";
 import { receiptRoute } from "../cash/receipts.js";
-import { bookOn, closedMonths, monthKey, refuseClosed } from "../months/closed.js";
-import { GROUP_OF, hashinetLine } from "./costs.js";
-
-const day = z.iso.date("must be a date");
+import { bookOn, booksDay, closedMonths, monthKey, refuseClosed } from "../months/closed.js";
+import { GROUP_OF, hashinetLines } from "./costs.js";
 
 const expenseInput = z
   .object({
@@ -37,12 +35,12 @@ const expenseInput = z
     /** Null: the whole business. */
     venueId: z.uuid().nullable(),
     amountTsh: shillings(),
-    on: day,
+    on: booksDay,
     paid: z.enum(EXPENSE_PAID),
     accountId: z.uuid().nullable().default(null),
     owedTo: optionalLine(120),
     invoiceNo: optionalLine(60),
-    dueOn: day.nullable().default(null),
+    dueOn: booksDay.nullable().default(null),
   })
   .superRefine((e, ctx) => {
     if (e.paid === "business" && e.accountId === null) {
@@ -65,7 +63,7 @@ const voidInput = z.object({ reason: oneLine(240).min(1, "is required") });
 
 const payInput = z.object({
   amountTsh: shillings(),
-  on: day,
+  on: booksDay,
   reference: optionalLine(80),
   accountId: z.uuid("choose an account"),
 });
@@ -105,6 +103,8 @@ const ROW_INCLUDE = {
   recordedBy: { select: { user: { select: { name: true } } } },
   owedToMember: { select: { user: { select: { name: true } } } },
   heldBy: { select: { user: { select: { name: true } } } },
+  writtenOff: { select: { id: true } },
+  charges: { select: { id: true } },
 } as const satisfies Prisma.ExpenseInclude;
 type Row = Prisma.ExpenseGetPayload<{ include: typeof ROW_INCLUDE }>;
 type PaymentRow = Prisma.ExpensePaymentGetPayload<{
@@ -136,7 +136,13 @@ function paidFromOf(
  * One expense as the reader sees it. `payer` is whoever paid it with their own money: the first row's
  * recorder, whoever corrected it since.
  */
-function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: string): ExpenseLine {
+function lineOf(
+  row: Row,
+  paid: PaymentRow[],
+  payer: string | null,
+  today: string,
+  closed: Map<string, Date>,
+): ExpenseLine {
   const paidTsh = paid.reduce((sum, p) => sum + p.amountTsh, 0);
   const owed = row.paid === "owed";
   const leftTsh = owed ? Math.max(0, row.amountTsh - paidTsh) : 0;
@@ -159,6 +165,12 @@ function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: strin
     invoiceNo: row.invoiceNo,
     dueOn,
     hashinet: false,
+    // Correct and Void: not for what settles a handover or explains a statement, nor once it or a
+    // payment on it is booked in a closed month.
+    fixable:
+      row.writtenOff === null &&
+      row.charges === null &&
+      ![row.bookedOn, ...paid.map((p) => p.bookedOn)].some((d) => closed.has(monthKey(dateOf(d)))),
     corrected: row.reason,
     payments: paid.map((p) => ({
       on: dateOf(p.on),
@@ -228,10 +240,11 @@ export class ExpensesService {
         payments.filter((p) => p.expenseId === firstOf(r)),
         r.paid === "own_money" ? payerOf(r) : null,
         today,
+        closed,
       ),
     );
     const hashinet = invoices
-      .map((i) => hashinetLine(i, closed, now))
+      .flatMap((i) => hashinetLines(i, closed, now))
       .filter((l) => reaches(staff, l.venue === null ? null : l.venue.id));
     // In the month each is booked, as Reports › Financial counts it; a record dated in a closed month
     // is booked in the open one, recorded late.
@@ -404,20 +417,25 @@ export class ExpensesService {
     if (row.correctedBy !== null) {
       throw new ConflictException(apiError("CONFLICT", "It was corrected: open the newer one."));
     }
-    const paid = await tx.expensePayment.aggregate({
+    const paid = await tx.expensePayment.findMany({
       where: { expenseId: firstOf(row) },
-      _sum: { amountTsh: true },
-      _count: true,
+      select: { amountTsh: true, bookedOn: true },
     });
-    return { row, businessId, paidTsh: paid._sum.amountTsh ?? 0, payments: paid._count };
+    return {
+      row,
+      businessId,
+      paidTsh: paid.reduce((sum, p) => sum + p.amountTsh, 0),
+      payments: paid.length,
+      bookedOn: [row.bookedOn, ...paid.map((p) => p.bookedOn)].map(dateOf),
+    };
   }
 
   async correct(staff: Principal, id: string, body: unknown): Promise<void> {
     const input = parseInput(correctInput, body);
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessOf(staff));
-      const { row, businessId, paidTsh } = await this.current(tx, staff, id);
-      refuseClosed(await closedMonths(tx, businessId), dateOf(row.bookedOn));
+      const { row, businessId, paidTsh, bookedOn } = await this.current(tx, staff, id);
+      refuseClosed(await closedMonths(tx, businessId), bookedOn);
       await this.venueFor(tx, staff, businessId, input.venueId);
       if (input.amountTsh < paidTsh) {
         throw invalid({ amountTsh: `can't be below what was paid on it` });
@@ -516,8 +534,8 @@ export class ExpensesService {
     const input = parseInput(voidInput, body);
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessOf(staff));
-      const { row, businessId, payments } = await this.current(tx, staff, id);
-      refuseClosed(await closedMonths(tx, businessId), dateOf(row.bookedOn));
+      const { row, businessId, payments, bookedOn } = await this.current(tx, staff, id);
+      refuseClosed(await closedMonths(tx, businessId), bookedOn);
       // Money paid out on it would then stand against nothing: correct it instead.
       if (payments > 0) {
         throw new ConflictException(

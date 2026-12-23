@@ -3957,14 +3957,14 @@ td.act {
   max-width: none;
 }
 /* Two fields side by side; a two-column table is `table.stack.pair`, never this. */
-.pair:not(table) {
+.pair:where(:not(table)) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 16px;
   align-items: start;
 }
-.pair:not(table)[hidden],
-.pair:not(table):not(:has(> :not([hidden]))) {
+.pair:where(:not(table))[hidden],
+.pair:where(:not(table)):not(:has(> :not([hidden]))) {
   display: none;
 }
 .type-cards {
@@ -3980,7 +3980,7 @@ td.act {
   .panel.split {
     grid-template-columns: minmax(0, 1fr);
   }
-  .pair:not(table) {
+  .pair:where(:not(table)) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

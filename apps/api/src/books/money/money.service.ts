@@ -24,7 +24,7 @@ import { tsh } from "../../platform/billing/invoice-emails.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { cashHeld } from "../cash/held.js";
 import { ExpensesService } from "../expenses/expenses.service.js";
-import { bookOn, closedMonths, monthKey } from "../months/closed.js";
+import { bookOn, booksDay, closedMonths, monthKey } from "../months/closed.js";
 import { accountsOf } from "./accounts.js";
 import { booksBegin, cashFlowOf, flowRecords, monthsBetween, sumFlows } from "./flow.js";
 import { balanceOn, MOVE_KIND } from "./ledger.js";
@@ -43,7 +43,7 @@ const transferInput = z.object({
   amountTsh: shillings(),
 });
 const checkInput = z.object({
-  statementOn: z.iso.date("must be a date"),
+  statementOn: booksDay,
   statementTsh: z
     .number("must be a number")
     .int("must be whole shillings")

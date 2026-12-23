@@ -111,6 +111,11 @@ export interface ExpenseLine {
   dueOn: string | null;
   /** One of HashiNet's invoices: paid from Bills to pay, never corrected here. */
   hashinet: boolean;
+  /**
+   * Whether Correct and Void are open on it: false for HashiNet's, a handover's write-off, a statement's
+   * charges, and what is booked or paid on in a closed month.
+   */
+  fixable: boolean;
   /** Why it was last corrected, as the reader sees it. */
   corrected: string | null;
   /** Payments made on a bill so far. */
