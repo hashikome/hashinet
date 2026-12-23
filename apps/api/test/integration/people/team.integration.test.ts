@@ -319,6 +319,7 @@ describe("a business's team", () => {
     const { c } = await member("owner", "neema@example.com");
     expect((await team(c)).assignable).toEqual([
       "business_manager",
+      "accountant",
       "venue_manager",
       "venue_operator",
     ]);

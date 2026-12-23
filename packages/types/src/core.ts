@@ -51,6 +51,7 @@ export const AUDIT_ACTIONS = [
   "payment_way.create",
   "payment_way.update",
   "payment_way.delete",
+  "money_account.create",
   "router.create",
   "router.update",
   "router.delete",
@@ -121,6 +122,8 @@ export const AUDIT_KINDS = {
   security: ["authenticator.", "passkey.", "password.", "account."],
   people: ["membership.", "invitation.", "team.", "profile."],
   sales: ["voucher.", "sale.", "payment", "billing.", "customer.", "cost."],
+  // A business's books: never shown to HashiNet's team (workspace business-money.md, 9).
+  books: ["money_account."],
   packages: ["package."],
   routers: ["router.", "device."],
   venues: ["venue.", "portal.", "brand.", "business.profile", "business.logo"],

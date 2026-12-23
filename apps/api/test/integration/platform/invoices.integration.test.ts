@@ -168,7 +168,7 @@ describe("a month's invoice", () => {
 });
 
 describe("who reads invoices", () => {
-  test("the owner reads their own; HashiNet's staff name the business; nobody else", async () => {
+  test("whoever keeps the whole business's books reads its own; HashiNet's staff name the business; nobody else", async () => {
     const c = await owner();
     const home = await venue("Home", new Date(Date.UTC(2026, 9, 10)));
     await sale(home.id, 200_000, dar(3));
@@ -177,9 +177,22 @@ describe("who reads invoices", () => {
       .invoices;
     expect(mine).toBeDefined();
 
-    await businessMember(t.db, { email: "bm@example.com", name: "BM", role: "business_manager" });
+    // Bills to pay: the owner's, the business manager's and the accountant's (business-books.md, B1);
+    // a venue manager's are their venues' own bills, not HashiNet's invoices.
+    for (const role of ["business_manager", "accountant"] as const) {
+      await businessMember(t.db, { email: `${role}@example.com`, name: role, role });
+      const reader = browser(api);
+      await enrollAuthenticatorFor(api, reader, `${role}@example.com`);
+      expect((await reader.request("GET", "/api/billing/account")).status).toBe(200);
+    }
+    await businessMember(t.db, {
+      email: "vm@example.com",
+      name: "VM",
+      role: "venue_manager",
+      venueIds: [home.id],
+    });
     const manager = browser(api);
-    await enrollAuthenticatorFor(api, manager, "bm@example.com");
+    await enrollAuthenticatorFor(api, manager, "vm@example.com");
     expect((await manager.request("GET", "/api/billing/account")).status).toBe(403);
 
     const other = await t.db.business.create({

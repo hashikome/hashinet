@@ -40,6 +40,8 @@ function helpRole(me: Me): HelpRole | null {
 const BUSINESS_ROLE: Record<Me["active"]["role"], HelpRole | null> = {
   owner: "owner",
   business_manager: "business-manager",
+  // The accountant's own guides come with the books (business-books.md).
+  accountant: null,
   venue_manager: "venue-manager",
   venue_operator: "operator",
   admin: null,

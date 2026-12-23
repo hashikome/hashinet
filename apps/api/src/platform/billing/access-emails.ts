@@ -47,7 +47,11 @@ const REASON: Record<ServiceAccessReason, string> = {
 };
 
 const PAY = { words: "See how to pay", link: BILLING } as const;
-const ON_BILLING = ["Your invoices are on ", { words: "Billing", link: BILLING }, "."] as const;
+const ON_BILLING = [
+  "Your invoices are on ",
+  { words: "Bills to pay", link: BILLING },
+  ".",
+] as const;
 
 /** One owner's email about their business's service: dated today, signed for its owner. */
 function serviceEmail(

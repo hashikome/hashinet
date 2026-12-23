@@ -31,6 +31,8 @@ const ROLE_HINT: Record<MembershipRole, string> = {
   operator: "Installs routers at the setups handed to them",
   owner: "Owns the business",
   business_manager: "Runs every venue: its team, packages and payments",
+  accountant:
+    "Keeps the books: sales, expenses, cash and reports, every venue; changes nothing else",
   venue_manager: "Runs the venues you choose: their team and their day",
   venue_operator: "Sells at the counter of the venues you choose",
 };

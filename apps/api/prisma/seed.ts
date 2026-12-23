@@ -184,12 +184,41 @@ if (!lodge || !cafe) throw new Error("Neema Hospitality's venues are missing.");
 await businessMember(neema.id, "grace@example.com", "Grace Wambura", "business_manager");
 await businessMember(neema.id, "daudi@example.com", "Daudi Masanja", "venue_manager", [lodge.id]);
 await businessMember(neema.id, "musa@example.com", "Musa Lyimo", "venue_operator", [cafe.id]);
-// Two tills, invented: the lodge's is the default, and the café reads out its own.
+await businessMember(neema.id, "upendo@example.com", "Upendo Mrema", "accountant");
+// Two accounts and two tills, invented (prototype money.js): the lodge's till lands in the M-Pesa wallet
+// and is the default; the café reads out its own, which lands in the CRDB account.
 if ((await db.paymentWay.count({ where: { businessId: neema.id } })) === 0) {
+  const opened = new Date("2026-08-01T00:00:00Z");
+  const wallet = await db.moneyAccount.create({
+    data: {
+      businessId: neema.id,
+      name: "M-Pesa business wallet",
+      kind: "mobile_money_wallet",
+      provider: "M-Pesa",
+      number: "0754 100 200",
+      holder: "NEEMA HOSPITALITY",
+      openingTsh: 150_000,
+      openingOn: opened,
+    },
+  });
+  const bank = await db.moneyAccount.create({
+    data: {
+      businessId: neema.id,
+      name: "CRDB current account",
+      kind: "bank_account",
+      provider: "CRDB Bank",
+      number: "0150 3381 4420",
+      holder: "NEEMA HOSPITALITY LTD",
+      branch: "Mwanza",
+      openingTsh: 250_000,
+      openingOn: opened,
+    },
+  });
   const reception = await db.paymentWay.create({
     data: {
       businessId: neema.id,
       kind: "lipa_namba",
+      accountId: wallet.id,
       provider: "M-Pesa",
       number: "5123 4567",
       name: "NEEMA HOSPITALITY",
@@ -200,6 +229,7 @@ if ((await db.paymentWay.count({ where: { businessId: neema.id } })) === 0) {
     data: {
       businessId: neema.id,
       kind: "lipa_namba",
+      accountId: bank.id,
       provider: "CRDB",
       number: "6620 1188",
       name: "KIJIWE CAFE",

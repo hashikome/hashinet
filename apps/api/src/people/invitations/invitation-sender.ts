@@ -18,6 +18,7 @@ const AS: Record<MembershipRole, string> = {
   operator: "an operator",
   owner: "its owner",
   business_manager: "a business manager",
+  accountant: "its accountant",
   venue_manager: "a venue manager",
   venue_operator: "a venue operator",
 };

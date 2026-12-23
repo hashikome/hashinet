@@ -25,6 +25,7 @@ export const ROLE_NAME: Record<MembershipRole, string> = {
   operator: "Operator",
   owner: "Owner",
   business_manager: "Business manager",
+  accountant: "Accountant",
   venue_manager: "Venue manager",
   venue_operator: "Venue operator",
 };
@@ -44,13 +45,15 @@ export const homeOf = (me: Me) =>
  */
 export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
   const can = (action: string) => me.active.capabilities.includes(action);
-  // Analytics: Usage and Sales, sharing one period (prototype `analytics`).
-  // On the platform, Sales is sales across businesses with HashiNet's fees: admins and managers only.
-  const sales = can(me.active.scope === "platform" ? "analytics.platform.read" : "analytics.read");
-  const analytics = can("analytics.read")
+  // Reports read what the records say (prototype `analytics`, workspace business-money.md, 7). A
+  // business's sales report is Takings, so it doesn't share a name with Finance › Sales; on the
+  // platform, Sales is sales across businesses with HashiNet's fees, for its admins and managers only.
+  const platform = me.active.scope === "platform";
+  const sales = can(platform ? "analytics.platform.read" : "analytics.read");
+  const reports = can("analytics.read")
     ? [
-        { href: "/analytics/usage", label: "Usage" },
-        ...(sales ? [{ href: "/analytics/sales", label: "Sales" }] : []),
+        ...(sales ? [{ href: "/reports/sales", label: platform ? "Sales" : "Takings" }] : []),
+        { href: "/reports/usage", label: "Usage" },
       ]
     : [];
   // The Audit log stands alone at the end of every menu that has it, never inside a section.
@@ -81,7 +84,7 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       };
       return [
         ...issues,
-        ...analytics.map((l) => ({ ...l, icon: "analytics" as const })),
+        ...reports.map((l) => ({ ...l, icon: "analytics" as const })),
         ...manage.map((l) => ({ ...l, icon: icons[l.href] })),
       ];
     }
@@ -92,8 +95,9 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       ...issues,
       // Finance: what businesses owe HashiNet, and what running HashiNet costs.
       ...(finance.length ? [{ label: "Finance", icon: "payments" as const, links: finance }] : []),
-      ...(analytics.length
-        ? [{ label: "Analytics", icon: "analytics" as const, links: analytics }]
+      // HashiNet's own menu keeps the name Analytics (prototype `PLATFORM_COMMON`).
+      ...(reports.length
+        ? [{ label: "Analytics", icon: "analytics" as const, links: reports }]
         : []),
       ...(manage.length ? [{ label: "Manage", icon: "manage" as const, links: manage }] : []),
       {
@@ -121,32 +125,41 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       ...audit,
     ];
   }
-  const top: NavLink[] = [{ href: "/overview", label: "Overview", icon: "overview" }];
+  // Issues sit right after the Overview, above Live sessions (prototype, 8 December 2026).
+  const top: NavLink[] = [{ href: "/overview", label: "Overview", icon: "overview" }, ...issues];
   if (can("session.read"))
     top.push({ href: "/sessions", label: "Live sessions", icon: "sessions" });
-  top.push(...issues);
   if (can("voucher.read")) top.push({ href: "/vouchers", label: "Vouchers", icon: "vouchers" });
-  if (can("payment.read")) top.push({ href: "/payments", label: "Payments", icon: "payments" });
-  // Owners also pay HashiNet, so they alone have Billing, beside what guests pay them.
-  if (can("billing.read")) top.push({ href: "/billing", label: "Billing", icon: "billing" });
   const entries: NavEntry[] = [...top];
-  if (analytics.length) entries.push({ label: "Analytics", icon: "analytics", links: analytics });
-  // Venues, one Routers list (the business's, following the menu's venue), then the devices seen.
+  // Finance holds the money's records, for whoever keeps the books: the whole business's, or a venue
+  // manager's venues'. Whoever only sells has their day on Today.
+  if (can("books.read")) {
+    const finance = [
+      ...(can("payment.read") ? [{ href: "/sales", label: "Sales" }] : []),
+      ...(can("billing.read") ? [{ href: "/bills", label: "Bills to pay" }] : []),
+      ...(can("money_account.read") ? [{ href: "/finance/accounts", label: "Accounts" }] : []),
+    ];
+    entries.push({ label: "Finance", icon: "payments", links: finance });
+  }
+  if (reports.length) entries.push({ label: "Reports", icon: "analytics", links: reports });
+  // One Routers list (the business's, following the menu's venue), then the devices seen.
   const manage = [
-    ...(can("venue.list") ? [{ href: "/venues", label: "Venues" }] : []),
-    ...(can("router.read") && venues.length ? [{ href: "/routers", label: "Routers" }] : []),
+    ...(can("router.read") && can("venue.list") && venues.length
+      ? [{ href: "/routers", label: "Routers" }]
+      : []),
     ...(can("device.read") ? [{ href: "/devices", label: "Devices" }] : []),
   ];
   if (manage.length) entries.push({ label: "Manage", icon: "manage", links: manage });
+  // Venues have a bigger scope than routers and devices: they belong with the business (prototype,
+  // 8 December 2026). A business's members are its People; Team is HashiNet's own staff.
   const business = [
-    // A business's members are its People; Team is HashiNet's own staff (workspace naming).
+    ...(can("venue.list") ? [{ href: "/venues", label: "Venues" }] : []),
     ...(can("team.read") ? [{ href: "/team", label: "People" }] : []),
   ];
   if (business.length) entries.push({ label: "Business", icon: "team", links: business });
   const settings = [
     ...(can("business.profile.read") ? [{ href: "/settings/general", label: "General" }] : []),
-    ...(can("payment_way.read") ? [{ href: "/settings/payments", label: "Payments" }] : []),
-    ...(can("package.read") ? [{ href: "/packages", label: "Packages" }] : []),
+    ...(can("package.read") && can("venue.list") ? [{ href: "/packages", label: "Packages" }] : []),
     ...(can("brand.update") ? [{ href: "/settings/portal", label: "Captive portal" }] : []),
   ];
   if (settings.length) entries.push({ label: "Settings", icon: "settings", links: settings });

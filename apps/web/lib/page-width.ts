@@ -10,7 +10,8 @@ const CENTRED: readonly RegExp[] = [
   /^\/fees$/,
   /^\/accounts(\/[^/]+)?$/,
   /^\/audit(\/[^/]+)?$/,
-  /^\/settings\/(general|payments)$/,
+  /^\/settings\/general$/,
+  /^\/finance\/accounts$/,
   /^\/team$/,
   /^\/account(\/.*)?$/,
 ];

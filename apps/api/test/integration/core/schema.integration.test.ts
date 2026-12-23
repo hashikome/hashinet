@@ -110,6 +110,13 @@ describe("the schema on PostgreSQL 18", () => {
       (async () =>
         await t.db.membership.create({ data: { userId: id, scope: "platform", role: "owner" } }))(),
     ).rejects.toThrow(/memberships_scope_role/);
+    // The accountant keeps a business's books, never HashiNet's.
+    await expect(
+      (async () =>
+        await t.db.membership.create({
+          data: { userId: id, scope: "platform", role: "accountant" },
+        }))(),
+    ).rejects.toThrow(/memberships_scope_role/);
   });
 
   test("money keeps its exact decimal value", async () => {

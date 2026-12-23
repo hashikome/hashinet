@@ -101,8 +101,8 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
                 <b>Pay what is due</b>
                 <span className="sub">This closes once HashiNet records your payment.</span>
               </div>
-              <Link className="btn primary" href="/billing">
-                <span>Open Billing</span>
+              <Link className="btn primary" href="/bills">
+                <span>Open Bills to pay</span>
               </Link>
             </li>
           </ul>

@@ -17,12 +17,15 @@ web
   what the admin keeps.
 - **Platform operator:** Supports businesses: connection checks, setup help, looking things up.
 - **Business owner:** Accountable for the business, which sells WiFi at one or more venues: packages
-  and prices, captive portal, analytics, their team. Alone invites business managers, sets
-  business-wide prices, pays Hashikome, holds the payout account, adds venues and closes the
-  business.
+  and prices, captive portal, reports, their team. Alone invites business managers and the
+  accountant, sets business-wide prices, pays Hashikome, holds the payout account, keeps the accounts
+  and the ways guests pay into them, adds venues and closes the business.
 - **Business manager:** Manages the whole business, across every venue, in the owner's place, except
   what the owner keeps.
-- **Venue manager:** Runs the venues they are assigned, one or a few, day to day.
+- **Accountant:** Keeps the whole business's books: sales, expenses, bills, cash and reports, and
+  reads its accounts. Never sells or refunds, and reaches no guest's vouchers, sessions or devices.
+- **Venue manager:** Runs the venues they are assigned, one or a few, day to day, and keeps those
+  venues' books.
 - **Venue operator:** Works the counter at their venues: vouchers, live sessions, devices, the day's
   cash.
 - **Guest:** Joins a venue's WiFi on a phone, often on a slow link, and wants to get online quickly.
@@ -174,10 +177,10 @@ a refund is its own line on the day it is made, so takings show gross, refunds a
 seller's cash to hand over is their cash sales less the cash they gave back. HashiNet's fees are
 monthly, on net sales.
 
-Analytics has Usage and Sales over one period, last, current or chosen dates, by the Dar es Salaam
+Reports have Takings and Usage over one period, last, current or chosen dates, by the Dar es Salaam
 day: devices, returning devices, sessions, their length and data, and peak hours over all 24 hours
 from the sessions the routers report; takings, vouchers sold (a refunded voucher is no sale), what was refunded, the average sale, takings by
-venue and what guests buy, from the same sales Payments counts. Owners and managers see their venues; HashiNet's team sees
+venue and what guests buy, from the same sales Finance › Sales counts. Owners and managers see their venues; HashiNet's team sees
 usage everywhere and sales across businesses with its fees by each business's own terms.
 
 A venue sells only while one of its routers serves guests: set up, reachable and with its own
@@ -236,8 +239,9 @@ venue's figures. A venue can use both.
   unreachable is retried until the guest has access, and is shown as access owed until then.
 - **A sale at the counter.** Anyone at the counter sells a voucher in one step, with the money in
   hand: they tap the package, choose cash or mobile money and confirm. For mobile money the guest
-  pays the business directly, to the venue's way to pay (a Lipa namba, a mobile money number or a
-  bank account, from the ways the business keeps in Settings › Payments), read out from the screen, and the seller enters the guest's mobile
+  pays the business directly, to the venue's way to be paid (a Lipa namba, a mobile money wallet or
+  a bank account, from the ways the business keeps in Finance › Accounts, each landing in one of its
+  accounts), read out from the screen, and the seller enters the guest's mobile
   money number; for cash the number is optional. HashiNet makes the voucher and shows its code, with a QR
   code that joins the venue's WiFi; the seller can also send it (by the phone's share
   sheet, or by SMS when the business has credits) or print it. The fullest record: who sold it, how
@@ -269,7 +273,7 @@ owed. An issued invoice is never edited: HashiNet's admin or a manager voids a m
 in error, with nothing paid or credited on it, or issues a credit note, its own numbered document
 and PDF, taking up to what is left off any invoice, each with a reason the owner is emailed; a
 credit is never a refund, and one that clears a charge counts as paid for what it buys (ADR-0013,
-6). The owner sees their terms, what is due and their invoices and credit notes on Billing, each a
+6). The owner sees their terms, what is due and their invoices and credit notes on Finance › Bills to pay, each a
 PDF that says how to pay, and what they owe as an issue at the top of theirs; the owner is reminded on a due date
 left unpaid, and on request. HashiNet's team sees every business's bill on Payments.
 

@@ -4,7 +4,8 @@ Status: accepted, 3 November 2026; sign-in protection by role settled on 4 Novem
 top role named admin on 11 November 2026; the 2-hour proof widened to adding a factor on 13 November
 2026; operators' handed-only reach and exclusive moves on 13 November 2026; proof by the factor each change
 accepts on 27 November 2026; a password in place of the email code, and no recovery codes, on
-7 December 2026; changes confirmed through auth's sign-in service on 14 December 2026 (ADR-0019).
+7 December 2026; changes confirmed through auth's sign-in service on 14 December 2026 (ADR-0019); the business's
+accountant, and a venue manager keeping their venues' books, on 23 December 2026 (ADR-0021).
 Replaces the admin and manager roles of the earlier ADR-0007; sign-in itself is ADR-0019's.
 
 ## Context
@@ -39,13 +40,19 @@ sells vouchers at its counter, and it gives Hashikome's own helpers nothing betw
      routers and onboarding in the admin's place, except what the admin keeps (below); an **operator**
      supports businesses: connection checks, setup help, looking things up.
    - **Business:** the **owner** is accountable for the business; a **business manager** manages the
-     whole business, across every venue, in the owner's place, except what the owner keeps.
-   - **Venue:** a **venue manager** runs the venues they are assigned, one or a few, day to day; a
+     whole business, across every venue, in the owner's place, except what the owner keeps; an
+     **accountant** keeps the whole business's books (its sales, expenses, bills, cash and reports, and
+     its accounts to read) and changes nothing else: never sells, refunds, or reaches a guest's
+     vouchers, sessions or devices. Only the owner invites or removes an accountant, and an
+     accountant invites no one.
+   - **Venue:** a **venue manager** runs the venues they are assigned, one or a few, day to day, and
+     keeps those venues' books, never the whole business's accounts or its bills from HashiNet; a
      **venue operator** works the counter there: vouchers, live sessions, devices and the day's cash.
      Anyone covering every venue is a business manager, not a venue manager of each.
 3. **What the business owner and the platform admin keep.** The business owner alone invites and removes business managers, sets
    the business-wide packages and prices, holds the payout and billing relationship with Hashikome
-   (paying its bills, SMS credits, online payments and the payout account), adds venues (ADR-0014),
+   (paying its bills, SMS credits, online payments and the payout account), keeps its accounts and the
+   ways guests pay into them (Finance › Accounts), adds venues (ADR-0014),
    and closes the business (confirmed 11 November 2026). A business manager does everything else
    across the business, including inviting venue managers and operators. The platform admin alone invites and removes platform
    managers, changes platform settings and secrets, sets what businesses pay, and deletes a business. Setting what businesses pay

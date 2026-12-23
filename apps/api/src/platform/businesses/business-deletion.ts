@@ -103,6 +103,8 @@ export class BusinessDeletion {
     await tx.venue.deleteMany({ where: { businessId } });
     await tx.package.deleteMany({ where: { businessId } });
     await tx.paymentWay.deleteMany({ where: { businessId } });
+    // Its books: the accounts its ways landed in, once the ways are gone.
+    await tx.moneyAccount.deleteMany({ where: { businessId } });
     await tx.businessPortal.deleteMany({ where: { businessId } });
     await tx.deviceBlock.deleteMany({ where: { businessId } });
     await tx.issue.deleteMany({ where: { businessId } });

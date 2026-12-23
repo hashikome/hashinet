@@ -7,13 +7,15 @@ const RANK: Record<MembershipRole, number> = {
   operator: 1,
   owner: 4,
   business_manager: 3,
+  // Beside the business manager, so only the owner invites, changes or removes them.
+  accountant: 3,
   venue_manager: 2,
   venue_operator: 1,
 };
 
 const SCOPE_ROLES = {
   platform: ["admin", "manager", "operator"],
-  business: ["owner", "business_manager", "venue_manager", "venue_operator"],
+  business: ["owner", "business_manager", "accountant", "venue_manager", "venue_operator"],
 } as const satisfies Record<string, readonly MembershipRole[]>;
 
 /** Whether `a` outranks `b`, in the same scope. */

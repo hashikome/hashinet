@@ -299,7 +299,11 @@ function labelOf(
 }
 
 function scopeOf(principal: Principal): AuditLogWhereInput {
-  if (principal.scope === "platform") return {};
+  // HashiNet's team sees what billing needs of a business's money, never its books
+  // (workspace business-money.md, 9).
+  if (principal.scope === "platform") {
+    return { NOT: { OR: AUDIT_KINDS.books.map((start) => ({ action: { startsWith: start } })) } };
+  }
   if (principal.venueIds === null) return { businessId: principal.businessId };
   // A venue manager's venues, and what people who work there did for the whole business, such as
   // blocking a device or inviting someone.

@@ -86,11 +86,20 @@ export function ProtectNotice() {
   const ends = me.protection.setupEndsAt;
   if (me.active.access !== "setup" || !ends) return null;
   const days = Math.max(1, Math.ceil((Date.parse(ends) - Date.now()) / 86_400_000));
+  const left = `${days} ${days === 1 ? "day" : "days"} left to get set up; after that, only Account and security opens.`;
+  // The accountant sells nothing, so what protection keeps safe for them is the books.
+  if (me.active.role === "accountant") {
+    return (
+      <Attention title="Protect your sign-in" action={<ProtectChoices />}>
+        Set up an authenticator app or add a passkey, so someone who gets hold of your password
+        can&apos;t read the business&apos;s books. {left}
+      </Attention>
+    );
+  }
   return (
     <Attention title="Protect your sign-in before you start serving" action={<ProtectChoices />}>
       Set up an authenticator app or add a passkey. Until then no venue goes live, so someone who
-      gets hold of your password can&apos;t sell or change what guests get. {days}{" "}
-      {days === 1 ? "day" : "days"} left to get set up; after that, only Account and security opens.
+      gets hold of your password can&apos;t sell or change what guests get. {left}
     </Attention>
   );
 }

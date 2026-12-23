@@ -31,7 +31,7 @@ export default function UsagePage() {
 }
 
 /**
- * Analytics › Usage (prototype `usage`): how the WiFi was used, from the sessions the routers
+ * Reports › Usage (prototype `usage`): how the WiFi was used, from the sessions the routers
  * report. Counts only: no device or session is listed here.
  */
 function Usage() {

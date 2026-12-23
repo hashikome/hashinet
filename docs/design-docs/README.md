@@ -12,4 +12,5 @@ document it extends.
 
 | Document | Subject |
 | --- | --- |
+| [business-books.md](business-books.md) | a business's books: who keeps them, the Finance and Reports menus, accounts and the ways guests pay into them |
 | [network-architecture.md](network-architecture.md) | the ISP router as uplink, the HashiNet-controlled gateway, router requirements, double NAT, the captive-portal flow and device locking |

@@ -17,7 +17,11 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine } from "../../core/http/validation.js";
-import type { PaymentWay as PaymentWayRow, Prisma } from "../../generated/prisma/client.js";
+import type {
+  MoneyAccount,
+  PaymentWay as PaymentWayRow,
+  Prisma,
+} from "../../generated/prisma/client.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { VenuesService } from "../venues/venues.service.js";
 
@@ -28,26 +32,31 @@ const optional = (max: number) =>
     .default("")
     .transform((v) => v || null);
 const common = {
-  number: z
-    .string()
-    .trim()
-    .regex(/^[0-9 ]{4,40}$/, "must be digits, with spaces if you like"),
-  name: required(120),
+  /** The account its money lands in. */
+  accountId: z.uuid("choose an account"),
   label: optional(60),
   /** Venues with no choice of their own read it out from now. */
   makeDefault: z.boolean().default(false),
 };
 
-/** A way to pay: each kind asks for what a guest needs to pay it. */
+/**
+ * A way to be paid. A Lipa namba (a till) has its own provider, number and name, and lands in the
+ * account chosen; a mobile number or a bank account is itself one of the accounts, of that kind, and
+ * reads its details from it (workspace business-money.md, 3).
+ */
 export const paymentWayInput = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("lipa_namba"), provider: required(60), ...common }),
-  z.object({ kind: z.literal("mobile_number"), provider: required(60), ...common }),
   z.object({
-    kind: z.literal("bank_account"),
+    kind: z.literal("lipa_namba"),
     provider: required(60),
-    branch: optional(60),
+    number: z
+      .string()
+      .trim()
+      .regex(/^[0-9 ]{4,40}$/, "must be digits, with spaces if you like"),
+    name: required(120),
     ...common,
   }),
+  z.object({ kind: z.literal("mobile_number"), ...common }),
+  z.object({ kind: z.literal("bank_account"), ...common }),
 ]);
 type PaymentWayInput = z.infer<typeof paymentWayInput>;
 
@@ -56,36 +65,58 @@ export const venuePaymentWayInput = z.object({
   wayId: z.uuid().nullable(),
 });
 
-/** What whoever sells reads first: a Lipa namba and its provider, the network, or the bank. */
-const throughOf = (w: Pick<PaymentWayRow, "kind" | "provider">) =>
-  w.kind === "lipa_namba"
-    ? w.provider
-      ? `${w.provider} Lipa namba`
-      : "Lipa namba"
-    : (w.provider ?? "");
+type WayRow = PaymentWayRow & { account: MoneyAccount };
+/** A way's row with the account it lands in. */
+const WITH_ACCOUNT = { account: true } as const;
 
-function wayOf(w: PaymentWayRow): PaymentWay {
+/** What a guest pays to: a Lipa namba's own details, or its account's. */
+function wayOf(w: WayRow): PaymentWay {
+  const lipa = w.kind === "lipa_namba";
+  const provider = lipa ? w.provider : w.account.provider;
   return {
     kind: w.kind,
-    provider: w.provider,
-    number: w.number,
-    name: w.name,
-    branch: w.branch,
+    provider,
+    number: (lipa ? w.number : w.account.number) ?? "",
+    name: (lipa ? w.name : w.account.holder) ?? "",
+    branch: lipa ? null : w.account.branch,
     label: w.label,
-    through: throughOf(w),
+    // What whoever sells reads first: a Lipa namba and its provider, the network, or the bank.
+    through: lipa ? (provider ? `${provider} Lipa namba` : "Lipa namba") : (provider ?? ""),
   };
 }
 
 /** The columns a way's input writes, the ones its kind has no use for cleared. */
 function columnsOf(input: PaymentWayInput) {
+  const lipa = input.kind === "lipa_namba";
   return {
     kind: input.kind,
-    provider: input.provider,
-    branch: input.kind === "bank_account" ? input.branch : null,
-    number: input.number,
-    name: input.name,
+    accountId: input.accountId,
+    provider: lipa ? input.provider : null,
+    number: lipa ? input.number : null,
+    name: lipa ? input.name : null,
     label: input.label,
   };
+}
+
+/** The account a way may land in: the business's own; for a mobile number or a bank account, one of that kind. */
+async function checkAccount(
+  tx: Prisma.TransactionClient,
+  businessId: string,
+  input: PaymentWayInput,
+) {
+  const account = await tx.moneyAccount.findFirst({ where: { id: input.accountId, businessId } });
+  const kind = { mobile_number: "mobile_money_wallet", bank_account: "bank_account" } as const;
+  const wanted = input.kind === "lipa_namba" ? null : kind[input.kind];
+  if (account === null || (wanted !== null && account.kind !== wanted)) {
+    throw new BadRequestException(
+      apiError("VALIDATION_FAILED", "Check the highlighted fields.", {
+        accountId:
+          wanted === null
+            ? "is not one of your accounts"
+            : `isn't one of your ${wanted === "bank_account" ? "bank accounts" : "mobile money wallets"}`,
+      }),
+    );
+  }
 }
 
 const notFound = () =>
@@ -115,7 +146,7 @@ export class PaymentWaysService {
       this.db.paymentWay.findMany({
         where: { businessId },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        include: { addedBy: { select: { user: { select: { name: true } } } } },
+        include: { ...WITH_ACCOUNT, addedBy: { select: { user: { select: { name: true } } } } },
       }),
       // Only the venues the reader sees say where a way is used.
       this.db.venue.findMany({
@@ -128,6 +159,7 @@ export class PaymentWaysService {
     const records: PaymentWayRecord[] = ways.map((w) => ({
       ...wayOf(w),
       id: w.id,
+      account: { id: w.account.id, name: w.account.name },
       isDefault: w.id === defaultId,
       addedAt: w.createdAt.toISOString(),
       addedBy: w.addedBy?.user.name ?? null,
@@ -142,8 +174,10 @@ export class PaymentWaysService {
     const businessId = this.businessOf(staff);
     await this.db.$transaction(async (tx) => {
       const business = await this.lock(tx, businessId);
+      await checkAccount(tx, businessId, input);
       const way = await tx.paymentWay.create({
         data: { businessId, addedById: staff.membershipId, ...columnsOf(input) },
+        include: WITH_ACCOUNT,
       });
       // A business's first way is its default: there is always one while it has any.
       if (input.makeDefault || business.defaultPaymentWayId === null) {
@@ -156,7 +190,10 @@ export class PaymentWaysService {
           businessId,
           venueId: null,
           target: { type: "payment_way", id: way.id },
-          change: { before: {}, after: { kind: input.kind, through: throughOf(way) } },
+          change: {
+            before: {},
+            after: { kind: input.kind, through: wayOf(way).through, account: way.account.name },
+          },
         },
         tx,
       );
@@ -168,9 +205,17 @@ export class PaymentWaysService {
     const businessId = this.businessOf(staff);
     await this.db.$transaction(async (tx) => {
       await this.lock(tx, businessId);
-      const before = await tx.paymentWay.findFirst({ where: { id, businessId } });
+      const before = await tx.paymentWay.findFirst({
+        where: { id, businessId },
+        include: WITH_ACCOUNT,
+      });
       if (!before) throw notFound();
-      const way = await tx.paymentWay.update({ where: { id }, data: columnsOf(input) });
+      await checkAccount(tx, businessId, input);
+      const way = await tx.paymentWay.update({
+        where: { id },
+        data: columnsOf(input),
+        include: WITH_ACCOUNT,
+      });
       if (input.makeDefault) await this.makeDefault(tx, businessId, id);
       await this.audit.record(
         staff,
@@ -180,8 +225,17 @@ export class PaymentWaysService {
           venueId: null,
           target: { type: "payment_way", id },
           change: {
-            before: { through: throughOf(before), number: before.number },
-            after: { through: throughOf(way), number: way.number, makeDefault: input.makeDefault },
+            before: {
+              through: wayOf(before).through,
+              number: wayOf(before).number,
+              account: before.account.name,
+            },
+            after: {
+              through: wayOf(way).through,
+              number: wayOf(way).number,
+              account: way.account.name,
+              makeDefault: input.makeDefault,
+            },
           },
         },
         tx,
@@ -194,7 +248,10 @@ export class PaymentWaysService {
     const businessId = this.businessOf(staff);
     await this.db.$transaction(async (tx) => {
       const business = await this.lock(tx, businessId);
-      const way = await tx.paymentWay.findFirst({ where: { id, businessId } });
+      const way = await tx.paymentWay.findFirst({
+        where: { id, businessId },
+        include: WITH_ACCOUNT,
+      });
       if (!way) throw notFound();
       if (business.defaultPaymentWayId === id) {
         throw new ConflictException(
@@ -218,7 +275,7 @@ export class PaymentWaysService {
           venueId: null,
           target: { type: "payment_way", id },
           change: {
-            before: { through: throughOf(way), number: way.number },
+            before: { through: wayOf(way).through, number: wayOf(way).number },
             after: { venuesMovedToDefault: moved.count },
           },
         },
@@ -276,18 +333,31 @@ export class PaymentWaysService {
     return this.resolve(venueId);
   }
 
-  /** A venue's way to pay, for a sale: its own choice, or its business's default. */
+  /** A venue's way to pay: its own choice, or its business's default. */
   async resolve(venueId: string): Promise<VenuePaymentWay> {
+    const { way, choiceId } = await this.wayAt(venueId);
+    return { way: way ? wayOf(way) : null, choiceId };
+  }
+
+  /** For a sale by mobile money: what is read out, and the account the money lands in. */
+  async forSale(venueId: string): Promise<{ way: PaymentWay; accountId: string } | null> {
+    const { way } = await this.wayAt(venueId);
+    return way ? { way: wayOf(way), accountId: way.accountId } : null;
+  }
+
+  private async wayAt(venueId: string) {
     const venue = await this.db.venue.findUniqueOrThrow({
       where: { id: venueId },
       select: {
         paymentWayId: true,
-        paymentWay: true,
-        business: { select: { defaultPaymentWay: true } },
+        paymentWay: { include: WITH_ACCOUNT },
+        business: { select: { defaultPaymentWay: { include: WITH_ACCOUNT } } },
       },
     });
-    const way = venue.paymentWay ?? venue.business.defaultPaymentWay;
-    return { way: way ? wayOf(way) : null, choiceId: venue.paymentWayId };
+    return {
+      way: venue.paymentWay ?? venue.business.defaultPaymentWay,
+      choiceId: venue.paymentWayId,
+    };
   }
 
   private businessOf(staff: Principal): string {

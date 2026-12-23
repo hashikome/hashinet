@@ -27,12 +27,13 @@ export type PaymentWayKind = "lipa_namba" | "mobile_number" | "bank_account";
 
 /**
  * One way guests pay a business by mobile money at its counters (ADR-0017, 4), as whoever sells reads
- * it out.
+ * it out. A Lipa namba has its own number and name; a mobile number or a bank account reads its
+ * account's.
  */
 export interface PaymentWay {
   kind: PaymentWayKind;
-  /** Whose it is: a Lipa namba's provider (M-Pesa, CRDB), the mobile money network or
-   * the bank; null only on a Lipa namba added before providers were asked. */
+  /** Whose it is: a Lipa namba's provider (M-Pesa, CRDB), the mobile money network or the bank; null
+   * only on a Lipa namba added before providers were asked. */
   provider: string | null;
   /** The Lipa namba, mobile money number or account number. */
   number: string;
@@ -46,9 +47,11 @@ export interface PaymentWay {
   through: string;
 }
 
-/** A business's way to pay, as Settings › Payments lists it. */
+/** A business's way to be paid, as Finance › Accounts lists it. */
 export interface PaymentWayRecord extends PaymentWay {
   id: string;
+  /** The account its money lands in. */
+  account: { id: string; name: string };
   /** Venues with no choice of their own read it out; it can't be removed while it is. */
   isDefault: boolean;
   addedAt: string;

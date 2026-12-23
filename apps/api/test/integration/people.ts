@@ -55,7 +55,7 @@ export async function businessMember(
     name: string;
     role: Extract<
       MembershipRole,
-      "owner" | "business_manager" | "venue_manager" | "venue_operator"
+      "owner" | "business_manager" | "accountant" | "venue_manager" | "venue_operator"
     >;
     businessId?: string;
     venueIds?: string[];
@@ -122,10 +122,22 @@ export async function sellingVenue(db: PrismaClient, venueId: string): Promise<v
   const { businessId } = await db.venue.findUniqueOrThrow({ where: { id: venueId } });
   const business = await db.business.findUniqueOrThrow({ where: { id: businessId } });
   if (business.defaultPaymentWayId === null) {
+    const account = await db.moneyAccount.create({
+      data: {
+        businessId,
+        name: "M-Pesa business wallet",
+        kind: "mobile_money_wallet",
+        provider: "M-Pesa",
+        number: "0754 100 200",
+        holder: "TEST BUSINESS",
+        openingOn: new Date("2026-08-01T00:00:00Z"),
+      },
+    });
     const way = await db.paymentWay.create({
       data: {
         businessId,
         kind: "lipa_namba",
+        accountId: account.id,
         provider: "M-Pesa",
         number: "5123 4567",
         name: "TEST BUSINESS",

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A business's books begin (ADR-0021). A new role, the accountant, keeps the whole business's books and
+  changes nothing else; only the owner invites them. A business's menu has Finance (Sales, Bills to pay,
+  Accounts) and Reports (Takings, Usage) in place of Payments, Billing, Analytics and Settings ›
+  Payments, whose routes are gone; a venue manager's Finance holds their venues' Sales. Finance ›
+  Accounts lists where the money sits, each with its opening balance; every way to be paid lands in one
+  account, and the owner adds it in two steps, checking what's read out before saving. A counter sale
+  records the account it landed in. Only the owner changes the ways to be paid. HashiNet's team never
+  sees a business's accounts, nor their lines in the Audit log. Emails about HashiNet's bills link to
+  Bills to pay.
 - The platform's Finance: Billing (what businesses owe HashiNet, formerly Payments) and Costs, what running
   HashiNet costs (hosting, texts, payment charges, email), which its admin and managers record and nobody
   edits. The Audit log stands on its own at the end of every menu. From 1400px a table wraps only the

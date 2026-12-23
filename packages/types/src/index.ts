@@ -3,6 +3,7 @@
 // strings, and an absent value as `null`, never `undefined`.
 
 export * from "./analytics.ts";
+export * from "./books.ts";
 export * from "./core.ts";
 export * from "./guest.ts";
 export * from "./network.ts";

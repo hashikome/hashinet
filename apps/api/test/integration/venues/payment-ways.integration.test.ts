@@ -24,26 +24,58 @@ async function venue(name: string) {
   });
 }
 
-const LIPA = {
+const WALLET = {
+  name: "M-Pesa business wallet",
+  kind: "mobile_money_wallet",
+  provider: "M-Pesa",
+  number: "0754 100 200",
+  holder: "NEEMA HOSPITALITY",
+  openingTsh: 150000,
+  openingOn: "2026-08-01",
+};
+const CRDB = {
+  name: "CRDB current account",
+  kind: "bank_account",
+  provider: "CRDB Bank",
+  number: "0150 3381 4420",
+  holder: "NEEMA HOSPITALITY LTD",
+  branch: "Mwanza",
+  openingTsh: 250000,
+  openingOn: "2026-08-01",
+};
+
+/** The owner's two accounts: where the ways below land. */
+async function accounts(owner: Client) {
+  await owner.request("POST", "/api/money-accounts", WALLET);
+  const res = await owner.request("POST", "/api/money-accounts", CRDB);
+  const list = (res.body as { accounts: { id: string; name: string }[] }).accounts;
+  const id = (name: string) => list.find((a) => a.name === name)?.id ?? "";
+  return { wallet: id(WALLET.name), bank: id(CRDB.name) };
+}
+const LIPA_TILL = {
   kind: "lipa_namba",
   provider: "M-Pesa",
   number: "5123 4567",
   name: "NEEMA HOSPITALITY",
   label: "Lodge",
 };
-const CAFE = {
+const CAFE_TILL = {
   kind: "lipa_namba",
   provider: "CRDB",
   number: "6620 1188",
   name: "KIJIWE CAFE",
 };
-const BANK = {
-  kind: "bank_account",
-  provider: "CRDB Bank",
-  branch: "Mwanza",
-  number: "0150 3381 4420",
-  name: "NEEMA HOSPITALITY LTD",
-};
+let LIPA = { ...LIPA_TILL, accountId: "" };
+let CAFE = { ...CAFE_TILL, accountId: "" };
+let BANK = { kind: "bank_account", accountId: "" };
+/** The ways, landing in the owner's accounts. */
+async function waysFor(owner: Client) {
+  const a = await accounts(owner);
+  LIPA = { ...LIPA_TILL, accountId: a.wallet };
+  CAFE = { ...CAFE_TILL, accountId: a.bank };
+  BANK = { kind: "bank_account", accountId: a.bank };
+  return a;
+}
 
 interface Way {
   id: string;
@@ -59,6 +91,7 @@ describe("a business's ways to pay", () => {
     const lodge = await venue("Mama Neema Lodge");
     const cafe = await venue("Kijiwe Cafe");
     const owner = await signedIn("owner", "neema@example.com");
+    await waysFor(owner);
     expect((await owner.request("GET", "/api/payment-ways")).body).toEqual({ ways: [] });
     expect((await owner.request("GET", `/api/venues/${cafe.id}/payment-way`)).body).toEqual({
       way: null,
@@ -67,7 +100,13 @@ describe("a business's ways to pay", () => {
 
     const first = ways((await owner.request("POST", "/api/payment-ways", LIPA)).body);
     expect(first).toMatchObject([
-      { through: "M-Pesa Lipa namba", label: "Lodge", provider: "M-Pesa", isDefault: true },
+      {
+        through: "M-Pesa Lipa namba",
+        label: "Lodge",
+        provider: "M-Pesa",
+        isDefault: true,
+        account: { name: WALLET.name },
+      },
     ]);
     const added = ways((await owner.request("POST", "/api/payment-ways", CAFE)).body);
     const cafeWay = added.find((w) => w.number === CAFE.number);
@@ -98,9 +137,10 @@ describe("a business's ways to pay", () => {
   test("the default can't be removed; removing another moves its venues to the default", async () => {
     const cafe = await venue("Kijiwe Cafe");
     const owner = await signedIn("owner", "neema@example.com");
+    await waysFor(owner);
     const [lipa] = ways((await owner.request("POST", "/api/payment-ways", LIPA)).body);
     const bank = ways((await owner.request("POST", "/api/payment-ways", BANK)).body).find(
-      (w) => w.number === BANK.number,
+      (w) => w.number === CRDB.number,
     );
     await owner.request("PUT", `/api/venues/${cafe.id}/payment-way`, { wayId: bank?.id });
 
@@ -134,27 +174,40 @@ describe("a business's ways to pay", () => {
     ]);
   });
 
-  test("each kind asks for what it needs", async () => {
+  test("each kind asks for what it needs; a wallet or a bank account is one of the accounts", async () => {
     await venue("Kijiwe Cafe");
     const owner = await signedIn("owner", "neema@example.com");
+    const a = await waysFor(owner);
     const post = (way: unknown) => owner.request("POST", "/api/payment-ways", way);
-    expect((await post({ ...BANK, provider: "" })).status).toBe(400);
-    expect((await post({ kind: "mobile_number", number: "0754 000 111", name: "X" })).status).toBe(
-      400,
-    );
     expect((await post({ ...LIPA, number: "51-23" })).status).toBe(400);
     expect((await post({ ...LIPA, name: " " })).status).toBe(400);
-    // A Lipa namba names its provider, and keeps no branch, whatever is sent.
     expect((await post({ ...LIPA, provider: " " })).status).toBe(400);
+    expect((await post({ ...LIPA, accountId: undefined })).status).toBe(400);
+    // A bank account way must be one of the bank accounts; a wallet way, one of the wallets.
+    expect((await post({ kind: "bank_account", accountId: a.wallet })).status).toBe(400);
+    expect((await post({ kind: "mobile_number", accountId: a.bank })).status).toBe(400);
+    // A Lipa namba keeps no branch, whatever is sent.
     const [w] = ways((await post({ ...LIPA, branch: "Y" })).body);
     expect(w).toMatchObject({ provider: "M-Pesa", branch: null });
+    // A wallet way reads out its account's network, number and name.
+    const wallet = ways((await post({ kind: "mobile_number", accountId: a.wallet })).body).find(
+      (x) => x.through === "M-Pesa" && x.number === WALLET.number,
+    );
+    expect(wallet).toMatchObject({ name: WALLET.holder, account: { name: WALLET.name } });
+    // Another business's account is refused.
+    expect(
+      (await post({ ...LIPA, accountId: "0190f0b4-0000-7000-8000-000000000000" })).status,
+    ).toBe(400);
   });
 
-  test("the whole business keeps the list; a venue manager chooses only for their venues", async () => {
+  test("the owner keeps the list; a venue manager chooses only for their venues", async () => {
     const cafe = await venue("Kijiwe Cafe");
     const lodge = await venue("Mama Neema Lodge");
+    const owner = await signedIn("owner", "neema@example.com");
+    await waysFor(owner);
     const grace = await signedIn("business_manager", "grace@example.com");
-    const [way] = ways((await grace.request("POST", "/api/payment-ways", LIPA)).body);
+    expect((await grace.request("POST", "/api/payment-ways", LIPA)).status).toBe(403);
+    const [way] = ways((await owner.request("POST", "/api/payment-ways", LIPA)).body);
     const daudi = await signedIn("venue_manager", "daudi@example.com", [cafe.id]);
     expect((await daudi.request("POST", "/api/payment-ways", CAFE)).status).toBe(403);
     // The list says where a way is used only among the venues the reader sees.
@@ -173,6 +226,8 @@ describe("a business's ways to pay", () => {
     // sellingVenue gave the business a default; take it away to see a sale refused.
     await t.db.business.updateMany({ data: { defaultPaymentWayId: null } });
     await t.db.paymentWay.deleteMany();
+    await t.db.moneyAccount.deleteMany();
+    await waysFor(owner);
     const pkg = await t.db.package.create({
       data: {
         businessId: cafe.businessId,
@@ -202,5 +257,11 @@ describe("a business's ways to pay", () => {
       paidToNumber: CAFE.number,
       paidToName: CAFE.name,
     });
+    // The books know where it landed: the café's till lands in the CRDB account.
+    const crdb = await t.db.moneyAccount.findFirstOrThrow({ where: { name: CRDB.name } });
+    expect(mobile.accountId).toBe(crdb.id);
+    expect(
+      (await t.db.payment.findFirstOrThrow({ where: { provider: "cash" } })).accountId,
+    ).toBeNull();
   });
 });

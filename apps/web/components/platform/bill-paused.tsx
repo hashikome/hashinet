@@ -38,8 +38,8 @@ export function PausedDialog({ what, onClose }: { what: keyof typeof WHAT; onClo
       </p>
       <div className="dialog-actions">
         {byBill && owner ? (
-          <ButtonLink kind="primary" href="/billing">
-            Open Billing
+          <ButtonLink kind="primary" href="/bills">
+            Open Bills to pay
           </ButtonLink>
         ) : null}
         <Button onClick={onClose}>Close</Button>

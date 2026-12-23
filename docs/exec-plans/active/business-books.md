@@ -29,7 +29,9 @@ A business's books are its own. HashiNet's team never sees a business's expenses
 - [x] (2026-12-23) Plan written from the approved prototype, the AMENDMENTS of 8, 13, 14 and
   18 December, business-money.md and the code as it is.
 - [x] (2026-12-23) Paul's answers; the prototype amended for the venue manager's books.
-- [ ] B1 The accountant, the menus and Accounts.
+- [x] (2026-12-23) B1 The accountant, the menus and Accounts: built on `books-b1`, `bun run verify`
+  and the 306 integration tests passing, screens checked at 390 and 1440. Not yet reviewed, released
+  or accepted.
 - [ ] B2 Expenses and Bills to pay.
 - [ ] B3 Cash in people's hands.
 - [ ] B4 Cash and loans, and statement checks.
@@ -74,6 +76,14 @@ Each slice records, separately:
 - Observation: amounts have two types. `Payment` and `Refund` are `Decimal(12,2)`;
   `BillPayment`, `Invoice` and `PlatformCost` are `Int`.
   Evidence: `apps/api/prisma/schema.prisma`.
+- Observation: the dev database keeps a business the seed has already made, so the seed adds no
+  accounts to it; after B1's migration it shows the backfilled accounts (named after each way, opened at
+  TSh 0) until the database is reset and seeded again.
+  Evidence: `apps/api/prisma/seed.ts` skips a business found by name.
+- Observation: the prototype's "Protect your sign-in before you start serving" banner is about
+  selling, which the accountant never does; the accountant's says what protection keeps safe for them,
+  the books. To confirm with Paul.
+  Evidence: `apps/web/components/people/protect.tsx`.
 - Observation: the business deletion job names every table it clears
   (`apps/api/src/platform/businesses/business-deletion.ts`). It doesn't rely on cascades, so each
   new table has to be added to it.
@@ -186,7 +196,8 @@ mutation:
 - **Access:**
   - The accountant joins the books' and readers' sets in `policy.ts`, `ROLE_NAME` and
     invitations. The owner's invite lists them with the prototype's description.
-  - New actions: `account.read`, `account.manage` (owner).
+  - New actions: `books.read` (the Finance menu: whoever keeps books), `money_account.read` (the whole
+    business's keepers) and `money_account.manage` (owner).
   - `payment_way.manage` stays the owner's.
 - **Menu (venue manager):** Finance holds Sales, Expenses, Bills to pay and Cash; Reports holds Financial,
   Takings and Usage. Each appears as its slice lands.

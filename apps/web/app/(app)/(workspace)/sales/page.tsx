@@ -18,7 +18,7 @@ const METHOD: Record<RevenueSource, string> = {
 
 /** "November 2026", from "2026-11". */
 
-/** Payments (prototype `payments`): what guests paid this business in a month, and refunds. */
+/** Finance › Sales (prototype `payments`): what guests paid this business in a month, and refunds. */
 export default function PaymentsPage() {
   const { me } = useSession();
   const { all, shown, filter } = useVenues();
@@ -54,7 +54,7 @@ export default function PaymentsPage() {
 
   return (
     <>
-      <Head title="Payments" sub={`${label ? `${label} · ` : ""}what guests paid · ${scope}`} />
+      <Head title="Sales" sub={`${label ? `${label} · ` : ""}what guests paid · ${scope}`} />
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
       {data ? (
         <>

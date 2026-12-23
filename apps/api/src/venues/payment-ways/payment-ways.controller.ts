@@ -10,7 +10,7 @@ import {
   venuePaymentWayInput,
 } from "./payment-ways.service.js";
 
-/** A business's ways to pay (ADR-0017, 4), in Settings › Payments. */
+/** A business's ways to be paid (ADR-0017, 4), in Finance › Accounts. */
 @Controller("api/payment-ways")
 export class PaymentWaysController {
   constructor(private readonly ways: PaymentWaysService) {}

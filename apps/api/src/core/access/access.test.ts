@@ -33,7 +33,7 @@ describe("sign-in protection (ADR-0011, 9)", () => {
   });
 
   test("an unprotected owner or manager gets set up for 7 days, then only Account", () => {
-    for (const role of ["owner", "business_manager", "venue_manager"] as const) {
+    for (const role of ["owner", "business_manager", "accountant", "venue_manager"] as const) {
       expect(accessLevel(facts({ role }))).toBe("setup");
       const later = new Date(now.getTime() - 8 * day);
       expect(accessLevel(facts({ role, membershipStartedAt: later }))).toBe("account");
@@ -85,6 +85,43 @@ describe("the policy (ADR-0011)", () => {
     expect(allows("venue_operator", "device.delete")).toBe(false);
     expect(allows("venue_operator", "audit.read")).toBe(false);
     expect(allows("operator", "audit.read")).toBe(false);
+  });
+
+  test("the accountant keeps the whole business's books and changes nothing at the counter", () => {
+    for (const action of [
+      "books.read",
+      "money_account.read",
+      "payment.read",
+      "billing.read",
+    ] as const) {
+      expect(allows("accountant", action)).toBe(true);
+    }
+    for (const action of [
+      "sale.record",
+      "voucher.refund",
+      "voucher.read",
+      "session.read",
+      "device.read",
+      "money_account.manage",
+      "payment_way.manage",
+      "package.manage",
+    ] as const) {
+      expect(allows("accountant", action)).toBe(false);
+    }
+  });
+
+  test("a venue manager keeps their venues' books, but not the business's accounts or bills", () => {
+    expect(allows("venue_manager", "books.read")).toBe(true);
+    expect(allows("venue_manager", "money_account.read")).toBe(false);
+    expect(allows("venue_manager", "billing.read")).toBe(false);
+    expect(allows("venue_operator", "books.read")).toBe(false);
+  });
+
+  test("only the owner adds accounts and ways to be paid", () => {
+    expect(allows("owner", "money_account.manage")).toBe(true);
+    expect(allows("owner", "payment_way.manage")).toBe(true);
+    expect(allows("business_manager", "money_account.manage")).toBe(false);
+    expect(allows("business_manager", "payment_way.manage")).toBe(false);
   });
 
   test("capabilities are exactly the actions the role allows", () => {

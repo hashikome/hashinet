@@ -72,13 +72,19 @@ export interface Me {
 /** Where a membership acts, and its role there (ADR-0011). */
 export type MembershipScope = "platform" | "business";
 export type PlatformRole = "admin" | "manager" | "operator";
-export type BusinessRole = "owner" | "business_manager" | "venue_manager" | "venue_operator";
+export type BusinessRole =
+  | "owner"
+  | "business_manager"
+  | "accountant"
+  | "venue_manager"
+  | "venue_operator";
 export type MembershipRole = PlatformRole | BusinessRole;
 /** Every role someone can be invited to; a business's owner comes only with the business. */
 export const INVITED_ROLES = [
   "manager",
   "operator",
   "business_manager",
+  "accountant",
   "venue_manager",
   "venue_operator",
 ] as const satisfies readonly MembershipRole[];

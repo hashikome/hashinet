@@ -27,7 +27,7 @@ export default function SalesPage() {
   );
 }
 
-/** Analytics › Sales: a business's takings, or, for HashiNet's team, sales across businesses. */
+/** Reports › Takings: a business's takings; for HashiNet's team, Reports › Sales across businesses. */
 function Sales() {
   const { me } = useSession();
   return me.active.scope === "platform" ? <PlatformSales /> : <BusinessSales />;
@@ -47,11 +47,11 @@ function BusinessSales() {
   const first = r?.packages[0];
   return (
     <>
-      <Head title="Sales" sub={r ? `${periodTitle(r.period)} · ${scope}` : scope} />
+      <Head title="Takings" sub={r ? `${periodTitle(r.period)} · ${scope}` : scope} />
       <PeriodFilters filter={filter} set={set} served={r?.period ?? null} />
       {report.error ? <LoadFailed error={report.error} retry={report.reload} /> : null}
       {r === null ? null : r.empty ? (
-        <NothingHere title="Sales" />
+        <NothingHere title="Takings" />
       ) : (
         <>
           <Figs

@@ -8,8 +8,9 @@ const AUTHORITY: Record<MembershipRole, number> = {
   operator: 2,
   owner: 3,
   business_manager: 4,
-  venue_manager: 5,
-  venue_operator: 6,
+  accountant: 5,
+  venue_manager: 6,
+  venue_operator: 7,
 };
 
 /**

@@ -185,10 +185,10 @@ function DevicesToday({ hours }: { hours: TodaySummary["devicesByHour"] }) {
       />
       <Link
         className="link"
-        href="/analytics/usage"
+        href="/reports/usage"
         style={{ display: "inline-block", marginTop: 8 }}
       >
-        Trends and busiest hours in Analytics
+        Trends and busiest hours in Reports
       </Link>
     </Panel>
   );

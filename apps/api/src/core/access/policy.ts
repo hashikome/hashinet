@@ -7,9 +7,19 @@ import type { MembershipRole } from "@hashinet/types";
  */
 const PLATFORM_ALL = ["admin", "manager", "operator"] as const;
 const PLATFORM_STAFF = ["admin", "manager"] as const;
-const BUSINESS_ALL = ["owner", "business_manager", "venue_manager", "venue_operator"] as const;
+const BUSINESS_ALL = [
+  "owner",
+  "business_manager",
+  "accountant",
+  "venue_manager",
+  "venue_operator",
+] as const;
 const BUSINESS_MANAGERS = ["owner", "business_manager", "venue_manager"] as const;
 const WHOLE_BUSINESS = ["owner", "business_manager"] as const;
+/** Who keeps the books: the whole business's, and a venue manager their venues' (business-books.md). */
+const BOOKS = ["owner", "business_manager", "accountant", "venue_manager"] as const;
+/** Who keeps the whole business's books. */
+const WHOLE_BOOKS = ["owner", "business_manager", "accountant"] as const;
 
 const POLICY = {
   // Venues and routers: HashiNet adds and configures routers (ADR-0011, 5); its operators run
@@ -27,8 +37,8 @@ const POLICY = {
   // the whole business, since every venue may read one out; a venue's managers choose its way, and
   // whoever sells there reads it.
   "payment_way.read": BUSINESS_MANAGERS,
-  "payment_way.manage": WHOLE_BUSINESS,
-  "venue.payment_way.read": BUSINESS_ALL,
+  "payment_way.manage": ["owner"],
+  "venue.payment_way.read": [...BUSINESS_MANAGERS, "venue_operator"],
   "venue.payment_way.choose": BUSINESS_MANAGERS,
   "router.read": [...PLATFORM_ALL, ...BUSINESS_ALL],
   "router.check": PLATFORM_ALL,
@@ -45,22 +55,29 @@ const POLICY = {
   "package.venue.own": BUSINESS_MANAGERS,
   // A business's guests: codes, sessions and devices are the business's; the platform sees
   // counts only (ADR-0014).
-  "voucher.read": BUSINESS_ALL,
+  "voucher.read": [...BUSINESS_MANAGERS, "venue_operator"],
   // Refunds give money back, so they are an owner's or a manager's (ADR-0017, 7).
   "voucher.refund": BUSINESS_MANAGERS,
   // Whoever is at the counter frees a voucher for a guest whose phone changed (ADR-0015, 6).
-  "voucher.release": BUSINESS_ALL,
-  "session.read": BUSINESS_ALL,
-  "session.terminate": BUSINESS_ALL,
-  "device.read": BUSINESS_ALL,
+  "voucher.release": [...BUSINESS_MANAGERS, "venue_operator"],
+  "session.read": [...BUSINESS_MANAGERS, "venue_operator"],
+  "session.terminate": [...BUSINESS_MANAGERS, "venue_operator"],
+  "device.read": [...BUSINESS_MANAGERS, "venue_operator"],
   // Whoever is at the counter keeps a misusing device off; the block is the business's, at every
   // venue. Forgetting a device stays with those who reach the whole business.
-  "device.block": BUSINESS_ALL,
+  "device.block": [...BUSINESS_MANAGERS, "venue_operator"],
   "device.delete": WHOLE_BUSINESS,
+  // Sales: whoever sells reads their own; the accountant reads them all and never sells (business-money.md, 8).
   "payment.read": BUSINESS_ALL,
-  "sale.record": BUSINESS_ALL,
+  "sale.record": [...BUSINESS_MANAGERS, "venue_operator"],
+  // Finance and Reports › Financial: who keeps the books (business-books.md).
+  "books.read": BOOKS,
+  // Finance › Accounts: where the whole business's money sits; its owner adds accounts and ways to be
+  // paid (business-books.md, the owner keeps the big ones).
+  "money_account.read": WHOLE_BOOKS,
+  "money_account.manage": ["owner"],
   "customer.read": BUSINESS_MANAGERS,
-  "analytics.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
+  "analytics.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS, "accountant"],
   // Sales across businesses and HashiNet's fees: the platform's admins and managers, as Fees and
   // Billing are; its operators support businesses and need no money figures. A business reads its
   // own sales from scoped routes.
@@ -79,7 +96,8 @@ const POLICY = {
   "fees.update": ["admin"],
   // A business's invoices: HashiNet's admin and managers, and the business's owner alone, who
   // pays them (ADR-0011, 3).
-  "billing.read": [...PLATFORM_STAFF, "owner"],
+  // A business's Bills to pay hold HashiNet's invoices for whoever keeps the whole business's books.
+  "billing.read": [...PLATFORM_STAFF, ...WHOLE_BOOKS],
   // Recording what came in and reminding an owner are HashiNet's admin's and managers' (ADR-0014, 4).
   // Every business's bills together: the platform's Payments.
   "billing.overview": PLATFORM_STAFF,
@@ -136,7 +154,7 @@ const POLICY = {
   "onboarding.prefer": WHOLE_BUSINESS,
   "onboarding.manage": PLATFORM_STAFF,
   // The audit log: everyone but operators, HashiNet's included (ADR-0012).
-  "audit.read": [...PLATFORM_STAFF, ...BUSINESS_MANAGERS],
+  "audit.read": [...PLATFORM_STAFF, ...BUSINESS_MANAGERS, "accountant"],
 } as const satisfies Record<string, readonly MembershipRole[]>;
 
 export type Action = keyof typeof POLICY;

@@ -30,6 +30,8 @@ enum MembershipRole {
   operator
   owner
   business_manager
+  /// Keeps the books of the whole business: records money and reads the reports, never sells.
+  accountant
   venue_manager
   venue_operator
 
@@ -175,37 +177,37 @@ enum ThemePreference {
 /// lower-case (CHECK), as auth last gave it. Whether they have each way in is as HashiNet last heard
 /// from auth (at sign-in, and after each change in Settings): the access guard reads it without asking.
 model User {
-  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// The ID token's `sub`: auth's ID for the person.
-  subject          String   @unique @db.VarChar(32)
-  name             String   @db.VarChar(160)
-  email            String   @unique @db.VarChar(255)
+  subject           String      @unique @db.VarChar(32)
+  name              String      @db.VarChar(160)
+  email             String      @unique @db.VarChar(255)
   /// E.164, as `+255...`; given when accepting an invitation, so HashiNet's team can call.
-  phone            String?  @db.VarChar(20)
-  hasPassword      Boolean  @default(false) @map("has_password")
-  hasAuthenticator Boolean  @default(false) @map("has_authenticator")
-  passkeyCount     Int      @default(0) @map("passkey_count")
+  phone             String?     @db.VarChar(20)
+  hasPassword       Boolean     @default(false) @map("has_password")
+  hasAuthenticator  Boolean     @default(false) @map("has_authenticator")
+  passkeyCount      Int         @default(0) @map("passkey_count")
   /// When they last signed in to HashiNet; Accounts reads it with their sessions' renewals.
-  lastSignedInAt   DateTime? @map("last_signed_in_at") @db.Timestamptz(3)
+  lastSignedInAt    DateTime?   @map("last_signed_in_at") @db.Timestamptz(3)
   /// Where they are in their lifecycle (ADR-0020): every state but active is deleted on `deletesAt`
   /// unless it's undone first (Cancel deletion, Reactivate, or an invitation accepted).
-  state            PersonState @default(active)
+  state             PersonState @default(active)
   /// When `state` took effect; null while active.
-  stateSince       DateTime? @map("state_since") @db.Timestamptz(3)
+  stateSince        DateTime?   @map("state_since") @db.Timestamptz(3)
   /// Who set it: null when they left themselves, or for a removal from before this was recorded.
-  stateByUserId    String?   @map("state_by_user_id") @db.Uuid
+  stateByUserId     String?     @map("state_by_user_id") @db.Uuid
   /// Why, as the platform admin typed it on Deactivate; null otherwise.
-  stateReason      String?   @map("state_reason") @db.VarChar(200)
+  stateReason       String?     @map("state_reason") @db.VarChar(200)
   /// Where a removal took their last role: HashiNet's team, or a business's name, kept for Accounts.
-  stateFrom        String?   @map("state_from") @db.VarChar(160)
+  stateFrom         String?     @map("state_from") @db.VarChar(160)
   /// When their own data is deleted; null while active.
-  deletesAt        DateTime? @map("deletes_at") @db.Timestamptz(3)
+  deletesAt         DateTime?   @map("deletes_at") @db.Timestamptz(3)
   /// When their own data was deleted (their name stays on records); auth is then asked to delete the
   /// account until it answers, recorded in `removedFromAuthAt`.
-  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
-  removedFromAuthAt DateTime? @map("removed_from_auth_at") @db.Timestamptz(3)
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  removedFromAuthAt DateTime?   @map("removed_from_auth_at") @db.Timestamptz(3)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions    Session[]
   memberships Membership[]
@@ -363,6 +365,7 @@ model Business {
 
   defaultPaymentWay PaymentWay?           @relation("BusinessDefaultWay", fields: [id, defaultPaymentWayId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   paymentWays       PaymentWay[]          @relation("BusinessWays")
+  moneyAccounts     MoneyAccount[]
   accessChanges     ServiceAccessChange[]
   venues            Venue[]
   portal            BusinessPortal?
@@ -411,6 +414,7 @@ model Membership {
   invoicesVoided   Invoice[]             @relation("InvoiceVoidedBy")
   creditNotes      CreditNote[]
   paymentWays      PaymentWay[]
+  moneyAccounts    MoneyAccount[]
   accessChanges    ServiceAccessChange[]
   costs            PlatformCost[]
   venueSites       VenueSite[]
@@ -438,23 +442,23 @@ model MembershipVenue {
 /// the business and its first venue. Auth makes and checks the emailed link; the ID it gives the
 /// invitation ties the two together.
 model Invitation {
-  id          String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id               String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Lower-case (CHECK).
-  email       String          @db.VarChar(255)
-  scope       MembershipScope
+  email            String          @db.VarChar(255)
+  scope            MembershipScope
   /// The business invited into; null for a platform role and for a new business's owner.
-  businessId  String?         @map("business_id") @db.Uuid
-  role        MembershipRole
+  businessId       String?         @map("business_id") @db.Uuid
+  role             MembershipRole
   /// The venues of a venue manager or venue operator.
-  venueIds    String[]        @default([]) @map("venue_ids") @db.Uuid
+  venueIds         String[]        @default([]) @map("venue_ids") @db.Uuid
   /// Auth's ID for this invitation, which it answers once it has checked the emailed link; sending
   /// the invitation again changes it. Null for those sent before auth gave one.
-  authInvitationId String?    @unique @map("auth_invitation_id") @db.VarChar(32)
-  invitedById String?         @map("invited_by_id") @db.Uuid
-  expiresAt   DateTime        @map("expires_at") @db.Timestamptz(3)
-  acceptedAt  DateTime?       @map("accepted_at") @db.Timestamptz(3)
-  revokedAt   DateTime?       @map("revoked_at") @db.Timestamptz(3)
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  authInvitationId String?         @unique @map("auth_invitation_id") @db.VarChar(32)
+  invitedById      String?         @map("invited_by_id") @db.Uuid
+  expiresAt        DateTime        @map("expires_at") @db.Timestamptz(3)
+  acceptedAt       DateTime?       @map("accepted_at") @db.Timestamptz(3)
+  revokedAt        DateTime?       @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business  Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
   invitedBy Membership? @relation(fields: [invitedById], references: [id], onDelete: SetNull)
@@ -849,6 +853,8 @@ model Payment {
   paidThrough         String?         @map("paid_through") @db.VarChar(60)
   paidToNumber        String?         @map("paid_to_number") @db.VarChar(40)
   paidToName          String?         @map("paid_to_name") @db.VarChar(120)
+  /// The business's account a mobile money sale at the counter landed in, through the way read out.
+  accountId           String?         @map("account_id") @db.Uuid
   /// When the provider stops waiting for the guest to approve.
   expiresAt           DateTime?       @map("expires_at") @db.Timestamptz(3)
   lastCheckedAt       DateTime?       @map("last_checked_at") @db.Timestamptz(3)
@@ -861,13 +867,14 @@ model Payment {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  device     Device?     @relation(fields: [deviceId], references: [id], onDelete: SetNull)
-  voucher    Voucher?    @relation(fields: [voucherId], references: [id], onDelete: SetNull)
-  package    Package?    @relation(fields: [packageId], references: [id], onDelete: SetNull)
-  venue      Venue?      @relation(fields: [venueId], references: [id], onDelete: SetNull)
-  customer   Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  router     Router?     @relation(fields: [routerId], references: [id], onDelete: SetNull)
-  recordedBy Membership? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  device     Device?       @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  voucher    Voucher?      @relation(fields: [voucherId], references: [id], onDelete: SetNull)
+  package    Package?      @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  venue      Venue?        @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  router     Router?       @relation(fields: [routerId], references: [id], onDelete: SetNull)
+  recordedBy Membership?   @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  account    MoneyAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
   sms        SmsMessage?
   refunds    Refund[]
 
@@ -1283,30 +1290,31 @@ enum PaymentWayKind {
   @@map("payment_way_kind")
 }
 
-/// Where guests pay a business by mobile money at its counters, as its owner or a business manager
-/// keeps them (ADR-0017, 4). Each venue reads out the one it chose, or the business's default.
+/// Where guests pay a business by mobile money at its counters, as its owner keeps them (ADR-0017, 4).
+/// Each venue reads out the one it chose, or the business's default. Each lands in one of the business's
+/// accounts: a Lipa namba (a till) in the one it chose; a mobile number or a bank account is itself that
+/// account, and its number and name are the account's (a CHECK holds the columns to their kind).
 model PaymentWay {
   id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId String         @map("business_id") @db.Uuid
   kind       PaymentWayKind
-  /// Whose it is: a Lipa namba's provider (M-Pesa, CRDB), the mobile money network or
-  /// the bank. Required but for a Lipa namba added before providers were asked (a CHECK holds it).
+  accountId  String         @map("account_id") @db.Uuid
+  /// A Lipa namba's provider (M-Pesa, CRDB); null on one added before providers were asked, and on
+  /// the other kinds, whose account says it.
   provider   String?        @db.VarChar(60)
-  /// The Lipa namba, mobile money number or account number.
-  number     String         @db.VarChar(40)
-  /// The name the payment shows to the guest, or the bank account's name.
-  name       String         @db.VarChar(120)
-  /// A bank account's branch, when the owner gives it.
-  branch     String?        @db.VarChar(60)
+  /// A Lipa namba's number and the name it shows; the other kinds read their account's.
+  number     String?        @db.VarChar(40)
+  name       String?        @db.VarChar(120)
   /// For the business's own people, such as "Lodge reception".
   label      String?        @db.VarChar(60)
   addedById  String?        @map("added_by_id") @db.Uuid
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  business  Business    @relation("BusinessWays", fields: [businessId], references: [id], onDelete: Cascade)
-  addedBy   Membership? @relation(fields: [addedById], references: [id], onDelete: SetNull)
-  defaultOf Business[]  @relation("BusinessDefaultWay")
+  business  Business     @relation("BusinessWays", fields: [businessId], references: [id], onDelete: Cascade)
+  account   MoneyAccount @relation(fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict)
+  addedBy   Membership?  @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  defaultOf Business[]   @relation("BusinessDefaultWay")
   venues    Venue[]
 
   @@unique([businessId, id])
@@ -1664,4 +1672,45 @@ model PlatformCost {
 
   @@index([occurredOn])
   @@map("platform_costs")
+}
+
+/// What an account is: where its money sits (workspace business-money.md, 3).
+enum MoneyAccountKind {
+  bank_account
+  mobile_money_wallet
+  /// Holds what guests pay online until it pays out to the bank.
+  payment_provider
+  /// Kept on the premises.
+  cash_box
+
+  @@map("money_account_kind")
+}
+
+/// Where a business's money sits (Finance › Accounts): a bank account, a mobile money wallet, a payment
+/// provider or a cash box, with its opening balance. Its owner adds them; ways to be paid land in them.
+model MoneyAccount {
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String           @map("business_id") @db.Uuid
+  name       String           @db.VarChar(80)
+  kind       MoneyAccountKind
+  /// The bank, network or provider; the number and the name it is held in. A bank account and a
+  /// wallet have all three (a CHECK holds it), as guests pay to them.
+  provider   String?          @db.VarChar(60)
+  number     String?          @db.VarChar(40)
+  holder     String?          @db.VarChar(120)
+  branch     String?          @db.VarChar(60)
+  openingTsh Int              @default(0) @map("opening_tsh")
+  /// The business day its opening balance stood, YYYY-MM-DD.
+  openingOn  DateTime         @map("opening_on") @db.Date
+  addedById  String?          @map("added_by_id") @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  addedBy  Membership?  @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  ways     PaymentWay[]
+  payments Payment[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, name])
+  @@map("money_accounts")
 }

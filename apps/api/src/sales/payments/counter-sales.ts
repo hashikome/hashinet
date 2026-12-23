@@ -54,13 +54,13 @@ export class CounterSales {
       );
     }
     // By mobile money the guest pays the venue's way, so a sale needs one and keeps what was read out.
-    const paidTo =
-      input.method === "mobile_money" ? (await this.ways.resolve(input.venueId)).way : null;
+    const sale = input.method === "mobile_money" ? await this.ways.forSale(input.venueId) : null;
+    const paidTo = sale?.way ?? null;
     if (input.method === "mobile_money" && paidTo === null) {
       throw new ConflictException(
         apiError(
           "NO_PAYMENT_WAY",
-          "This business has no way to pay by mobile money yet. Sell for cash, or add one in Settings › Payments.",
+          "This business has no way to pay by mobile money yet. Sell for cash, or add one in Finance › Accounts.",
         ),
       );
     }
@@ -96,6 +96,8 @@ export class CounterSales {
           paidThrough: paidTo?.through ?? null,
           paidToNumber: paidTo?.number ?? null,
           paidToName: paidTo?.name ?? null,
+          // The account it lands in, for the books.
+          accountId: sale?.accountId ?? null,
         },
       });
     });

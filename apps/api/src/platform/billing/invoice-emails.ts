@@ -20,12 +20,12 @@ export function invoiceSubject(invoice: InvoiceRecord): string {
 }
 
 /** The billing page, where every invoice and how to pay it are. */
-export const BILLING = "/billing";
+export const BILLING = "/bills";
 
 /** Why an owner gets HashiNet's billing emails, which can't be stopped while they own it. */
 export const ownerReason = (business: string) => `as the owner of ${business} on HashiNet.`;
 
-/** An invoice as an item: its number, linked to Billing, over what it is for, its amount and its date. */
+/** An invoice as an item: its number, linked to Bills to pay, over what it is for, its amount and its date. */
 const invoiceItem = (invoice: InvoiceRecord, detail: string): EmailItem => ({
   name: invoice.number,
   link: BILLING,
@@ -75,7 +75,7 @@ export function voidEmail(
       title: `Invoice ${invoice.number} is void`,
       lead: [`Nothing is owed on it. ${reason}`],
       items: [invoiceItem(invoice, `${invoiceSubject(invoice)} · ${tsh(invoice.totalTsh)} · void`)],
-      paragraphs: [["It stays on ", { words: "Billing", link: BILLING }, ", marked void."]],
+      paragraphs: [["It stays on ", { words: "Bills to pay", link: BILLING }, ", marked void."]],
       reason: ownerReason(invoice.businessName),
     },
     letterhead,
@@ -108,7 +108,7 @@ export function creditNoteEmail(
       paragraphs: [
         [
           "The credit note is on ",
-          { words: "Billing", link: BILLING },
+          { words: "Bills to pay", link: BILLING },
           ", beside the invoice, as its own PDF.",
         ],
       ],

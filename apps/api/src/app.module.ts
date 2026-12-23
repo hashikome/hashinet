@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { AnalyticsModule } from "./analytics/analytics.module.js";
+import { MoneyAccountsModule } from "./books/accounts/money-accounts.module.js";
 import { AuditModule } from "./core/audit/audit.module.js";
 import { authModule, type SignInOutside } from "./core/auth/auth.module.js";
 import type { AppConfig } from "./core/config/config.js";
@@ -64,6 +65,7 @@ export function appModule(
       LifecycleModule,
       BusinessLifecycleModule,
       CostsModule,
+      MoneyAccountsModule,
       RoutersModule,
       RadiusModule,
       VenuesModule,

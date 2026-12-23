@@ -1,6 +1,8 @@
 "use client";
 
 import type {
+  MoneyAccount,
+  MoneyAccountList,
   PaymentWay,
   PaymentWayKind,
   PaymentWayList,
@@ -13,16 +15,21 @@ import { api, messageOf } from "@/lib/api";
 import { shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useSubmit } from "@/lib/submit";
-import { Dialog } from "../ui/dialog";
+import { Dialog, StepDialog } from "../ui/dialog";
 import { Button, Field, Panel, Pill, Table, useToast } from "../ui/ui";
 
 const KINDS: [PaymentWayKind, string][] = [
   ["lipa_namba", "Lipa namba"],
-  ["mobile_number", "Mobile money number"],
-  ["bank_account", "Bank account"],
+  ["mobile_number", "A mobile money wallet"],
+  ["bank_account", "A bank account"],
 ];
 const KIND_NAME = Object.fromEntries(KINDS) as Record<PaymentWayKind, string>;
-const SETTINGS_PAYMENTS = "/settings/payments";
+/** A mobile number or a bank account is itself one of the accounts, of this kind. */
+const ACCOUNT_KIND = {
+  mobile_number: "mobile_money_wallet",
+  bank_account: "bank_account",
+} as const;
+const ACCOUNTS = "/finance/accounts";
 
 /** One way to pay, as whoever sells reads it out at the counter. */
 export function PayCard({ way }: { way: Pick<PaymentWay, "through" | "number" | "name"> }) {
@@ -60,9 +67,9 @@ export const paymentWayAt = (venueId: string) =>
   api.get<VenuePaymentWay>(`/api/venues/${venueId}/payment-way`);
 
 /**
- * Settings › Payments (prototype `paydetails`): the business's ways to pay, a table with where each is
- * used. The owner and business managers add and change them in the shared dialog; the default can't
- * be removed, and removing another, after a confirmation, moves its venues to the default.
+ * Finance › Accounts' ways to be paid (prototype `paymentDetails`): a table with where each is used and
+ * the account it lands in. The owner adds and changes them in two steps; the default can't be removed,
+ * and removing another, after a confirmation, moves its venues to the default.
  */
 export function PaymentWays({ edit }: { edit: boolean }) {
   const ways = useWays();
@@ -71,11 +78,11 @@ export function PaymentWays({ edit }: { edit: boolean }) {
   const list = ways.data?.ways ?? [];
   const add = edit ? (
     <Button kind={list.length ? "secondary" : "primary"} icon="plus" onClick={() => setOpen("new")}>
-      {list.length ? "Add a way" : "Add a way to pay"}
+      {list.length ? "Add a way" : "Add a way to be paid"}
     </Button>
   ) : null;
   return (
-    <Panel title={`Ways to pay · ${list.length}`} right={ways.data ? add : null}>
+    <Panel title={`Ways to be paid · ${list.length}`} right={ways.data ? add : null}>
       {ways.error ? <LoadFailed error={ways.error} retry={ways.reload} /> : null}
       {ways.data ? (
         list.length ? (
@@ -86,9 +93,10 @@ export function PaymentWays({ edit }: { edit: boolean }) {
             </p>
             <Table
               cols={[
-                ["Way to pay"],
+                ["Way to be paid"],
                 ["Number and name"],
                 ["Used at"],
+                ["Lands in"],
                 ["Added"],
                 ...(edit ? ([[""]] as [string][]) : []),
               ]}
@@ -120,6 +128,7 @@ export function PaymentWays({ edit }: { edit: boolean }) {
                       No venue
                     </span>
                   ),
+                  w.account.name,
                   <span key="a">
                     <span className="nowrap">{shortDate(w.addedAt)}</span>
                     {w.addedBy ? <div className="sub">{w.addedBy}</div> : null}
@@ -141,7 +150,7 @@ export function PaymentWays({ edit }: { edit: boolean }) {
             />
           </>
         ) : (
-          <p>No ways to pay yet. Until you add one, sales are cash only.</p>
+          <p>No ways to be paid yet. Until you add one, sales are cash only.</p>
         )
       ) : null}
       {open !== null ? (
@@ -169,12 +178,37 @@ interface Draft {
   provider: string;
   number: string;
   name: string;
-  branch: string;
   label: string;
+  accountId: string;
   makeDefault: boolean;
 }
 
-/** Adding or changing a way: its kind first, then what that kind needs, with what sellers read. */
+/** What whoever sells reads out for a draft: a Lipa namba's own details, or its account's. */
+function readOut(
+  d: Draft,
+  account: MoneyAccount | null,
+): Pick<PaymentWay, "through" | "number" | "name"> {
+  if (d.kind === "lipa_namba") {
+    const p = d.provider.trim();
+    return {
+      through: p ? `${p} Lipa namba` : "Lipa namba",
+      number: d.number.trim(),
+      name: d.name.trim(),
+    };
+  }
+  return {
+    through: account?.provider ?? "",
+    number: account?.number ?? "",
+    name: account?.holder ?? "",
+  };
+}
+
+/**
+ * Adding or changing a way, in two steps (the steps rule, 13 December 2026): its kind, what that kind
+ * needs and the account it lands in; then what whoever sells reads out, to check before saving. A
+ * Lipa namba (a till) lands in any account; a mobile money wallet or a bank account is one of the
+ * accounts of that kind (prototype, 8 December 2026).
+ */
 function WayDialog({
   way,
   first,
@@ -186,68 +220,82 @@ function WayDialog({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const accounts = useLoad(
+    "money-accounts",
+    () => api.get<MoneyAccountList>("/api/money-accounts"),
+    [],
+  );
+  const [step, setStep] = useState<1 | 2>(1);
   const [d, setD] = useState<Draft>({
     kind: way?.kind ?? "lipa_namba",
-    provider: way?.provider ?? "",
-    number: way?.number ?? "",
-    name: way?.name ?? "",
-    branch: way?.branch ?? "",
+    provider: way?.kind === "lipa_namba" ? (way.provider ?? "") : "",
+    number: way?.kind === "lipa_namba" ? way.number : "",
+    name: way?.kind === "lipa_namba" ? way.name : "",
     label: way?.label ?? "",
+    accountId: way?.account.id ?? "",
     makeDefault: false,
   });
-  const { busy, errors, run } = useSubmit();
-  const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const { busy, errors, missing, check, clear, run } = useSubmit();
+  // What the press found missing, else what the API said, under each field.
+  const said = (key: string) => missing[`w-${key}`] ?? errors[key];
+  const all = accounts.data?.accounts ?? [];
+  const wanted = d.kind === "lipa_namba" ? null : ACCOUNT_KIND[d.kind];
+  const choices = all.filter((a) => wanted === null || a.kind === wanted);
+  // The account shown is the one chosen, or the first that fits.
+  const accountId = choices.some((a) => a.id === d.accountId)
+    ? d.accountId
+    : (choices[0]?.id ?? "");
+  const account = all.find((a) => a.id === accountId) ?? null;
+  const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    clear(`w-${key}`);
     setD({ ...d, [key]: e.target.value });
-  const input = (key: keyof Draft, label: string, hint?: string, numeric = false) => (
-    <Field label={label} id={`w-${key}`} hint={hint} error={errors[key]}>
+  };
+  const input = (
+    key: "provider" | "number" | "name" | "label",
+    label: string,
+    hint?: string,
+    numeric = false,
+  ) => (
+    <Field label={label} id={`w-${key}`} hint={hint} error={said(key)}>
       <input
         id={`w-${key}`}
         className="input"
         type="text"
         inputMode={numeric ? "numeric" : undefined}
         autoComplete="off"
-        value={String(d[key])}
+        value={d[key]}
         onChange={set(key)}
-        aria-invalid={errors[key] ? true : undefined}
+        aria-invalid={said(key) ? true : undefined}
       />
     </Field>
   );
-  const fields =
-    d.kind === "lipa_namba" ? (
-      <>
-        {input("provider", "Provider", "Whose Lipa namba it is, a network or a bank")}
-        {input("number", "Lipa namba", undefined, true)}
-        {input("name", "Name it shows", "As a guest's phone shows it when they pay")}
-      </>
-    ) : d.kind === "mobile_number" ? (
-      <>
-        {input("provider", "Network", "As guests know it")}
-        {input("number", "Mobile money number", undefined, true)}
-        {input("name", "Registered name", "As a guest's phone shows it when they pay")}
-      </>
-    ) : (
-      <>
-        {input("provider", "Bank")}
-        {input("name", "Account name")}
-        {input("number", "Account number", undefined, true)}
-        {input("branch", "Branch (optional)")}
-      </>
-    );
-  const through =
-    d.kind === "lipa_namba"
-      ? d.provider.trim()
-        ? `${d.provider.trim()} Lipa namba`
-        : "Lipa namba"
-      : d.provider.trim();
+  const title = way ? "Change this way to be paid" : "Add a way to be paid";
+  const kindName = wanted === "bank_account" ? "bank account" : "mobile money wallet";
+  const next = () => {
+    // Every missing field is marked at once, and the first focused (the buttons-stay-live rule).
+    const lipa = d.kind === "lipa_namba";
+    const ok = check([
+      ["w-provider", lipa && !d.provider.trim() ? "Say whose Lipa namba it is." : null],
+      ["w-number", lipa && !d.number.trim() ? "Enter the Lipa namba." : null],
+      ["w-name", lipa && !d.name.trim() ? "Enter the name it shows." : null],
+      [
+        "w-account",
+        accountId
+          ? null
+          : wanted
+            ? `Add the ${kindName} in Accounts first.`
+            : "Add an account first.",
+      ],
+    ]);
+    if (ok) setStep(2);
+  };
   const save = async () => {
     const body = {
       kind: d.kind,
-      number: d.number,
-      name: d.name,
+      accountId,
       label: d.label,
       makeDefault: d.makeDefault,
-      provider: d.provider,
-      ...(d.kind === "bank_account" ? { branch: d.branch } : {}),
+      ...(d.kind === "lipa_namba" ? { provider: d.provider, number: d.number, name: d.name } : {}),
     };
     const ok = await run(
       () =>
@@ -257,19 +305,48 @@ function WayDialog({
     if (ok) {
       await onSaved();
       onClose();
+    } else {
+      // What the API refused is marked on the first step's fields.
+      setStep(1);
     }
   };
+  if (step === 2) {
+    return (
+      <StepDialog title={title} step={{ at: 2, of: 2 }} back={() => setStep(1)} onClose={onClose}>
+        <form
+          className="form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <p className="muted small">Check what&apos;s read out</p>
+          <p className="muted">
+            Whoever sells reads this to the guest. It lands in{" "}
+            {account?.name ?? "the account chosen"}.
+          </p>
+          <PayCard way={readOut(d, account)} />
+          <div className="dialog-actions">
+            <Button kind="primary" type="submit" busy={busy}>
+              Save
+            </Button>
+            <Button onClick={onClose}>Cancel</Button>
+          </div>
+        </form>
+      </StepDialog>
+    );
+  }
   return (
-    <Dialog label={way ? "Change this way to pay" : "Add a way to pay"} onClose={onClose}>
+    <StepDialog title={title} step={{ at: 1, of: 2 }} onClose={onClose}>
       <form
         className="form"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          next();
         }}
       >
-        <h2>{way ? "Change this way to pay" : "Add a way to pay"}</h2>
         <fieldset className="field" aria-labelledby="w-kind">
           <span className="lbl" id="w-kind">
             Type
@@ -281,14 +358,64 @@ function WayDialog({
                 type="button"
                 className={`seg${k === d.kind ? " on" : ""}`}
                 aria-pressed={k === d.kind}
-                onClick={() => setD({ ...d, kind: k })}
+                onClick={() => {
+                  clear("w-account");
+                  setD({ ...d, kind: k });
+                }}
               >
                 {label}
               </button>
             ))}
           </div>
         </fieldset>
-        {fields}
+        {d.kind === "lipa_namba" ? (
+          <>
+            {input("provider", "Provider", "Whose Lipa namba it is, a network or a bank")}
+            {input("number", "Lipa namba", undefined, true)}
+            {input("name", "Name it shows", "As a guest's phone shows it when they pay")}
+          </>
+        ) : null}
+        {accounts.error ? <LoadFailed error={accounts.error} retry={accounts.reload} /> : null}
+        {accounts.data && choices.length === 0 ? (
+          <p
+            className={said("account") ? "hint danger" : "muted small"}
+            id="w-account"
+            tabIndex={-1}
+          >
+            {wanted
+              ? `Add the ${kindName} in Accounts first, then choose it here.`
+              : "Add an account first, then choose it here."}
+          </p>
+        ) : null}
+        {choices.length ? (
+          <Field
+            label={wanted ? "The account" : "Lands in"}
+            id="w-account"
+            error={said("account") ?? errors.accountId}
+            hint={
+              wanted
+                ? "Guests pay to this account's number; its details come from Accounts."
+                : "The account the till pays into. Several ways can land in one account."
+            }
+          >
+            <select
+              id="w-account"
+              className="input"
+              value={accountId}
+              onChange={(e) => {
+                clear("w-account");
+                setD({ ...d, accountId: e.target.value });
+              }}
+            >
+              {choices.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                  {a.number ? ` · ${a.provider ?? ""} ${a.number}` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         {input("label", "Label (optional)", "For you and your team, such as Lodge reception")}
         {first ? (
           <p className="muted small">
@@ -308,18 +435,14 @@ function WayDialog({
             <span>Make it the default, for venues with no choice of their own</span>
           </label>
         )}
-        <div className="field">
-          <span className="lbl">What whoever sells reads out</span>
-          <PayCard way={{ through, number: d.number.trim(), name: d.name.trim() }} />
-        </div>
         <div className="dialog-actions">
-          <Button kind="primary" type="submit" busy={busy}>
-            Save
+          <Button kind="primary" type="submit">
+            Continue
           </Button>
           <Button onClick={onClose}>Cancel</Button>
         </div>
       </form>
-    </Dialog>
+    </StepDialog>
   );
 }
 
@@ -393,8 +516,8 @@ export function VenueWay({ venueId, choose }: { venueId: string; choose: boolean
   const [busy, setBusy] = useState(false);
   const error = here.error ?? ways.error;
   const settings = (
-    <Link className="link" href={SETTINGS_PAYMENTS}>
-      Settings › Payments
+    <Link className="link" href={ACCOUNTS}>
+      Finance › Accounts
     </Link>
   );
   const body = (() => {
@@ -447,7 +570,7 @@ export function VenueWay({ venueId, choose }: { venueId: string; choose: boolean
     ) : (
       <p>
         No ways to pay yet: sales here are cash only. An owner or business manager adds them in{" "}
-        {choose ? settings : "Settings › Payments"}.
+        {choose ? settings : "Finance › Accounts"}.
       </p>
     );
   })();

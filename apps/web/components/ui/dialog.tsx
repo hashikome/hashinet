@@ -124,6 +124,7 @@ export interface LeaveQuestion {
 export function StepDialog({
   title,
   step,
+  back = null,
   leave = null,
   onClose,
   className = "",
@@ -132,6 +133,8 @@ export function StepDialog({
   title: string;
   /** Where this step is: its place and how many; null for a flow of one step. */
   step: { at: number; of: number } | null;
+  /** Going back a step, where it makes sense: the back arrow beside "Step n of m". */
+  back?: (() => void) | null;
   leave?: LeaveQuestion | null;
   onClose: () => void;
   /** The flow's own look inside, such as Account's (`acct-flow`). */
@@ -164,9 +167,16 @@ export function StepDialog({
         // which names the task.
         <div className="step-head">
           {step && step.of > 1 ? (
-            <p className="step-where">
-              Step {step.at} of {step.of}
-            </p>
+            <div className="step-row">
+              {back ? (
+                <button className="icon-back" type="button" aria-label="Back" onClick={back}>
+                  <Icon name="back" size={16} />
+                </button>
+              ) : null}
+              <p className="step-where">
+                Step {step.at} of {step.of}
+              </p>
+            </div>
           ) : null}
           <h2>{title}</h2>
         </div>
