@@ -407,42 +407,43 @@ model Membership {
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  business         Business?             @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  venues           MembershipVenue[]
-  sessions         Session[]
-  invitationsSent  Invitation[]
-  issuesHeld       Issue[]               @relation("IssueHolder")
-  issueEvents      IssueEvent[]          @relation("IssueActor")
-  issueEventsTo    IssueEvent[]          @relation("IssueTo")
-  recordedPayments Payment[]
-  auditLogs        AuditLog[]
-  refunds          Refund[]
-  deviceBlocks     DeviceBlock[]
-  billPayments     BillPayment[]
-  invoicesVoided   Invoice[]             @relation("InvoiceVoidedBy")
-  creditNotes      CreditNote[]
-  paymentWays      PaymentWay[]
-  moneyAccounts    MoneyAccount[]
-  accessChanges    ServiceAccessChange[]
-  costs            PlatformCost[]
-  venueSites       VenueSite[]
-  expensesRecorded Expense[]             @relation("ExpenseRecordedBy")
-  expensesOwed     Expense[]             @relation("ExpenseOwedTo")
-  expensesVoided   Expense[]             @relation("ExpenseVoidedBy")
-  expensePayments  ExpensePayment[]
-  billClaims       BillClaim[]           @relation("BillClaimBy")
-  claimsConfirmed  BillClaim[]           @relation("BillClaimConfirmedBy")
-  cashHeld         Expense[]             @relation("ExpenseHeldBy")
-  costsApproved    Expense[]             @relation("ExpenseApprovedBy")
-  handedOver       CashHandover[]        @relation("HandoverFrom")
-  handedTo         CashHandover[]        @relation("HandoverTo")
-  handoversSettled CashHandover[]        @relation("HandoverSettledBy")
-  moneyMoves       MoneyMove[]           @relation("MoneyMoveBy")
-  transfers        AccountTransfer[]     @relation("TransferBy")
-  checksMade       StatementCheck[]      @relation("StatementCheckedBy")
-  checksExplained  StatementCheck[]      @relation("StatementCausedBy")
-  monthsClosed     MonthClose[]          @relation("MonthClosedBy")
+  user                User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business            Business?             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  venues              MembershipVenue[]
+  sessions            Session[]
+  invitationsSent     Invitation[]
+  issuesHeld          Issue[]               @relation("IssueHolder")
+  issueEvents         IssueEvent[]          @relation("IssueActor")
+  issueEventsTo       IssueEvent[]          @relation("IssueTo")
+  recordedPayments    Payment[]
+  auditLogs           AuditLog[]
+  refunds             Refund[]
+  deviceBlocks        DeviceBlock[]
+  billPayments        BillPayment[]
+  invoicesVoided      Invoice[]             @relation("InvoiceVoidedBy")
+  creditNotes         CreditNote[]
+  paymentWays         PaymentWay[]
+  moneyAccounts       MoneyAccount[]
+  accessChanges       ServiceAccessChange[]
+  costs               PlatformCost[]
+  venueSites          VenueSite[]
+  expensesRecorded    Expense[]             @relation("ExpenseRecordedBy")
+  expensesOwed        Expense[]             @relation("ExpenseOwedTo")
+  expensesVoided      Expense[]             @relation("ExpenseVoidedBy")
+  expensePayments     ExpensePayment[]
+  billClaims          BillClaim[]           @relation("BillClaimBy")
+  claimsConfirmed     BillClaim[]           @relation("BillClaimConfirmedBy")
+  cashHeld            Expense[]             @relation("ExpenseHeldBy")
+  costsApproved       Expense[]             @relation("ExpenseApprovedBy")
+  handedOver          CashHandover[]        @relation("HandoverFrom")
+  handedTo            CashHandover[]        @relation("HandoverTo")
+  handoversSettled    CashHandover[]        @relation("HandoverSettledBy")
+  handoversCountedFor CashHandover[]        @relation("HandoverCountedBy")
+  moneyMoves          MoneyMove[]           @relation("MoneyMoveBy")
+  transfers           AccountTransfer[]     @relation("TransferBy")
+  checksMade          StatementCheck[]      @relation("StatementCheckedBy")
+  checksExplained     StatementCheck[]      @relation("StatementCausedBy")
+  monthsClosed        MonthClose[]          @relation("MonthClosedBy")
 
   @@unique([userId, scope, businessId])
   @@index([businessId])
@@ -1798,40 +1799,42 @@ enum ExpensePaid {
 /// Never edited: a correction is a new row that `corrects` it, keeping both; an expense entered in error
 /// is voided, with why. Part payments of a bill hang on the first row of its chain (`firstId`).
 model Expense {
-  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId   String          @map("business_id") @db.Uuid
+  id            String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId    String          @map("business_id") @db.Uuid
   /// Null: the whole business.
-  venueId      String?         @map("venue_id") @db.Uuid
-  what         String          @db.VarChar(160)
-  category     ExpenseCategory
-  amountTsh    Int             @map("amount_tsh")
+  venueId       String?         @map("venue_id") @db.Uuid
+  what          String          @db.VarChar(160)
+  category      ExpenseCategory
+  amountTsh     Int             @map("amount_tsh")
   /// The business day it belongs to, YYYY-MM-DD.
-  on           DateTime        @db.Date
+  on            DateTime        @db.Date
   /// The business day it was booked in: `on`, or today when `on` falls in a closed month.
-  bookedOn     DateTime        @map("booked_on") @db.Date
-  paid         ExpensePaid
+  bookedOn      DateTime        @map("booked_on") @db.Date
+  paid          ExpensePaid
   /// The account it was paid from: `business` only (a CHECK holds it).
-  accountId    String?         @map("account_id") @db.Uuid
+  accountId     String?         @map("account_id") @db.Uuid
   /// Who it is owed to: a supplier's name, or the person who paid it themselves (`owedToId`).
-  owedTo       String?         @map("owed_to") @db.VarChar(120)
-  owedToId     String?         @map("owed_to_id") @db.Uuid
-  invoiceNo    String?         @map("invoice_no") @db.VarChar(60)
-  dueOn        DateTime?       @map("due_on") @db.Date
-  recordedById String?         @map("recorded_by_id") @db.Uuid
+  owedTo        String?         @map("owed_to") @db.VarChar(120)
+  owedToId      String?         @map("owed_to_id") @db.Uuid
+  invoiceNo     String?         @map("invoice_no") @db.VarChar(60)
+  dueOn         DateTime?       @map("due_on") @db.Date
+  recordedById  String?         @map("recorded_by_id") @db.Uuid
   /// The row this one corrects (one correction each), and the first row of its chain.
-  correctsId   String?         @unique @map("corrects_id") @db.Uuid
-  firstId      String?         @map("first_id") @db.Uuid
+  correctsId    String?         @unique @map("corrects_id") @db.Uuid
+  firstId       String?         @map("first_id") @db.Uuid
   /// Why it was corrected, as the reader sees it.
-  reason       String?         @db.VarChar(240)
-  voidedAt     DateTime?       @map("voided_at") @db.Timestamptz(3)
-  voidedById   String?         @map("voided_by_id") @db.Uuid
-  voidReason   String?         @map("void_reason") @db.VarChar(240)
+  reason        String?         @db.VarChar(240)
+  voidedAt      DateTime?       @map("voided_at") @db.Timestamptz(3)
+  voidedById    String?         @map("voided_by_id") @db.Uuid
+  voidReason    String?         @map("void_reason") @db.VarChar(240)
   /// Paid from cash: whose cash, the receipt's stored photo, and who approved it and when (null: waiting).
-  heldById     String?         @map("held_by_id") @db.Uuid
-  receiptKey   String?         @map("receipt_key") @db.VarChar(160)
-  approvedAt   DateTime?       @map("approved_at") @db.Timestamptz(3)
-  approvedById String?         @map("approved_by_id") @db.Uuid
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  heldById      String?         @map("held_by_id") @db.Uuid
+  receiptKey    String?         @map("receipt_key") @db.VarChar(160)
+  approvedAt    DateTime?       @map("approved_at") @db.Timestamptz(3)
+  approvedById  String?         @map("approved_by_id") @db.Uuid
+  /// A declined cost (voided before approval): when its payer dismissed the notice.
+  declineSeenAt DateTime?       @map("decline_seen_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
   venue        Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
@@ -1860,6 +1863,8 @@ enum HandoverSettled {
   recover
   /// Lost: a General cost paid from the giver's cash (`writeOffId`).
   written_off
+  /// Back with the giver, uncounted: whoever it went to left first. Counted at nothing.
+  returned
 
   @@map("handover_settled")
 }
@@ -1869,34 +1874,40 @@ enum HandoverSettled {
 /// Paid into an account, it is counted as it is recorded. What was short stays the giver's, until the
 /// owner settles it.
 model CashHandover {
-  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId  String           @map("business_id") @db.Uuid
-  fromId      String           @map("from_id") @db.Uuid
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String           @map("business_id") @db.Uuid
+  fromId       String           @map("from_id") @db.Uuid
   /// To a person, or into an account: one of them (CHECK).
-  toId        String?          @map("to_id") @db.Uuid
-  accountId   String?          @map("account_id") @db.Uuid
-  amountTsh   Int              @map("amount_tsh")
+  toId         String?          @map("to_id") @db.Uuid
+  accountId    String?          @map("account_id") @db.Uuid
+  amountTsh    Int              @map("amount_tsh")
   /// What the receiver counted, and when; null while it waits to be counted.
-  gotTsh      Int?             @map("got_tsh")
-  countedAt   DateTime?        @map("counted_at") @db.Timestamptz(3)
+  gotTsh       Int?             @map("got_tsh")
+  countedAt    DateTime?        @map("counted_at") @db.Timestamptz(3)
   /// The business day it was handed over, YYYY-MM-DD.
-  on          DateTime         @db.Date
-  settled     HandoverSettled?
-  settledAt   DateTime?        @map("settled_at") @db.Timestamptz(3)
-  settledById String?          @map("settled_by_id") @db.Uuid
-  writeOffId  String?          @unique @map("write_off_id") @db.Uuid
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  on           DateTime         @db.Date
+  settled      HandoverSettled?
+  settledAt    DateTime?        @map("settled_at") @db.Timestamptz(3)
+  settledById  String?          @map("settled_by_id") @db.Uuid
+  writeOffId   String?          @unique @map("write_off_id") @db.Uuid
+  /// A manager who counted it in the receiver's place, and holds it since; null when the receiver did.
+  countedById  String?          @map("counted_by_id") @db.Uuid
+  /// Returned: when its giver dismissed the notice.
+  returnSeenAt DateTime?        @map("return_seen_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business  Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
   from      Membership    @relation("HandoverFrom", fields: [fromId], references: [id], onDelete: NoAction)
   to        Membership?   @relation("HandoverTo", fields: [toId], references: [id], onDelete: NoAction)
   account   MoneyAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
   settledBy Membership?   @relation("HandoverSettledBy", fields: [settledById], references: [id], onDelete: SetNull)
+  countedBy Membership?   @relation("HandoverCountedBy", fields: [countedById], references: [id], onDelete: NoAction)
   writeOff  Expense?      @relation(fields: [writeOffId], references: [id], onDelete: NoAction)
 
   @@index([businessId, createdAt])
   @@index([fromId])
   @@index([toId])
+  @@index([countedById])
   @@map("cash_handovers")
 }
 

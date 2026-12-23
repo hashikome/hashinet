@@ -178,7 +178,22 @@ export interface CashHolder {
   short: { handoverId: string; shortTsh: number } | null;
   /** The person it is waiting with, when handed out. */
   handedTo: string | null;
+  /** The handover the reader may count in its receiver's place (a manager, not its giver or receiver). */
+  countFor: { handoverId: string; amountTsh: number } | null;
 }
+
+/**
+ * What the reader was told about their cash, until they dismiss it: a cost of theirs declined (`what`,
+ * `who` declined it, and why), or a handover back with them uncounted (`who` left before counting it).
+ * `who` is null once that person's membership is gone.
+ */
+export type CashNotice = {
+  id: string;
+  amountTsh: number;
+  who: string | null;
+  /** ISO time. */
+  at: string;
+} & ({ kind: "declined"; what: string; reason: string } | { kind: "returned" });
 
 /** A handover waiting for the reader to count it. */
 export interface HandoverToCount {
@@ -232,6 +247,8 @@ export interface CashView {
   toCount: HandoverToCount[];
   /** Null when the reader can't approve. */
   toApprove: CostToApprove[] | null;
+  /** The reader's own notices (empty for whoever holds no cash). */
+  notices: CashNotice[];
   /** Null when the reader sees only their own cash. */
   people: CashHolder[] | null;
   /** Today's movements, for those who see people's cash. */

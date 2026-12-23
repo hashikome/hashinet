@@ -8,6 +8,7 @@ import type {
   IssueList,
   MoneyAccountList,
   ReceiptUpload,
+  TeamList,
 } from "@hashinet/types";
 import sharp from "sharp";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
@@ -227,6 +228,15 @@ describe("cash in people's hands", () => {
         amountTsh,
         receiptKey: key ?? (await receipt(c)),
       });
+
+    // A photo over 5 MB is refused before it is read: the phone makes it small first.
+    const huge = await musa.requestWith(
+      "POST",
+      "/api/cash/receipts",
+      new Uint8Array(5 * 1024 * 1024 + 1),
+      { Origin: "http://localhost:3006", "Content-Type": "application/octet-stream" },
+    );
+    expect(huge.status).toBe(413);
 
     // Only what they hold, with a photo they took.
     expect((await pay(musa, 16_000)).status).toBe(400);
@@ -512,5 +522,113 @@ describe("cash in people's hands", () => {
       (i) => i.kind === "cost_to_approve",
     );
     expect(asked?.holder).toBeNull();
+  });
+
+  test("a declined cost leaves the books out, frees its payer's cash, and tells them why", async () => {
+    const { owner, cafe, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    const musa = await person("venue_operator", "musa@example.com", [cafe]);
+    await sell(musa, cafe, 10);
+    expect((await owner.request("PUT", "/api/cash/limit", { pettyLimitTsh: 5000 })).status).toBe(
+      204,
+    );
+    await musa.request("POST", "/api/cash/costs", {
+      what: "Plastic chairs",
+      category: "general",
+      venueId: cafe,
+      amountTsh: 9000,
+      receiptKey: await receipt(musa),
+    });
+    expect((await cashOf(musa)).me).toMatchObject({ waitingCostsTsh: 9000, freeTsh: 6000 });
+    const [waiting] = (await cashOf(daudi)).toApprove ?? [];
+    const decline = (c: Client, reason = "We have chairs in the store") =>
+      c.request("POST", `/api/cash/costs/${waiting?.id}/decline`, { reason });
+    // Not by its payer, and not without why.
+    expect((await decline(musa)).status).toBe(403);
+    expect((await decline(daudi, " ")).status).toBe(400);
+    expect((await decline(daudi)).status).toBe(204);
+    expect((await decline(daudi)).status).toBe(404);
+    expect((await owner.request("POST", `/api/cash/costs/${waiting?.id}/approve`)).status).toBe(
+      404,
+    );
+
+    // Musa's cash is free again; the cost is in no month; nobody is asked about it any more.
+    const mine = await cashOf(musa);
+    expect(mine.me).toMatchObject({ heldTsh: 15_000, waitingCostsTsh: 0, freeTsh: 15_000 });
+    const lines = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines;
+    expect(lines.some((l) => l.what === "Plastic chairs")).toBe(false);
+    expect(await kindsOf(daudi)).not.toContain("cost_to_approve");
+    expect(mine.notices).toEqual([
+      expect.objectContaining({
+        kind: "declined",
+        what: "Plastic chairs",
+        amountTsh: 9000,
+        who: "Daudi Test",
+        reason: "We have chairs in the store",
+      }),
+    ]);
+    // Only Musa dismisses it, once.
+    const dismiss = (c: Client) =>
+      c.request("POST", `/api/cash/notices/declined/${waiting?.id}/dismiss`);
+    expect((await dismiss(daudi)).status).toBe(404);
+    expect((await dismiss(musa)).status).toBe(204);
+    expect((await dismiss(musa)).status).toBe(404);
+    expect((await cashOf(musa)).notices).toEqual([]);
+  });
+
+  test("cash handed to someone who leaves before counting it goes back, unless a manager counts it first", async () => {
+    const { owner, cafe, lodge, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    const asha = await person("venue_manager", "asha@example.com", [lodge]);
+    const joseph = await person("venue_manager", "joseph@example.com", [cafe]);
+    await sell(daudi, cafe, 10);
+    const toJoseph = (amountTsh: number) =>
+      daudi.request("POST", "/api/cash/handovers", {
+        toId: josephId,
+        amountTsh,
+      });
+    const josephId = await idOf("joseph@example.com");
+    expect((await toJoseph(7000)).status).toBe(204);
+    expect((await toJoseph(5000)).status).toBe(204);
+    const [first, second] = (await cashOf(joseph)).toCount;
+
+    // A manager counts the first in Joseph's place, and holds it since; not Daudi, who gave it, nor
+    // Asha, whose venue Joseph doesn't work at.
+    const daudiRow = ((await cashOf(owner)).people ?? []).find((p) => p.name === "Daudi Test");
+    expect(daudiRow?.countFor).toEqual({ handoverId: first?.id ?? "", amountTsh: 7000 });
+    expect(
+      ((await cashOf(daudi)).people ?? []).find((p) => p.name === "Daudi Test")?.countFor,
+    ).toBeNull();
+    const countFor = (c: Client, id: string, gotTsh: number) =>
+      c.request("POST", `/api/cash/handovers/${id}/count-for`, { gotTsh });
+    expect((await countFor(daudi, first?.id ?? "", 7000)).status).toBe(404);
+    expect((await countFor(asha, first?.id ?? "", 7000)).status).toBe(404);
+    expect((await countFor(owner, first?.id ?? "", 7000)).status).toBe(204);
+    expect((await cashOf(owner)).me).toMatchObject({ heldTsh: 7000 });
+
+    // Removing Joseph says what goes back first; then the second, still uncounted, goes back to Daudi.
+    const team = (await owner.request("GET", "/api/team")).body as TeamList;
+    expect(team.members.find((m) => m.membershipId === josephId)?.uncounted).toEqual([
+      { from: "Daudi Test", amountTsh: 5000 },
+    ]);
+    expect((await owner.request("DELETE", `/api/team/${josephId}`)).status).toBe(200);
+    const back = await cashOf(daudi);
+    expect(back.me).toMatchObject({ heldTsh: 8000, handedOutTsh: 0, freeTsh: 8000 });
+    expect(back.notices).toEqual([
+      expect.objectContaining({ kind: "returned", amountTsh: 5000, who: "Joseph Test" }),
+    ]);
+    const held = await t.db.cashHandover.findUniqueOrThrow({ where: { id: second?.id ?? "" } });
+    expect(held).toMatchObject({ gotTsh: 0, settled: "returned" });
+    expect(await kindsOf(owner)).not.toContain("cash_to_count");
+    const moves = (await cashOf(owner)).movements ?? [];
+    expect(moves.map((m) => m.what)).toEqual(
+      expect.arrayContaining([
+        "Handed to Joseph Test, counted by Neema Test for them",
+        "Back from Joseph Test, who left before counting it",
+      ]),
+    );
+    expect(
+      (await daudi.request("POST", `/api/cash/notices/returned/${second?.id}/dismiss`)).status,
+    ).toBe(204);
   });
 });

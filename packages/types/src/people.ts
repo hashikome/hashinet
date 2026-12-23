@@ -150,6 +150,11 @@ export interface TeamMember {
   state: PersonState;
   /** Whether the reader may change their role or remove them (by rank, ADR-0011, 6). */
   manageable: boolean;
+  /**
+   * Cash handed to them and not counted yet, by whom: it goes back to its giver if they are removed
+   * first, unless a manager counts it for them. Only for someone the reader may remove.
+   */
+  uncounted: { from: string; amountTsh: number }[];
 }
 
 /** `DELETE /api/team/:id`: when the person's account is deleted, if this took their last role. */

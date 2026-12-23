@@ -16,6 +16,7 @@ import { Button, CopyText, Field, Head, Panel, Table, useToast } from "@/compone
 import { api, messageOf } from "@/lib/api";
 import { longDate, shortDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
+import { tsh } from "@/lib/money";
 import { ROLE_NAME } from "@/lib/nav";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
@@ -210,6 +211,13 @@ export default function TeamPage() {
             {business ? (me.active.business?.name ?? "the business") : "HashiNet's team"} straight
             away. What they did stays in the audit log.
           </p>
+          {ask.person.uncounted.map((h) => (
+            <p key={`${h.from}-${h.amountTsh}`} className="callout">
+              {tsh(h.amountTsh)} handed to {ask.person.name.split(" ")[0]} isn't counted yet: it
+              goes back to {h.from.split(" ")[0]} unless a manager counts it for{" "}
+              {ask.person.name.split(" ")[0]} first, in Finance › Cash.
+            </p>
+          ))}
           <div className="dialog-actions">
             <Button
               kind="danger"

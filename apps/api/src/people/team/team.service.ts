@@ -15,6 +15,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
+import { returnHandovers } from "../../books/cash/returns.js";
 import type { Principal } from "../../core/access/principal.js";
 import { assignableRoles, outranks } from "../../core/access/rank.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
@@ -100,6 +101,11 @@ export class TeamService {
         include: {
           user: { select: { name: true, email: true, state: true } },
           venues: { select: { venueId: true } },
+          handedTo: {
+            where: { gotTsh: null },
+            select: { amountTsh: true, from: { select: { user: { select: { name: true } } } } },
+            orderBy: { createdAt: "asc" },
+          },
         },
         orderBy: { createdAt: "asc" },
       }),
@@ -108,6 +114,8 @@ export class TeamService {
     return {
       members: members.map((m) => {
         const venues = m.venues.map((v) => v.venueId);
+        const manageable =
+          m.id !== staff.membershipId && outranks(staff.role, m.role) && reaches(staff, venues);
         return {
           membershipId: m.id,
           name: m.user.name,
@@ -117,8 +125,10 @@ export class TeamService {
           joinedAt: m.createdAt.toISOString(),
           lastUsedAt: m.lastUsedAt?.toISOString() ?? null,
           state: m.user.state,
-          manageable:
-            m.id !== staff.membershipId && outranks(staff.role, m.role) && reaches(staff, venues),
+          manageable,
+          uncounted: manageable
+            ? m.handedTo.map((h) => ({ from: h.from.user.name, amountTsh: h.amountTsh }))
+            : [],
         };
       }),
       invitations,
@@ -305,6 +315,8 @@ export class TeamService {
       await tx.session.deleteMany({ where });
       // What they held goes back to the team, so nobody waits on someone who has left.
       await this.issues.releaseAllHeldBy(member.id, staff, tx);
+      // Cash handed to them and not counted goes back to its giver.
+      await returnHandovers(tx, [member.id], staff, this.audit, this.issues);
       await this.audit.record(
         staff,
         {

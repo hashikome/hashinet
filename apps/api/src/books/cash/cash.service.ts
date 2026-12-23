@@ -1,6 +1,7 @@
 import type {
   CashHolder,
   CashMovement,
+  CashNotice,
   CashView,
   CostToApprove,
   HandoverTarget,
@@ -40,6 +41,8 @@ const handOverInput = z.object({
 const countInput = z.object({
   gotTsh: z.number("must be a number").int("must be whole shillings").min(0, "can't be below zero"),
 });
+const declineInput = z.object({ reason: oneLine(240).min(1, "is required") });
+const noticeKind = z.enum(["declined", "returned"]);
 const settleInput = z.object({
   how: z.enum(["recover", "write_off"], "choose recover or write off"),
 });
@@ -142,8 +145,23 @@ export class CashService {
           ? { handoverId: short.id, shortTsh: short.amountTsh - (short.gotTsh ?? 0) }
           : null,
         handedTo: out?.to?.user.name ?? null,
+        countFor:
+          out !== null && out.toId !== null && mayCountFor(id, out.toId)
+            ? { handoverId: out.id, amountTsh: out.amountTsh }
+            : null,
       };
     };
+    // A manager counts a handover in its receiver's place: never their own, given or received, and a
+    // venue manager only for someone at their venues.
+    const mayCountFor = (fromId: string, toId: string) =>
+      allows(staff.role, "cash.count") &&
+      fromId !== staff.membershipId &&
+      toId !== staff.membershipId &&
+      (staff.venueIds === null ||
+        (members
+          .find((m) => m.id === toId)
+          ?.venues.some((v) => staff.venueIds?.includes(v.venueId)) ??
+          false));
     // A venue manager sees the people who work at their venues, and themselves.
     const inView = (m: (typeof members)[number]) =>
       staff.venueIds === null ||
@@ -161,15 +179,17 @@ export class CashService {
         amountTsh: h.amountTsh,
         at: h.createdAt.toISOString(),
       }));
-    const [toApprove, movements, targets] = await Promise.all([
+    const [toApprove, movements, targets, notices] = await Promise.all([
       allows(staff.role, "cash.approve") ? this.toApprove(staff, businessId) : null,
       seesPeople ? this.movements(businessId, members, inViewIds, staff.venueIds, now) : null,
       holdsCash ? this.targets(staff, businessId, members) : [],
+      holdsCash ? this.notices(staff, businessId) : [],
     ]);
     return {
       me: holdsCash ? holder(staff.membershipId) : null,
       toCount,
       toApprove,
+      notices,
       people: peopleIds === null ? null : peopleIds.map(holder),
       movements,
       pettyLimitTsh: business.pettyLimitTsh,
@@ -307,7 +327,10 @@ export class CashService {
           fromId: true,
           amountTsh: true,
           gotTsh: true,
+          settled: true,
+          settledAt: true,
           to: NAME,
+          countedBy: NAME,
           account: { select: { name: true } },
         },
       }),
@@ -334,21 +357,39 @@ export class CashService {
         what: e.what,
         amountTsh: -e.amountTsh,
       })),
-      ...handovers.map((h) => ({
-        at: h.createdAt.toISOString(),
-        who: nameOf(h.fromId),
-        kind: h.account ? ("banked" as const) : ("handover" as const),
-        what: h.account
-          ? `Paid into ${h.account.name}`
-          : `Handed to ${h.to?.user.name ?? ""}${
-              h.gotTsh === null
-                ? ", not counted yet"
-                : h.gotTsh < h.amountTsh
-                  ? `, ${tsh(h.amountTsh - h.gotTsh)} short`
-                  : ""
-            }`,
-        amountTsh: -h.amountTsh,
-      })),
+      ...handovers.flatMap((h): CashMovement[] => {
+        const to = h.to?.user.name ?? "";
+        const given: CashMovement = {
+          at: h.createdAt.toISOString(),
+          who: nameOf(h.fromId),
+          kind: h.account ? "banked" : "handover",
+          what: h.account
+            ? `Paid into ${h.account.name}`
+            : `Handed to ${to}${
+                h.settled === "returned"
+                  ? ""
+                  : h.gotTsh === null
+                    ? ", not counted yet"
+                    : `${h.countedBy ? `, counted by ${h.countedBy.user.name} for them` : ""}${
+                        h.gotTsh < h.amountTsh ? `, ${tsh(h.amountTsh - h.gotTsh)} short` : ""
+                      }`
+              }`,
+          amountTsh: -h.amountTsh,
+        };
+        // Back with its giver: whoever it went to left before counting it.
+        return h.settled === "returned" && h.settledAt !== null
+          ? [
+              given,
+              {
+                at: h.settledAt.toISOString(),
+                who: nameOf(h.fromId),
+                kind: "handover",
+                what: `Back from ${to}, who left before counting it`,
+                amountTsh: h.amountTsh,
+              },
+            ]
+          : [given];
+      }),
     ];
     return moves.sort((a, b) => b.at.localeCompare(a.at));
   }
@@ -437,13 +478,42 @@ export class CashService {
 
   /** The receiver confirms what they counted; less than was handed leaves the rest with the giver. */
   async count(staff: Principal, id: string, body: unknown): Promise<void> {
+    await this.counted(staff, id, body, false);
+  }
+
+  /**
+   * A manager counts a handover in its receiver's place (the receiver is leaving, or away), and holds it
+   * since; never their own, given or received. A venue manager, for someone at their venues.
+   */
+  async countFor(staff: Principal, id: string, body: unknown): Promise<void> {
+    await this.counted(staff, id, body, true);
+  }
+
+  private async counted(
+    staff: Principal,
+    id: string,
+    body: unknown,
+    inPlace: boolean,
+  ): Promise<void> {
     const input = parseInput(countInput, body);
     const businessId = businessOf(staff);
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessId);
       const h = await tx.cashHandover.findFirst({
-        where: { id, businessId, toId: staff.membershipId, gotTsh: null },
-        select: { id: true, amountTsh: true, from: NAME },
+        where: inPlace
+          ? {
+              id,
+              businessId,
+              gotTsh: null,
+              fromId: { not: staff.membershipId },
+              toId: { not: staff.membershipId },
+              to:
+                staff.venueIds === null
+                  ? {}
+                  : { venues: { some: { venueId: { in: staff.venueIds } } } },
+            }
+          : { id, businessId, toId: staff.membershipId, gotTsh: null },
+        select: { id: true, amountTsh: true, from: NAME, to: NAME },
       });
       if (!h) throw noHandover();
       if (input.gotTsh > h.amountTsh) {
@@ -453,7 +523,11 @@ export class CashService {
       }
       await tx.cashHandover.update({
         where: { id: h.id },
-        data: { gotTsh: input.gotTsh, countedAt: new Date() },
+        data: {
+          gotTsh: input.gotTsh,
+          countedAt: new Date(),
+          countedById: inPlace ? staff.membershipId : null,
+        },
       });
       const workspace = { scope: "business" as const, businessId };
       await this.issues.resolve(workspace, `handover:${h.id}`, { reason: "counted" }, tx);
@@ -480,7 +554,10 @@ export class CashService {
           target: { type: "cash_handover", id: h.id },
           change: {
             before: { amountTsh: h.amountTsh },
-            after: { gotTsh: input.gotTsh },
+            after: {
+              gotTsh: input.gotTsh,
+              ...(inPlace ? { countedFor: h.to?.user.name ?? "" } : {}),
+            },
           },
         },
         tx,
@@ -732,6 +809,148 @@ export class CashService {
    * A cost's receipt photo: for whoever keeps the books at its venue, whoever approves there, and the
    * person whose cash paid it. Null when there is none to show.
    */
+  /**
+   * Declines a cost waiting at the reader's venues, with why: it never enters the books, its payer's cash
+   * is free again, and they see why (`notices`). Whoever may approve it may decline it.
+   */
+  async decline(staff: Principal, id: string, body: unknown): Promise<void> {
+    const { reason } = parseInput(declineInput, body);
+    const businessId = businessOf(staff);
+    await this.db.$transaction(async (tx) => {
+      await lockBusiness(tx, businessId);
+      const cost = await tx.expense.findFirst({
+        where: {
+          id,
+          businessId,
+          paid: "cash",
+          approvedAt: null,
+          voidedAt: null,
+          correctedBy: null,
+        },
+        select: { id: true, venueId: true, heldById: true, amountTsh: true, what: true },
+      });
+      if (!cost || !reaches(staff, cost.venueId) || cost.heldById === null) throw noCost();
+      if (cost.heldById === staff.membershipId && staff.role !== "owner") {
+        throw conflict("Someone else decides on a cost from your own cash.");
+      }
+      await tx.expense.update({
+        where: { id: cost.id },
+        data: { voidedAt: new Date(), voidedById: staff.membershipId, voidReason: reason },
+      });
+      await this.issues.resolve(
+        { scope: "business", businessId },
+        `approve:${cost.id}`,
+        { reason: "declined" },
+        tx,
+      );
+      await this.audit.record(
+        staff,
+        {
+          action: "expense.decline",
+          businessId,
+          venueId: cost.venueId,
+          target: { type: "expense", id: cost.id },
+          change: { before: {}, after: { what: cost.what, amountTsh: cost.amountTsh, reason } },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** What the reader was told about their cash and hasn't dismissed: a cost declined, a handover back. */
+  private async notices(staff: Principal, businessId: string): Promise<CashNotice[]> {
+    const [declined, returned] = await Promise.all([
+      this.db.expense.findMany({
+        where: {
+          businessId,
+          heldById: staff.membershipId,
+          paid: "cash",
+          approvedAt: null,
+          voidedAt: { not: null },
+          declineSeenAt: null,
+          correctedBy: null,
+        },
+        select: {
+          id: true,
+          what: true,
+          amountTsh: true,
+          voidedAt: true,
+          voidReason: true,
+          voidedBy: NAME,
+        },
+      }),
+      this.db.cashHandover.findMany({
+        where: { businessId, fromId: staff.membershipId, settled: "returned", returnSeenAt: null },
+        select: { id: true, amountTsh: true, settledAt: true, to: NAME },
+      }),
+    ]);
+    return [
+      // A void's time and reason, and a settlement's time, are set together (the tables' checks).
+      ...declined.flatMap((e): CashNotice[] =>
+        e.voidedAt === null || e.voidReason === null
+          ? []
+          : [
+              {
+                kind: "declined",
+                id: e.id,
+                amountTsh: e.amountTsh,
+                what: e.what,
+                // Null once whoever declined it has left and their membership is gone.
+                who: e.voidedBy?.user.name ?? null,
+                reason: e.voidReason,
+                at: e.voidedAt.toISOString(),
+              },
+            ],
+      ),
+      ...returned.flatMap((h): CashNotice[] =>
+        h.settledAt === null
+          ? []
+          : [
+              {
+                kind: "returned",
+                id: h.id,
+                amountTsh: h.amountTsh,
+                who: h.to?.user.name ?? null,
+                at: h.settledAt.toISOString(),
+              },
+            ],
+      ),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  /** The reader dismisses one of their notices. */
+  async dismiss(staff: Principal, kind: string, id: string): Promise<void> {
+    const k = parseInput(noticeKind, kind);
+    const businessId = businessOf(staff);
+    const now = new Date();
+    const { count } =
+      k === "declined"
+        ? await this.db.expense.updateMany({
+            where: {
+              id,
+              businessId,
+              heldById: staff.membershipId,
+              approvedAt: null,
+              voidedAt: { not: null },
+              declineSeenAt: null,
+            },
+            data: { declineSeenAt: now },
+          })
+        : await this.db.cashHandover.updateMany({
+            where: {
+              id,
+              businessId,
+              fromId: staff.membershipId,
+              settled: "returned",
+              returnSeenAt: null,
+            },
+            data: { returnSeenAt: now },
+          });
+    if (count === 0) {
+      throw new NotFoundException(apiError("NOT_FOUND", "There is no such notice."));
+    }
+  }
+
   async receipt(staff: Principal, id: string): Promise<Uint8Array> {
     const businessId = businessOf(staff);
     const cost = await this.db.expense.findFirst({

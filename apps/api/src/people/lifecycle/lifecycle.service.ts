@@ -7,9 +7,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
+import { returnHandovers } from "../../books/cash/returns.js";
 import type { Principal } from "../../core/access/principal.js";
 import type { SignedInPerson } from "../../core/access/principal-from-session.js";
-import { AuditLog } from "../../core/audit/audit-log.js";
+import { type AuditActor, AuditLog } from "../../core/audit/audit-log.js";
 import { requireConfirmed } from "../../core/auth/confirmed.js";
 import {
   SIGN_IN_SERVICE,
@@ -99,6 +100,8 @@ export class LifecycleService {
       );
       // What they held goes back to the team, so nobody waits on someone who has left.
       await this.issues.releaseAllHeldByPerson(principal.userId, principal, tx);
+      // Cash handed to them and not counted goes back to its giver: nobody counts it once they've gone.
+      await this.returnHandovers(tx, principal.userId, principal);
       return this.endSessions(tx, principal.userId);
     });
     await this.endServiceSessions(visitor, ended);
@@ -222,6 +225,7 @@ export class LifecycleService {
       // What they sent and nobody has accepted goes with them; Reactivate doesn't bring it back.
       const withdrawn = await withdrawInvitations(tx, { invitedBy: { userId: user.id } });
       await this.issues.releaseAllHeldByPerson(user.id, staff, tx);
+      await this.returnHandovers(tx, user.id, staff);
       return { sessions: await this.endSessions(tx, user.id), withdrawn };
     });
     await this.endServiceSessions(visitor, ended.sessions);
@@ -260,6 +264,18 @@ export class LifecycleService {
         tx,
       );
     });
+  }
+
+  /** Cash handed to this person, in every business, and not counted goes back to its givers. */
+  private async returnHandovers(tx: Tx, userId: string, actor: AuditActor): Promise<void> {
+    const memberships = await tx.membership.findMany({ where: { userId }, select: { id: true } });
+    await returnHandovers(
+      tx,
+      memberships.map((m) => m.id),
+      actor,
+      this.audit,
+      this.issues,
+    );
   }
 
   private async endSessions(tx: Tx, userId: string): Promise<string[]> {

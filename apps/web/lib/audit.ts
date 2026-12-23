@@ -88,6 +88,8 @@ const ACTION_NAME: Record<AuditAction, string> = {
   "expense.pay": "Paid a bill",
   "expense.cash": "Paid a cost from cash held",
   "expense.approve": "Approved a cost",
+  "expense.decline": "Declined a cost",
+  "cash.return": "Gave cash back to its giver, uncounted",
   "cash.hand_over": "Handed over cash",
   "cash.count": "Confirmed a cash handover",
   "cash.settle": "Settled a short handover",

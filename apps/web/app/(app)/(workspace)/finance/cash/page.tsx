@@ -1,13 +1,20 @@
 "use client";
 
-import type { CashHolder, CashView, HandoverToCount, Loan, MoneyView } from "@hashinet/types";
+import type {
+  CashHolder,
+  CashView,
+  CostToApprove,
+  HandoverToCount,
+  Loan,
+  MoneyView,
+} from "@hashinet/types";
 import { CATEGORY_NAME } from "@hashinet/types";
 import Link from "next/link";
 import { useState } from "react";
-import { CountCash, HandOver } from "@/components/books/cash-dialogs";
+import { CountCash, DeclineCost, HandOver } from "@/components/books/cash-dialogs";
 import { amt, CashFlow } from "@/components/books/cash-flow";
 import { MoveBetween, MoveMoney } from "@/components/books/money-dialogs";
-import { Button, Figs, Head, Panel, Table, useToast } from "@/components/ui/ui";
+import { Attention, Button, Figs, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { calendarDay, clock, monthName, shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -18,7 +25,8 @@ import { firstName } from "@/lib/words";
 
 type Open =
   | { kind: "hand" }
-  | { kind: "count"; handover: HandoverToCount }
+  | { kind: "count"; handover: HandoverToCount; forName: string | null }
+  | { kind: "decline"; cost: CostToApprove }
   | { kind: "move"; direction: "in" | "out"; repaying: Loan | null }
   | { kind: "transfer" }
   | null;
@@ -131,9 +139,31 @@ export default function CashPage() {
             key="count"
             className="link"
             type="button"
-            onClick={() => setOpen({ kind: "count", handover: counting })}
+            onClick={() => setOpen({ kind: "count", handover: counting, forName: null })}
           >
             Count it
+          </button>
+        ) : p.countFor && p.handedTo ? (
+          <button
+            key="count"
+            className="link"
+            type="button"
+            onClick={() =>
+              p.countFor &&
+              setOpen({
+                kind: "count",
+                forName: p.handedTo,
+                handover: {
+                  id: p.countFor.handoverId,
+                  fromId: p.membershipId,
+                  from: p.name,
+                  amountTsh: p.countFor.amountTsh,
+                  at: "",
+                },
+              })
+            }
+          >
+            Count it for {firstName(p.handedTo)}
           </button>
         ) : null,
       ];
@@ -196,6 +226,34 @@ export default function CashPage() {
   return (
     <>
       {head}
+      {data.notices.map((n) => (
+        <Attention
+          key={n.id}
+          title={
+            n.kind === "declined"
+              ? `${n.who === null ? "Your" : `${firstName(n.who)} declined your`} ${tsh(n.amountTsh)} cost${n.who === null ? " was declined" : ""}`
+              : `${tsh(n.amountTsh)} came back to you`
+          }
+          action={
+            <Button
+              busy={acting === n.id}
+              onClick={() =>
+                act(
+                  n.id,
+                  () => api.post(`/api/cash/notices/${n.kind}/${n.id}/dismiss`),
+                  "Dismissed.",
+                )
+              }
+            >
+              Dismiss
+            </Button>
+          }
+        >
+          {n.kind === "declined"
+            ? `${n.what}: ${n.reason}. It isn't in the books, and the ${tsh(n.amountTsh)} is yours to hand over again.`
+            : `${n.who ?? "Whoever you handed it to"} left before counting it. It's yours to hand over again.`}
+        </Attention>
+      ))}
       {money ? (
         <Figs
           items={[
@@ -256,7 +314,7 @@ export default function CashPage() {
                 <Button
                   key="c"
                   kind="primary"
-                  onClick={() => setOpen({ kind: "count", handover: h })}
+                  onClick={() => setOpen({ kind: "count", handover: h, forName: null })}
                 >
                   Count it
                 </Button>,
@@ -292,20 +350,22 @@ export default function CashPage() {
                   </div>
                 </div>,
                 tsh(e.amountTsh),
-                <Button
-                  key="a"
-                  kind="primary"
-                  busy={acting === e.id}
-                  onClick={() =>
-                    act(
-                      e.id,
-                      () => api.post(`/api/cash/costs/${e.id}/approve`),
-                      `Approved: ${firstName(e.from)} pays ${tsh(e.amountTsh)} from their cash.`,
-                    )
-                  }
-                >
-                  Approve
-                </Button>,
+                <span key="a" className="actions row-actions">
+                  <Button onClick={() => setOpen({ kind: "decline", cost: e })}>Decline</Button>
+                  <Button
+                    kind="primary"
+                    busy={acting === e.id}
+                    onClick={() =>
+                      act(
+                        e.id,
+                        () => api.post(`/api/cash/costs/${e.id}/approve`),
+                        `Approved: ${firstName(e.from)} pays ${tsh(e.amountTsh)} from their cash.`,
+                      )
+                    }
+                  >
+                    Approve
+                  </Button>
+                </span>,
               ],
             }))}
           />
@@ -485,7 +545,15 @@ export default function CashPage() {
         <MoveBetween accounts={money.accounts} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
       {open?.kind === "count" ? (
-        <CountCash handover={open.handover} onClose={() => setOpen(null)} onDone={done} />
+        <CountCash
+          handover={open.handover}
+          forName={open.forName}
+          onClose={() => setOpen(null)}
+          onDone={done}
+        />
+      ) : null}
+      {open?.kind === "decline" ? (
+        <DeclineCost cost={open.cost} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
     </>
   );

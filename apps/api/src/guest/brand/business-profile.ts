@@ -15,6 +15,7 @@ import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import { MAX_UPLOAD_BYTES } from "../../core/files/images.js";
 import { readUpload } from "../../core/files/upload.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine, parseInput } from "../../core/http/validation.js";
@@ -137,7 +138,7 @@ export class BusinessProfileController {
     @CurrentPrincipal() staff: Principal,
     @Req() request: Request,
   ): Promise<BusinessProfile> {
-    return this.profiles.putLogo(staff, await readUpload(request));
+    return this.profiles.putLogo(staff, await readUpload(request, MAX_UPLOAD_BYTES));
   }
 
   @Delete("logo")

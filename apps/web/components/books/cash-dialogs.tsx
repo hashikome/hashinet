@@ -2,6 +2,7 @@
 
 import type {
   CashHolder,
+  CostToApprove,
   ExpenseCategory,
   HandoverTarget,
   HandoverToCount,
@@ -136,10 +137,13 @@ export function HandOver({
 /** Count it (prototype `countDialog`): what arrived moves to the receiver; a short stays the giver's. */
 export function CountCash({
   handover,
+  forName = null,
   onClose,
   onDone,
 }: {
   handover: HandoverToCount;
+  /** Counted in this person's place, by a manager who holds it since. */
+  forName?: string | null;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -149,11 +153,14 @@ export function CountCash({
     <Dialog label="Count the cash" onClose={onClose}>
       <DialogClose onClose={onClose} />
       <h2>
-        {handover.from} handed you {tsh(handover.amountTsh)}
+        {handover.from} handed {forName === null ? "you" : firstName(forName)}{" "}
+        {tsh(handover.amountTsh)}
       </h2>
       <p className="muted">
-        Count it, then enter what you counted. If it is less, the shortfall goes to the owner to
-        look into.
+        {forName === null
+          ? "Count it, then enter what you counted."
+          : `Count it in ${firstName(forName)}'s place, then enter what you counted: you hold it once it's counted.`}{" "}
+        If it is less, the shortfall goes to the owner to look into.
       </p>
       <form
         className="form"
@@ -176,7 +183,11 @@ export function CountCash({
             return;
           const short = handover.amountTsh - gotTsh;
           const sent = await run(
-            () => api.post(`/api/cash/handovers/${handover.id}/count`, { gotTsh }),
+            () =>
+              api.post(
+                `/api/cash/handovers/${handover.id}/${forName === null ? "count" : "count-for"}`,
+                { gotTsh },
+              ),
             short > 0
               ? `${tsh(gotTsh)} received, ${tsh(short)} short; the owner looks into the difference.`
               : `${tsh(gotTsh)} received. It's yours now.`,
@@ -206,6 +217,66 @@ export function CountCash({
             Confirm
           </Button>
           <Button onClick={onClose}>Cancel</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Decline a cost waiting for approval (prototype `declineDialog`): with why, which its payer sees; it
+ * stays out of the books and their cash is free again.
+ */
+export function DeclineCost({
+  cost,
+  onClose,
+  onDone,
+}: {
+  cost: CostToApprove;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { busy, errors, missing, check, clear, run } = useSubmit();
+  const [reason, setReason] = useState("");
+  return (
+    <Dialog label="Decline" onClose={onClose} alert>
+      <DialogClose onClose={onClose} />
+      <h2>Decline {cost.what}</h2>
+      <p className="muted">
+        {cost.from} asked to pay {tsh(cost.amountTsh)} from their cash. It stays out of the books,
+        the cash is theirs to hand over again, and they see why.
+      </p>
+      <form
+        className="form"
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!check([["dw", reason.trim() ? null : "Say why."]])) return;
+          const sent = await run(
+            () => api.post(`/api/cash/costs/${cost.id}/decline`, { reason }),
+            `Declined: ${firstName(cost.from)} sees why.`,
+          );
+          if (sent) onDone();
+        }}
+      >
+        <Field label="Why" id="dw" error={missing.dw ?? said("The reason", errors.reason)}>
+          <input
+            id="dw"
+            className="input"
+            value={reason}
+            onChange={(e) => {
+              clear("dw");
+              setReason(e.target.value);
+            }}
+          />
+        </Field>
+        <div className="dialog-actions">
+          <Button kind="danger" type="submit" busy={busy}>
+            Decline
+          </Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
         </div>
       </form>
     </Dialog>

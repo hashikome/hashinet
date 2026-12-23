@@ -18,7 +18,8 @@ export const freeOf = (h: Held) => h.heldTsh - h.handedOutTsh - h.waitingCostsTs
 
 /**
  * The cash each member of a business holds, across days (business-money.md §3, business-books.md):
- * the cash sales they recorded and the handovers they received, as counted, less their cash refunds,
+ * the cash sales they recorded and the handovers they received, as counted (by whoever counted one in
+ * its receiver's place, who holds it since), less their cash refunds,
  * the handovers they gave, as counted, and the costs paid from their cash once approved. What a count
  * found short stays with the giver. Sales are `Decimal` with no cents, so they are read as whole
  * shillings here, once. Only members with something to show are returned.
@@ -37,7 +38,7 @@ export async function cashHeld(db: Db, businessId: string): Promise<Map<string, 
       JOIN memberships m ON m.id = r.refunded_by_id
       WHERE m.business_id = ${businessId}::uuid AND r.method = 'cash'
       UNION ALL
-      SELECT h.to_id, h.got_tsh FROM cash_handovers h
+      SELECT COALESCE(h.counted_by_id, h.to_id), h.got_tsh FROM cash_handovers h
       WHERE h.business_id = ${businessId}::uuid AND h.to_id IS NOT NULL AND h.got_tsh IS NOT NULL
       UNION ALL
       SELECT h.from_id, -h.got_tsh FROM cash_handovers h

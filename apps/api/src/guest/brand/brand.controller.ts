@@ -3,6 +3,7 @@ import { Body, Controller, Delete, Get, Param, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { Can, CurrentPrincipal } from "../../core/access/access.guard.js";
 import type { Principal } from "../../core/access/principal.js";
+import { MAX_UPLOAD_BYTES } from "../../core/files/images.js";
 import { readUpload } from "../../core/files/upload.js";
 import { idParam } from "../../core/http/id-param.js";
 import { parseInput } from "../../core/http/validation.js";
@@ -79,7 +80,7 @@ export class VenuePortalController {
   ): Promise<PortalEditor> {
     // Scope first: an upload to a venue out of reach is refused before it is read.
     await this.brand.ofVenue(staff, id);
-    return this.brand.putLogo(staff, id, await readUpload(request));
+    return this.brand.putLogo(staff, id, await readUpload(request, MAX_UPLOAD_BYTES));
   }
 
   @Delete("logo")

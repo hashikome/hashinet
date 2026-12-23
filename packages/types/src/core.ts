@@ -64,6 +64,8 @@ export const AUDIT_ACTIONS = [
   "expense.pay",
   "expense.cash",
   "expense.approve",
+  "expense.decline",
+  "cash.return",
   "cash.hand_over",
   "cash.count",
   "cash.settle",

@@ -7,6 +7,8 @@ import { apiError } from "../../core/http/error-envelope.js";
 
 /** Every receipt is under this prefix, a business's under its id: nothing else in the store matches. */
 const PREFIX = "receipts/";
+/** A receipt photo is made small on the phone first (about 1600 px), so this is ample. */
+export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const MADE_HERE = new RegExp(`^${PREFIX}${UUID}/${UUID}-[0-9a-f]{16}\\.webp$`);
 /** How old an unreferenced photo must be before the sweep removes it: its cost may not be saved yet. */
