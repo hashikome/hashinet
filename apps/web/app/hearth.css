@@ -675,6 +675,88 @@ td:last-child {
   display: inline-block;
   padding-left: 16px;
 }
+/* A statement's subtotals bold, a group's heading muted above its lines. */
+.stmt-total {
+  font-weight: 600;
+}
+.stmt-head {
+  font-weight: 600;
+  color: var(--muted-fg);
+}
+/* The Financial report's tabs sit under its title; its month picker at the head's right. */
+.fin-tabs {
+  margin: 0 0 16px;
+}
+.inline-filter select {
+  min-width: 220px;
+}
+/* A row of Needs attention: its pill, then what it says. */
+.att-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+/* Profit or loss by month as columns on one baseline: a loss in the destructive colour, the month to
+   date lighter, the chosen month's label bold. */
+.pl-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+  padding-top: 8px;
+}
+.pl-col {
+  display: grid;
+  grid-template-rows: auto 140px auto;
+  gap: 6px;
+  text-align: center;
+  font-size: 12.5px;
+}
+.pl-val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pl-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--border);
+}
+.pl-bar {
+  width: min(56px, 70%);
+  background: var(--chart);
+  border-radius: 3px 3px 0 0;
+}
+.pl-bar.neg {
+  background: var(--destructive);
+}
+.pl-bar.so-far {
+  opacity: 0.55;
+}
+.pl-month {
+  color: var(--muted-fg);
+}
+.pl-col.on .pl-month {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.pl-val .short {
+  display: none;
+}
+@media (max-width: 760px) {
+  .pl-col {
+    grid-template-rows: auto 96px auto;
+    font-size: 11px;
+  }
+  .pl-val .full {
+    display: none;
+  }
+  .pl-val .short {
+    display: inline;
+  }
+}
 .mono {
   font-family: var(--font-mono);
   font-size: 13px;
@@ -2484,12 +2566,18 @@ pre.csv {
   margin-top: 2px;
   max-width: 60ch;
 }
+/* Page tabs never wrap on a phone: they scroll sideways. */
 .tabs {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--border);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .tabs a {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   padding: 8px 12px;
@@ -3868,14 +3956,15 @@ td.act {
 .panel.split .form {
   max-width: none;
 }
-.pair {
+/* Two fields side by side; a two-column table is `table.stack.pair`, never this. */
+.pair:not(table) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 16px;
   align-items: start;
 }
-.pair[hidden],
-.pair:not(:has(> :not([hidden]))) {
+.pair:not(table)[hidden],
+.pair:not(table):not(:has(> :not([hidden]))) {
   display: none;
 }
 .type-cards {
@@ -3891,7 +3980,7 @@ td.act {
   .panel.split {
     grid-template-columns: minmax(0, 1fr);
   }
-  .pair {
+  .pair:not(table) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

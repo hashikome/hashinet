@@ -1,19 +1,5 @@
-import type { CostCategory, CostGroup, ExpenseLine, ExpenseStatus } from "@hashinet/types";
+import type { CostGroup, ExpenseLine, ExpenseStatus } from "@hashinet/types";
 import type { PillKind } from "@/components/ui/ui";
-
-/** The categories as the books name them (business-money.md, 5). */
-export const CATEGORY_NAME: Record<CostCategory, string> = {
-  labour: "Labour",
-  utilities: "Utilities",
-  internet: "Internet",
-  rent: "Rent",
-  transport: "Transport",
-  general: "General",
-  loan_interest: "Loan interest",
-  buildings_equipment: "Buildings and equipment",
-  hashinet_fees: "HashiNet fees",
-  sms_credits: "SMS credits",
-};
 
 export const GROUP_NAME: Record<CostGroup, string> = {
   direct: "Direct costs",

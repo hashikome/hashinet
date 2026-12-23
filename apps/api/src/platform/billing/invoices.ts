@@ -1,23 +1,20 @@
-import type { FeeTerms, OnboardingLineKind } from "@hashinet/types";
+import type { OnboardingLineKind } from "@hashinet/types";
 import { Injectable } from "@nestjs/common";
-import { REVENUE_EVENTS } from "../../analytics/revenue-events.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import {
   addDays,
   businessDayOf,
   businessDayStart,
   dateOf,
-  monthOf,
   nextMonth,
 } from "../../core/time/business-day.js";
 import { type InvoiceKind, Prisma } from "../../generated/prisma/client.js";
-import { passedSetup } from "../../network/routers/router-journey.js";
 import { BillReminders } from "./bill-reminders.js";
 import { businessFeeTerms } from "./billing-settings.js";
 import { lockBusiness } from "./business-lock.js";
-import { type Span, servedShare, venueFee } from "./fee.js";
 import { invoiceEmail, voidEmail } from "./invoice-emails.js";
 import { INVOICE_INCLUDE, type InvoiceRow, invoiceRecord } from "./invoice-record.js";
+import { feeVenues, monthNetSales, venueFeeLine } from "./month-fees.js";
 import { OwnerMail } from "./owner-mail.js";
 
 /**
@@ -82,35 +79,10 @@ export class Invoices {
       invoices: { none: { period: month } },
       OR: [{ status: "active" }, { closedAt: { gte: from } }],
     } satisfies Prisma.BusinessWhereInput;
-    const sales = await this.db.$queryRaw<{ venue_id: string; net: string }[]>`
-      WITH ${REVENUE_EVENTS}
-      SELECT venue_id, COALESCE(SUM(amount), 0)::numeric(14,2)::text AS net
-      FROM revenue_events
-      WHERE occurred_at >= ${from} AND occurred_at < ${to} AND venue_id IS NOT NULL
-      GROUP BY venue_id`;
-    const netOf = new Map(sales.map((s) => [s.venue_id, Math.round(Number(s.net))]));
+    const netOf = await monthNetSales(this.db, from, to, null);
     const businesses = await this.db.business.findMany({
       where: pending,
-      include: {
-        venues: {
-          orderBy: { name: "asc" },
-          include: {
-            onboarding: { select: { completedAt: true } },
-            routers: {
-              select: {
-                lastSetup: true,
-                outages: {
-                  where: {
-                    startedAt: { lt: to },
-                    OR: [{ endedAt: null }, { endedAt: { gt: from } }],
-                  },
-                  select: { startedAt: true, endedAt: true },
-                },
-              },
-            },
-          },
-        },
-      },
+      include: { venues: feeVenues(from, to) },
     });
 
     let issued = 0;
@@ -119,7 +91,7 @@ export class Invoices {
       const lines = business.venues.flatMap((venue) => {
         // A closed business or a venue out of service owes its fee on what it sold, no minimum.
         const serving = business.status === "active" && venue.status === "active";
-        const line = this.venueLine(venue, netOf.get(venue.id) ?? 0, terms, {
+        const line = venueFeeLine(venue, netOf.get(venue.id) ?? 0, terms, {
           period,
           from,
           to,
@@ -150,53 +122,6 @@ export class Invoices {
     // The owners' bill issues, in one pass once every invoice is out.
     if (issued > 0) await this.reminders.syncBillIssues(null, now);
     return issued;
-  }
-
-  /** A venue's line on a month's invoice, or none when it owes nothing that month. */
-  private venueLine(
-    venue: {
-      id: string;
-      name: string;
-      onboarding: { completedAt: Date | null } | null;
-      routers: { lastSetup: unknown; outages: { startedAt: Date; endedAt: Date | null }[] }[];
-    },
-    netSalesTsh: number,
-    terms: FeeTerms,
-    {
-      period,
-      from,
-      to,
-      now,
-      serving,
-    }: { period: string; from: Date; to: Date; now: Date; serving: boolean },
-  ) {
-    const setUp = venue.routers.filter((r) => passedSetup(r.lastSetup));
-    const completed = venue.onboarding?.completedAt ?? null;
-    // The minimum counts from the first full month after the venue's setup, while a router serves.
-    const minimumApplies =
-      serving &&
-      completed !== null &&
-      setUp.length > 0 &&
-      period >= nextMonth(monthOf(businessDayOf(completed)));
-    const share = minimumApplies
-      ? servedShare(
-          from,
-          to,
-          setUp.map((r): Span[] => r.outages.map((o) => ({ start: o.startedAt, end: o.endedAt }))),
-          now,
-        )
-      : null;
-    const { feeTsh, minimumTsh } = venueFee({ netSalesTsh, servedShare: share }, terms);
-    if (feeTsh <= 0) return null;
-    return {
-      venueId: venue.id,
-      label: venue.name,
-      onboardingKind: null,
-      netSalesTsh,
-      servedBp: share === null ? null : Math.round(share * 10_000),
-      minimumTsh,
-      amountTsh: feeTsh,
-    };
   }
 
   /**

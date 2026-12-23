@@ -355,6 +355,10 @@ describe("Cash and loans", () => {
       paid: "business",
       accountId: bank,
     });
+    // The account's page shows the difference as it stands: what is left to explain.
+    const page = (await owner.request("GET", `/api/money/accounts/${bank}`))
+      .body as MoneyAccountPage;
+    expect(page.checks.find((c) => c.id === first.id)?.differenceTsh).toBe(-2500);
     expect(
       (await owner.request("POST", `/api/money/checks/${first.id}/cause`, { cause: "charge" }))
         .status,

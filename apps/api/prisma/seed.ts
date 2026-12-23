@@ -519,6 +519,20 @@ await seedHistory(
     [cafe.id]: await memberOf("musa@example.com"),
     [rock.id]: await memberOf("grace@example.com"),
   });
+  // The oldest two months of the history are closed, as an owner who keeps the books would have.
+  const owner = await memberOf("neema@example.com");
+  const monthStart = (back: number) => {
+    const d = new Date();
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1));
+  };
+  await db.monthClose.createMany({
+    data: [4, 3].map((back) => ({
+      businessId: neema.id,
+      month: monthStart(back),
+      closedById: owner,
+    })),
+    skipDuplicates: true,
+  });
 }
 
 await business(

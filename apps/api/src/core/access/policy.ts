@@ -102,6 +102,10 @@ const POLICY = {
   "money_account.move": ["owner"],
   "money_account.transfer": ["owner", "accountant"],
   "money_account.check": ["owner", "accountant"],
+  // Closing a month keeps its figures as they were (business-books.md, B5): the owner or the
+  // accountant closes one; only the owner reopens it.
+  "month.close": ["owner", "accountant"],
+  "month.reopen": ["owner"],
   "customer.read": BUSINESS_MANAGERS,
   "analytics.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS, "accountant"],
   // Sales across businesses and HashiNet's fees: the platform's admins and managers, as Fees and

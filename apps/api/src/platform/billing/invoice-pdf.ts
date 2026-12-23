@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import type {
   BillingSettingsRecord,
   CreditNoteRecord,
@@ -8,27 +6,17 @@ import type {
   InvoiceResponse,
   InvoiceState,
 } from "@hashinet/types";
-import PDFDocument from "pdfkit";
+import { a4, INK, LINE, MUTED, mark } from "../../core/pdf/document.js";
 import { businessDayOf, longDay } from "../../core/time/business-day.js";
 import { invoiceSubject, tsh } from "./invoice-emails.js";
 
 /**
  * An invoice or a credit note as a PDF (prototype `invoice.html`, approved 26 November 2026): one A4
- * page, black on white, in Figtree, embedded, never a system font. An invoice: what was charged,
+ * page. An invoice: what was charged,
  * what came in and was credited, what is left, and how to pay while anything is due. A credit note:
  * what it takes off which invoice, and why. The words are the API's here, as an email's are.
  */
 
-const require = createRequire(import.meta.url);
-// WOFF, not WOFF2: the PDF library's font subsetting breaks on WOFF2's composite glyphs (é).
-const font = (weight: number) =>
-  readFileSync(require.resolve(`@fontsource/figtree/files/figtree-latin-${weight}-normal.woff`));
-const FONTS = { regular: font(400), medium: font(500), semibold: font(600), bold: font(700) };
-
-const INK = "#0d1b2a";
-const MUTED = "#5b6b7c";
-const LINE = "#d7dde4";
-const EMBER = "#f59e2a";
 const STATE: Record<InvoiceState, [string, string]> = {
   due: ["Due", "#8a5a00"],
   part_paid: ["Part paid", "#8a5a00"],
@@ -73,17 +61,10 @@ export function invoicePdf(
   note: CreditNoteRecord | null = null,
 ): Promise<Buffer> {
   const title = note ? "Credit note" : "Invoice";
-  const doc = new PDFDocument({
-    size: "A4",
-    margins: { top: 48, bottom: 40, left: 52, right: 52 },
-    info: { Title: `${title} ${note?.number ?? invoice.number}`, Author: payTo.accountName },
+  const { doc, done } = a4({
+    Title: `${title} ${note?.number ?? invoice.number}`,
+    Author: payTo.accountName,
   });
-  for (const [name, data] of Object.entries(FONTS)) doc.registerFont(name, data);
-  const chunks: Buffer[] = [];
-  doc.on("data", (c: Buffer) => chunks.push(c));
-  const done = new Promise<Buffer>((resolve) =>
-    doc.on("end", () => resolve(Buffer.concat(chunks))),
-  );
 
   const left = doc.page.margins.left;
   const right = doc.page.width - doc.page.margins.right;
@@ -92,15 +73,7 @@ export function invoicePdf(
     doc.moveTo(left, y).lineTo(right, y).lineWidth(w).strokeColor(color).stroke();
 
   // The mark and the name; who issues it, under them.
-  doc.save().translate(left, 48).scale(0.75);
-  doc
-    .path("M22.6 6.2A12 12 0 1 0 27.8 14")
-    .lineWidth(2.4)
-    .lineCap("round")
-    .strokeColor(INK)
-    .stroke();
-  doc.circle(26.4, 8.4, 2).fillColor(EMBER).fill();
-  doc.restore();
+  mark(doc, left, 48);
   doc
     .font("bold")
     .fontSize(14)

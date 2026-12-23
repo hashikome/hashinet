@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CATEGORY_NAME,
   EXPENSE_CATEGORIES,
   type ExpenseCategory,
   type ExpenseLine,
@@ -9,7 +10,7 @@ import {
 } from "@hashinet/types";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { CATEGORY_NAME, paidTsh } from "@/lib/books";
+import { paidTsh } from "@/lib/books";
 import { todayIso, writtenDay } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";

@@ -25,6 +25,7 @@ import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { freeOf, heldBy } from "../cash/held.js";
 import { receiptRoute } from "../cash/receipts.js";
+import { bookOn, closedMonths, monthKey, refuseClosed } from "../months/closed.js";
 import { GROUP_OF, hashinetLine } from "./costs.js";
 
 const day = z.iso.date("must be a date");
@@ -144,6 +145,8 @@ function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: strin
   return {
     id: row.id,
     on: dateOf(row.on),
+    bookedOn: dateOf(row.bookedOn),
+    recordedLate: monthKey(dateOf(row.bookedOn)) !== monthKey(dateOf(row.on)),
     what: row.what,
     category: row.category,
     group: GROUP_OF[row.category],
@@ -159,6 +162,7 @@ function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: strin
     corrected: row.reason,
     payments: paid.map((p) => ({
       on: dateOf(p.on),
+      bookedOn: dateOf(p.bookedOn),
       amountTsh: p.amountTsh,
       account: p.account.name,
       reference: p.reference,
@@ -185,7 +189,7 @@ export class ExpensesService {
     const businessId = businessOf(staff);
     const today = businessDayOf(now);
     const venues = staff.venueIds === null ? {} : { venueId: { in: staff.venueIds } };
-    const [rows, invoices] = await Promise.all([
+    const [rows, invoices, closed] = await Promise.all([
       this.db.expense.findMany({
         // A cost from someone's cash counts once approved; until then it waits in Cash.
         where: {
@@ -201,6 +205,7 @@ export class ExpensesService {
         where: { businessId, voidedAt: null },
         include: INVOICE_INCLUDE,
       }),
+      closedMonths(this.db, businessId),
     ]);
     const ownMoney = rows.filter((r) => r.paid === "own_money");
     const [payments, firsts] = await Promise.all([
@@ -226,10 +231,15 @@ export class ExpensesService {
       ),
     );
     const hashinet = invoices
-      .map((i) => hashinetLine(i, now))
+      .map((i) => hashinetLine(i, closed, now))
       .filter((l) => reaches(staff, l.venue === null ? null : l.venue.id));
+    // In the month each is booked, as Reports › Financial counts it; a record dated in a closed month
+    // is booked in the open one, recorded late.
     return [...entered, ...hashinet].sort(
-      (a, b) => b.on.localeCompare(a.on) || b.id.localeCompare(a.id),
+      (a, b) =>
+        b.bookedOn.localeCompare(a.bookedOn) ||
+        b.on.localeCompare(a.on) ||
+        b.id.localeCompare(a.id),
     );
   }
 
@@ -243,7 +253,7 @@ export class ExpensesService {
     );
     // Unasked, the last whole month, as the prototype reads it: its HashiNet fees are invoiced by then.
     const month = q.month || monthBefore(businessDayOf(now)).slice(0, 7);
-    const inMonth = all.filter((l) => l.on.startsWith(month) && l.group !== "investment");
+    const inMonth = all.filter((l) => l.bookedOn.startsWith(month) && l.group !== "investment");
     const owed = all.filter((l) => l.leftTsh > 0);
     const figures = {
       costsTsh: inMonth.reduce((sum, l) => sum + l.amountTsh, 0),
@@ -260,7 +270,7 @@ export class ExpensesService {
     const words = q.q.toLowerCase();
     const shown = all.filter(
       (l) =>
-        (!q.month || l.on.startsWith(q.month)) &&
+        (!q.month || l.bookedOn.startsWith(q.month)) &&
         (!q.status ||
           (q.status === "investment" ? l.group === "investment" : l.status === q.status)) &&
         (!words ||
@@ -275,7 +285,7 @@ export class ExpensesService {
     return {
       month,
       figures,
-      months: [...new Set(every.map((l) => l.on.slice(0, 7)))].sort().reverse(),
+      months: [...new Set(every.map((l) => l.bookedOn.slice(0, 7)))].sort().reverse(),
       lines,
     };
   }
@@ -317,6 +327,7 @@ export class ExpensesService {
           ? await this.accountFor(tx, businessId, input.accountId)
           : null;
       const on = new Date(`${input.on}T00:00:00Z`);
+      const booked = bookOn(await closedMonths(tx, businessId), input.on, businessDayOf(now));
       const expense = await tx.expense.create({
         data: {
           businessId,
@@ -325,7 +336,7 @@ export class ExpensesService {
           category: input.category,
           amountTsh: input.amountTsh,
           on,
-          bookedOn: on,
+          bookedOn: new Date(`${booked}T00:00:00Z`),
           paid,
           accountId: account?.id ?? null,
           owedTo: ownPocket ? staff.name : paid === "owed" ? input.owedTo : null,
@@ -406,6 +417,7 @@ export class ExpensesService {
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessOf(staff));
       const { row, businessId, paidTsh } = await this.current(tx, staff, id);
+      refuseClosed(await closedMonths(tx, businessId), dateOf(row.bookedOn));
       await this.venueFor(tx, staff, businessId, input.venueId);
       if (input.amountTsh < paidTsh) {
         throw invalid({ amountTsh: `can't be below what was paid on it` });
@@ -505,6 +517,7 @@ export class ExpensesService {
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessOf(staff));
       const { row, businessId, payments } = await this.current(tx, staff, id);
+      refuseClosed(await closedMonths(tx, businessId), dateOf(row.bookedOn));
       // Money paid out on it would then stand against nothing: correct it instead.
       if (payments > 0) {
         throw new ConflictException(
@@ -554,12 +567,13 @@ export class ExpensesService {
       }
       const account = await this.accountFor(tx, businessId, input.accountId);
       const on = new Date(`${input.on}T00:00:00Z`);
+      const booked = bookOn(await closedMonths(tx, businessId), input.on, businessDayOf(now));
       const payment = await tx.expensePayment.create({
         data: {
           expenseId: firstOf(row),
           amountTsh: input.amountTsh,
           on,
-          bookedOn: on,
+          bookedOn: new Date(`${booked}T00:00:00Z`),
           reference: input.reference,
           accountId: account.id,
           recordedById: staff.membershipId,

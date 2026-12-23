@@ -1,6 +1,7 @@
 "use client";
 
 import type { ExpenseLine, ExpenseList } from "@hashinet/types";
+import { CATEGORY_NAME } from "@hashinet/types";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -12,7 +13,7 @@ import {
 import { RowMenu } from "@/components/ui/row-menu";
 import { Button, Figs, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { CATEGORY_NAME, GROUP_NAME, paidFromText, STATUS } from "@/lib/books";
+import { GROUP_NAME, paidFromText, STATUS } from "@/lib/books";
 import { calendarDay, monthName, shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
@@ -181,10 +182,14 @@ export default function ExpensesPage() {
                   key: e.id,
                   cells: [
                     <span className="nowrap" key="d">
-                      {day(e.on)}
+                      {day(e.bookedOn)}
                     </span>,
                     <span key="w">
-                      <span className="name">{e.what}</span>
+                      <span className="name">
+                        {e.what}
+                        {e.recordedLate ? " (recorded late)" : ""}
+                      </span>
+                      {e.recordedLate ? <div className="sub">Dated {day(e.on)}</div> : null}
                       {e.invoiceNo && !e.hashinet ? <div className="sub">{e.invoiceNo}</div> : null}
                       {e.corrected ? <div className="sub">Corrected: {e.corrected}</div> : null}
                     </span>,

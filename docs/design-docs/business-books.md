@@ -1,8 +1,6 @@
 # A business's books
 
-Status: current for the accountant, the menus, Accounts, Expenses, Bills to pay and cash in people's
-hands; Cash and loans' accounts and loans, and Reports › Financial with closing months, are planned
-([business-books plan](../exec-plans/active/business-books.md)).
+Status: current.
 
 How a business keeps its books in HashiNet. Why they are records with every figure derived is
 [ADR-0021](../engineering-decisions/0021-the-books-are-records.md); who may do what is
@@ -25,8 +23,9 @@ account by name to say where money left. `bill.claim` ("I've paid") is the whole
 people's; `bill.confirm` is HashiNet's admin's and managers'. Cash: `cash.read`, `cash.hand_over` and
 `cash.pay_cost` are whoever sells' (owner, managers, operators; the accountant reads); `cash.count` and
 `cash.approve` the owner's and managers' (a venue manager at their venues); `cash.settle` and
-`cash.limit` the owner's. HashiNet's staff have none of the books'
-own actions, and never see `expense.*` or `money_account.*` entries in the Audit log.
+`cash.limit` the owner's. `month.close` is the owner's and the accountant's, `month.reopen` the owner's
+alone. HashiNet's staff have none of the books' own actions, and never see `expense.*`,
+`money_account.*`, `cash.*` or `month.*` entries in the Audit log.
 
 ## Menus
 
@@ -35,8 +34,9 @@ A business's menu (prototype `NAV`):
 - **Finance:** Sales (`/sales`), Expenses (`/finance/expenses`), Bills to pay (`/bills`: HashiNet's
   invoices and the other bills), Cash and loans (`/finance/cash`), Accounts (`/finance/accounts`). A
   venue manager's Finance holds Sales, Expenses, Bills to pay and Cash, for their venues alone.
-- **Reports:** Takings (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own Reports have
-  Sales across businesses in place of Takings.
+- **Reports:** Financial (`/reports/financial`, for whoever keeps the books), Takings
+  (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own Reports have Sales across businesses
+  in place of Takings.
 - **Business:** Venues and People. **Manage:** Routers and Devices.
 
 ## Accounts
@@ -201,3 +201,40 @@ day whose books still say what the statement said, or whose cause is a missing r
 
 The API is `/api/money` (`apps/api/src/books/money/`): the view, an account's page, moves, transfers,
 checks and causes.
+
+## Financial and closing months
+
+Reports › Financial (`/reports/financial`) is accounts for running the business, not tax accounts: a
+month at a time, chosen from the months the books hold (the last whole month by default), for the venues
+in view. Its tabs:
+
+- **Overview**: Needs attention (a loss, bills owed, cash still with people, costs waiting for
+  approval), profit or loss by month, where the month's money went out of every TSh 100 of net sales,
+  and the Months to close.
+- **Profit and loss**, against the month before: vouchers sold, refunds, net sales; direct costs
+  (HashiNet's fees, SMS credits) to the gross profit; overheads to the operating profit; finance (loan
+  interest) to the net profit or loss. Investment is never a month's cost. HashiNet's fees for a month
+  are its invoice's lines, less what credit notes took off them; for a month not invoiced yet, the fee
+  to date, priced by the same rule and records as the monthly run (`platform/billing/month-fees.ts`).
+- **Venues**: each venue's sales, its costs (its own share of HashiNet's fees among them) and its
+  profit; costs for no one venue apart, as Business-wide costs.
+- **Cash flow** and the accounts' balance at each month's end, and **Owns and owes** today (the
+  accounts, cash in hands and equipment at cost; bills not yet paid and loans): the whole business's
+  only, so with every venue in view.
+
+A venue manager reads Overview, Profit and loss and Venues for their venues, never HashiNet's bills.
+**Export for the bank** (whoever reads the accounts) downloads the month's profit and loss, cash flow,
+and owns and owes as one A4 PDF.
+
+**Closing a month** keeps its figures as they were (`month_closes`). Each record keeps the day it
+happened (`on`, which the accounts' balances and statement checks read) and the day it counts
+(`booked_on`, which Financial, Expenses and the cash flow read). A record dated in a closed month is
+booked on the day it is recorded, and Expenses shows it "(recorded late)", with the day it is dated; a
+HashiNet invoice or payment for a closed month counts in the month it was issued or recorded. What is
+booked in a closed month can't be corrected or voided until the owner reopens it. Only a month that is
+over can be closed; the Months panel says which accounts aren't checked to its end. Closing and
+reopening are in the business's Audit log.
+
+The API is `/api/books/financial` (`apps/api/src/books/financial/`), with `statements` for the PDF and
+`/api/books/months/:month/close` and `reopen`; which months are closed and how a record is booked is
+`apps/api/src/books/months/closed.ts`.

@@ -1,13 +1,14 @@
 "use client";
 
 import type { CashHolder, CashView, HandoverToCount, Loan, MoneyView } from "@hashinet/types";
+import { CATEGORY_NAME } from "@hashinet/types";
 import Link from "next/link";
 import { useState } from "react";
 import { CountCash, HandOver } from "@/components/books/cash-dialogs";
+import { amt, CashFlow } from "@/components/books/cash-flow";
 import { MoveBetween, MoveMoney } from "@/components/books/money-dialogs";
 import { Button, Figs, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
-import { CATEGORY_NAME } from "@/lib/books";
 import { calendarDay, clock, monthName, shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
@@ -22,9 +23,6 @@ type Open =
   | { kind: "transfer" }
   | null;
 
-/** An amount in a statement: a dash for nothing, the sign before the currency. */
-const amt = (n: number) =>
-  n === 0 ? <span className="muted">–</span> : <span className="num nowrap">{tsh(n)}</span>;
 const day = (d: string) => shortDate(calendarDay(d));
 /** "August" from "2026-08". */
 const monthOnly = (m: string) => monthName(m).split(" ")[0] ?? m;
@@ -370,7 +368,14 @@ export default function CashPage() {
           </p>
         ) : null}
       </Panel>
-      {money ? <CashFlow money={money} /> : null}
+      {money ? (
+        <CashFlow
+          month={money.cashFlow}
+          since={money.cashFlowSince}
+          monthLabel={`${monthName(money.month)}, to date`}
+          sinceLabel={`Since ${monthName(money.since)}`}
+        />
+      ) : null}
       <Panel title="Movements today">
         {data.movements?.length ? (
           <Table
@@ -483,54 +488,5 @@ export default function CashPage() {
         <CountCash handover={open.handover} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
     </>
-  );
-}
-
-/** Cash flow (prototype `cashFlowPanel`): this month so far and since the books began. */
-function CashFlow({ money }: { money: MoneyView }) {
-  const a = money.cashFlow;
-  const b = money.cashFlowSince;
-  const row = (key: string, label: React.ReactNode, x: number, y: number) => ({
-    key,
-    cells: [label, amt(x), amt(y)],
-  });
-  return (
-    <Panel title="Cash flow">
-      <Table
-        cols={[
-          [""],
-          [`${monthName(money.month)}, to date`, true],
-          [`Since ${monthName(money.since)}`, true],
-        ]}
-        rows={[
-          row("trading", <b key="t">Trading</b>, a.tradingTsh, b.tradingTsh),
-          row(
-            "sales",
-            <span key="s" className="stmt-line">
-              Sales in
-            </span>,
-            a.salesTsh,
-            b.salesTsh,
-          ),
-          row(
-            "costs",
-            <span key="c" className="stmt-line">
-              Costs paid
-            </span>,
-            -a.costsTsh,
-            -b.costsTsh,
-          ),
-          row(
-            "invested",
-            <b key="i">Investment: routers and equipment</b>,
-            -a.investedTsh,
-            -b.investedTsh,
-          ),
-          row("added", <b key="a">Money added and taken out</b>, a.addedTsh, b.addedTsh),
-        ]}
-        total={["Change in cash", amt(a.changeTsh), amt(b.changeTsh)]}
-      />
-      <p className="muted small">A month can make a profit and still be short of cash.</p>
-    </Panel>
   );
 }

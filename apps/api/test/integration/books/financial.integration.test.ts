@@ -1,0 +1,354 @@
+import { describe, expect, test } from "bun:test";
+import type { AuditList, ExpenseList, FinancialView, MoneyAccountList } from "@hashinet/types";
+import { businessDayOf } from "../../../src/core/time/business-day.js";
+import { businessFeeTerms } from "../../../src/platform/billing/billing-settings.js";
+import { feeOnSales } from "../../../src/platform/billing/fee.js";
+import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
+import { useTestDatabase } from "../harness.js";
+import { businessMember, platformMember, sellingVenue, testBusinessId } from "../people.js";
+
+const t = useTestDatabase();
+const api = useApi();
+const today = () => businessDayOf(new Date());
+const thisMonth = () => today().slice(0, 7);
+/** The month before this one, YYYY-MM, and a day in it. */
+const lastMonth = () => {
+  const [y, m] = thisMonth().split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+const dayIn = (month: string, d: number) => `${month}-${String(d).padStart(2, "0")}`;
+const at = (day: string, hour = 12) =>
+  new Date(`${day}T${String(hour - 3).padStart(2, "0")}:00:00Z`);
+
+type Role = "owner" | "business_manager" | "accountant" | "venue_manager" | "venue_operator";
+async function person(role: Role, email: string, venueIds: string[] = []): Promise<Client> {
+  const name = (email.split("@")[0] ?? email).replace(/^./, (c) => c.toUpperCase());
+  await businessMember(t.db, { email, name: `${name} Test`, role, venueIds });
+  const c = browser(api);
+  if (role === "venue_operator") await signIn(api, c, email);
+  else await enrollAuthenticatorFor(api, c, email);
+  return c;
+}
+
+/**
+ * Neema's business with two venues and a bank account opened before last month, and last month's
+ * records written as they happened: sales at each venue, a refund, costs in each group, a UPS (an
+ * investment), and HashiNet's invoice for the month with a credit note.
+ */
+async function setUp() {
+  const businessId = await testBusinessId(t.db);
+  const owner = await person("owner", "neema@example.com");
+  await owner.request("POST", "/api/money-accounts", {
+    name: "CRDB current account",
+    kind: "bank_account",
+    provider: "CRDB Bank",
+    number: "0150 3381 4420",
+    holder: "NEEMA HOSPITALITY LTD",
+    openingTsh: 500_000,
+    openingOn: "2026-08-01",
+  });
+  const bank =
+    ((await owner.request("GET", "/api/money-accounts")).body as MoneyAccountList).accounts.find(
+      (a) => a.kind === "bank_account",
+    )?.id ?? "";
+  const venue = async (name: string) => {
+    const v = await t.db.venue.create({
+      data: { businessId, name, region: "Mwanza", area: "Kirumba" },
+    });
+    await sellingVenue(t.db, v.id);
+    return v.id;
+  };
+  const lodge = await venue("Lodge");
+  const cafe = await venue("Café");
+  const pkg = await t.db.package.create({
+    data: {
+      businessId,
+      name: "1 day",
+      durationMinutes: 1440,
+      downloadSpeedMbps: 10,
+      priceTsh: 1500,
+    },
+  });
+  const m = lastMonth();
+  const sale = (venueId: string, amountTsh: number, day: number) =>
+    t.db.payment.create({
+      data: {
+        provider: "cash",
+        status: "paid",
+        paidAt: at(dayIn(m, day)),
+        amountTsh,
+        venueId,
+      },
+    });
+  await sale(lodge, 600_000, 3);
+  await sale(cafe, 400_000, 4);
+  const refunded = await sale(cafe, 20_000, 5);
+  const voucher = await t.db.voucher.create({
+    data: {
+      venueId: cafe,
+      packageId: pkg.id,
+      code: "WIFI-REFUND",
+      status: "unused",
+      durationMinutes: 1440,
+      priceTsh: 20_000,
+    },
+  });
+  await t.db.refund.create({
+    data: {
+      voucherId: voucher.id,
+      paymentId: refunded.id,
+      venueId: cafe,
+      packageId: pkg.id,
+      amountTsh: 20_000,
+      method: "cash",
+      createdAt: at(dayIn(m, 6)),
+    },
+  });
+  const cost = (
+    what: string,
+    category: string,
+    amountTsh: number,
+    venueId: string | null,
+    day = 10,
+  ) => {
+    const on = new Date(`${dayIn(m, day)}T00:00:00Z`);
+    return t.db.expense.create({
+      data: {
+        businessId,
+        venueId,
+        what,
+        category: category as "internet",
+        amountTsh,
+        on,
+        bookedOn: on,
+        paid: "business",
+        accountId: bank,
+      },
+    });
+  };
+  await cost("Fibre", "internet", 85_000, lodge);
+  await cost("Fibre", "internet", 85_000, cafe);
+  await cost("Allowance", "labour", 50_000, null);
+  await cost("Loan interest", "loan_interest", 18_750, null);
+  await cost("UPS", "buildings_equipment", 180_000, cafe);
+  // HashiNet's invoice for the month, issued on this month's first, 10,000 credited of 40,000.
+  const invoice = await t.db.invoice.create({
+    data: {
+      number: "INV-TEST-0100",
+      businessId,
+      kind: "monthly_fees",
+      period: new Date(`${m}-01T00:00:00Z`),
+      issuedAt: at(`${thisMonth()}-01`, 7),
+      dueOn: new Date(`${thisMonth()}-07T00:00:00Z`),
+      totalTsh: 40_000,
+      lines: {
+        create: [
+          { position: 0, label: "Lodge", venueId: lodge, amountTsh: 24_000 },
+          { position: 1, label: "Café", venueId: cafe, amountTsh: 16_000 },
+        ],
+      },
+    },
+  });
+  await t.db.creditNote.create({
+    data: {
+      number: "CN-TEST-0100",
+      businessId,
+      invoiceId: invoice.id,
+      amountTsh: 10_000,
+      reason: "Router down three days",
+      issuedAt: at(`${thisMonth()}-02`),
+    },
+  });
+  return { businessId, owner, bank, lodge, cafe, month: m };
+}
+
+const financialOf = async (c: Client, month = lastMonth()) =>
+  (await c.request("GET", `/api/books/financial?month=${month}`)).body as FinancialView;
+
+describe("Reports › Financial", () => {
+  test("a month's profit and loss: net sales, gross, operating and net profit, venue by venue", async () => {
+    const { owner, lodge, cafe } = await setUp();
+    const view = await financialOf(owner);
+    expect(view.figures).toMatchObject({
+      salesTsh: 1_020_000,
+      refundsTsh: 20_000,
+      netTsh: 1_000_000,
+      // HashiNet's 40,000 less the 10,000 credited.
+      directTsh: 30_000,
+      grossTsh: 970_000,
+      overheadsTsh: 220_000,
+      operatingTsh: 750_000,
+      financeTsh: 18_750,
+      profitTsh: 731_250,
+      feeToDate: false,
+    });
+    // The UPS is an investment, never a cost of the month.
+    expect(view.figures.costs.map((c) => c.category)).not.toContain("buildings_equipment");
+    // Venue by venue, each with its share of HashiNet's fees; the business-wide costs apart.
+    const of = (id: string) => view.venues.find((v) => v.id === id);
+    expect(of(lodge)).toMatchObject({ salesTsh: 600_000, costsTsh: 85_000 + 18_000 });
+    expect(of(cafe)).toMatchObject({ salesTsh: 400_000, costsTsh: 85_000 + 12_000 });
+    expect(view.sharedTsh).toBe(68_750);
+    const venuesProfit = view.venues.reduce((s, v) => s + v.profitTsh, 0);
+    expect(venuesProfit - (view.sharedTsh ?? 0)).toBe(view.figures.profitTsh);
+    expect(view.cashFlow?.month.investedTsh).toBe(180_000);
+    expect(view.owns?.equipmentTsh).toBe(180_000);
+
+    // A venue manager reads their venue's: no business-wide costs, cash flow or months.
+    const daudi = await person("venue_manager", "daudi@example.com", [lodge]);
+    const theirs = await financialOf(daudi);
+    expect(theirs.venues.map((v) => v.id)).toEqual([lodge]);
+    expect(theirs.figures).toMatchObject({ netTsh: 600_000, directTsh: 18_000, financeTsh: 0 });
+    expect(theirs.cashFlow).toBeNull();
+    expect(theirs.owns).toBeNull();
+    expect(theirs.closes).toBeNull();
+    // An operator, and HashiNet's team, never read it.
+    const musa = await person("venue_operator", "musa@example.com", [lodge]);
+    expect((await musa.request("GET", "/api/books/financial")).status).toBe(403);
+  });
+
+  test("the month in progress carries HashiNet's fee to date, as the monthly run would price it", async () => {
+    const { owner, businessId, lodge } = await setUp();
+    await t.db.payment.create({
+      data: {
+        provider: "cash",
+        status: "paid",
+        paidAt: new Date(),
+        amountTsh: 250_000,
+        venueId: lodge,
+      },
+    });
+    const view = await financialOf(owner, thisMonth());
+    const business = await t.db.business.findUniqueOrThrow({ where: { id: businessId } });
+    expect(view.figures.feeToDate).toBe(true);
+    expect(view.figures.directTsh).toBe(feeOnSales(250_000, businessFeeTerms(business)));
+  });
+
+  test("one venue in view, and the statements for the bank", async () => {
+    const { owner, lodge, month } = await setUp();
+    const view = (await owner.request("GET", `/api/books/financial?month=${month}&venue=${lodge}`))
+      .body as FinancialView;
+    // One venue: its own sales and costs, nothing business-wide, no cash flow or owns and owes.
+    expect(view.venues.map((v) => v.id)).toEqual([lodge]);
+    expect(view.figures).toMatchObject({
+      netTsh: 600_000,
+      directTsh: 18_000,
+      overheadsTsh: 85_000,
+    });
+    expect(view.sharedTsh).toBeNull();
+    expect(view.cashFlow).toBeNull();
+    expect(view.owns).toBeNull();
+    // The months are still the owner's to close.
+    expect(view.closes).not.toBeNull();
+    const elsewhere = "01a274b5-0000-7000-8000-000000000000";
+    expect((await owner.request("GET", `/api/books/financial?venue=${elsewhere}`)).status).toBe(
+      400,
+    );
+
+    // The statements, for whoever keeps the whole business's books; never a venue manager.
+    const pdf = await owner.request("GET", `/api/books/financial/statements?month=${month}`);
+    expect(pdf.status).toBe(200);
+    expect(String(pdf.body).startsWith("%PDF")).toBe(true);
+    const daudi = await person("venue_manager", "daudi@example.com", [lodge]);
+    expect(
+      (await daudi.request("GET", `/api/books/financial/statements?month=${month}`)).status,
+    ).toBe(403);
+  });
+
+  test("a closed month keeps its figures: a record dated in it is booked in the open month", async () => {
+    const { owner, bank, lodge, month, businessId } = await setUp();
+    const upendo = await person("accountant", "upendo@example.com");
+    const grace = await person("business_manager", "grace@example.com");
+    const close = (c: Client, m = month) => c.request("POST", `/api/books/months/${m}/close`);
+    const reopen = (c: Client, m = month) => c.request("POST", `/api/books/months/${m}/reopen`);
+    expect((await close(grace)).status).toBe(403);
+    expect((await close(upendo, thisMonth())).status).toBe(400);
+    const before = (await financialOf(owner)).figures;
+    expect((await close(upendo)).status).toBe(204);
+    expect((await close(upendo)).status).toBe(409);
+    expect((await financialOf(owner)).closes?.find((c) => c.month === month)?.closed).toBe(true);
+
+    // A cost dated in the closed month is booked today, recorded late; the closed month is unchanged.
+    expect(
+      (
+        await owner.request("POST", "/api/expenses", {
+          venueId: lodge,
+          on: dayIn(month, 20),
+          category: "transport",
+          what: "Boda with the spare router",
+          amountTsh: 6_000,
+          paid: "business",
+          accountId: bank,
+        })
+      ).status,
+    ).toBe(204);
+    const late = await t.db.expense.findFirstOrThrow({
+      where: { what: "Boda with the spare router" },
+    });
+    expect(late.bookedOn.toISOString().slice(0, 10)).toBe(today());
+    expect((await financialOf(owner)).figures).toEqual(before);
+    const listed = (await owner.request("GET", `/api/expenses?month=${thisMonth()}`))
+      .body as ExpenseList;
+    expect(listed.lines.find((l) => l.id === late.id)).toMatchObject({
+      on: dayIn(month, 20),
+      bookedOn: today(),
+      recordedLate: true,
+    });
+    // HashiNet's invoice for a closed month, issued after the close, counts in the open month too.
+    const [py, pm] = month.split("-").map(Number) as [number, number];
+    const earlier = pm === 1 ? `${py - 1}-12` : `${py}-${String(pm - 1).padStart(2, "0")}`;
+    expect((await close(upendo, earlier)).status).toBe(204);
+    const feesNow = async () =>
+      (await financialOf(owner, thisMonth())).figures.costs.find(
+        (c) => c.category === "hashinet_fees",
+      )?.amountTsh ?? 0;
+    const feesBefore = await feesNow();
+    await t.db.invoice.create({
+      data: {
+        number: "INV-TEST-0101",
+        businessId,
+        kind: "monthly_fees",
+        period: new Date(`${earlier}-01T00:00:00Z`),
+        issuedAt: new Date(),
+        dueOn: new Date(`${today()}T00:00:00Z`),
+        totalTsh: 7_000,
+        lines: { create: [{ position: 0, label: "Lodge", venueId: lodge, amountTsh: 7_000 }] },
+      },
+    });
+    expect((await financialOf(owner)).figures).toEqual(before);
+    expect(await feesNow()).toBe(feesBefore + 7_000);
+    const now = (await financialOf(owner, thisMonth())).figures;
+    expect(now.costs.find((c) => c.category === "transport")?.amountTsh).toBe(6_000);
+    // The money still left the account on the day it did.
+    const ledger = await t.db.expense.count({
+      where: { businessId, on: new Date(`${dayIn(month, 20)}T00:00:00Z`) },
+    });
+    expect(ledger).toBe(1);
+
+    // What is booked in a closed month is not corrected or voided until it is reopened.
+    const fibre = await t.db.expense.findFirstOrThrow({ where: { what: "Fibre", venueId: lodge } });
+    expect(
+      (await owner.request("POST", `/api/expenses/${fibre.id}/void`, { reason: "Mistake" })).status,
+    ).toBe(409);
+    expect((await financialOf(owner)).figures).toEqual(before);
+
+    // Only the owner reopens.
+    expect((await reopen(upendo)).status).toBe(403);
+    expect((await reopen(owner)).status).toBe(204);
+    expect((await reopen(owner)).status).toBe(409);
+    expect(
+      (await owner.request("POST", `/api/expenses/${fibre.id}/void`, { reason: "Mistake" })).status,
+    ).toBe(204);
+
+    // Closing and reopening are in the business's audit log, never HashiNet's team's.
+    const audit = (await owner.request("GET", "/api/audit")).body as AuditList;
+    expect(audit.entries.map((e) => e.action)).toEqual(
+      expect.arrayContaining(["month.close", "month.reopen"]),
+    );
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
+    const admin = browser(api);
+    await enrollAuthenticatorFor(api, admin, "admin@example.com");
+    const theirs = (await admin.request("GET", "/api/audit")).body as AuditList;
+    expect(theirs.entries.some((e) => e.action.startsWith("month."))).toBe(false);
+  });
+});

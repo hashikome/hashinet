@@ -374,6 +374,7 @@ model Business {
   moneyMoves        MoneyMove[]
   accountTransfers  AccountTransfer[]
   statementChecks   StatementCheck[]
+  monthCloses       MonthClose[]
   accessChanges     ServiceAccessChange[]
   venues            Venue[]
   portal            BusinessPortal?
@@ -441,6 +442,7 @@ model Membership {
   transfers        AccountTransfer[]     @relation("TransferBy")
   checksMade       StatementCheck[]      @relation("StatementCheckedBy")
   checksExplained  StatementCheck[]      @relation("StatementCausedBy")
+  monthsClosed     MonthClose[]          @relation("MonthClosedBy")
 
   @@unique([userId, scope, businessId])
   @@index([businessId])
@@ -2070,4 +2072,22 @@ model StatementCheck {
   @@index([businessId, createdAt])
   @@index([accountId])
   @@map("statement_checks")
+}
+
+/// A month whose books are closed: its figures stay as they were, and a record dated in it is booked in
+/// the open month, recorded late. The owner or the accountant closes; only the owner reopens, which
+/// deletes the row.
+model MonthClose {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  /// The month's first day.
+  month      DateTime @db.Date
+  closedById String?  @map("closed_by_id") @db.Uuid
+  closedAt   DateTime @default(now()) @map("closed_at") @db.Timestamptz(3)
+
+  business Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  closedBy Membership? @relation("MonthClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, month])
+  @@map("month_closes")
 }

@@ -3,6 +3,7 @@ import { dateOf } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { invoiceSummary } from "../../platform/billing/invoice-state.js";
+import { bookedFor, monthKey } from "../months/closed.js";
 
 /** The group each category adds up in (business-money.md, 5): investment stays out of profit. */
 export const GROUP_OF: Record<CostCategory, CostGroup> = {
@@ -37,7 +38,7 @@ type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof INVOICE_INCLUDE }>;
  * direct cost of that month, an extra site a fee, a router's setup equipment (an investment). What a
  * credit note took off is not a cost; a void invoice is nothing (the caller leaves it out).
  */
-export function hashinetLine(row: InvoiceRow, now: Date): ExpenseLine {
+export function hashinetLine(row: InvoiceRow, closed: Map<string, Date>, now: Date): ExpenseLine {
   const summary = invoiceSummary(row, now);
   const credited = row.creditNotes.reduce((sum, c) => sum + c.amountTsh, 0);
   const category: CostCategory =
@@ -52,13 +53,18 @@ export function hashinetLine(row: InvoiceRow, now: Date): ExpenseLine {
     what = `${MONTH_NAME.format(row.period)} fees`;
   else if (row.kind === "onboarding") what = `Router setup${at}`;
   const settled = summary.state === "paid" || summary.state === "credited";
+  // A month's fees belong to that month; anything else to the day it was issued.
+  const on =
+    row.kind === "monthly_fees" && row.period !== null
+      ? monthEnd(row.period)
+      : dateOf(row.issuedAt);
+  // Issued after its month was closed, it counts in the month it was issued.
+  const bookedOn = bookedFor(closed, on, row.issuedAt);
   return {
     id: row.id,
-    // A month's fees belong to that month; anything else to the day it was issued.
-    on:
-      row.kind === "monthly_fees" && row.period !== null
-        ? monthEnd(row.period)
-        : dateOf(row.issuedAt),
+    on,
+    bookedOn,
+    recordedLate: monthKey(bookedOn) !== monthKey(on),
     what: `${what} · ${row.number}`,
     category,
     group: GROUP_OF[category],

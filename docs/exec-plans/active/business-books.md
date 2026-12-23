@@ -60,7 +60,14 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   (mobile money by its way's account, each day's cash banked by its seller); 336 integration tests. (2026-12-23) Reviewed (code, security): a cause books the difference as it stands, one difference at a time, charges from a check stand, "checked to" follows the books, HashiNet's invoices in the cash flow by their payments; 339 integration tests (two portal tests failed once under load and pass on rerun).
   Walked against the prototype at 390 and 1440 as Neema: a check found TSh 5,250 short and explained as
   charges, a transfer, own money put in, the dialogs' empty states.
-- [ ] B5 Reports › Financial and closing months.
+- [ ] B5 Reports › Financial and closing months. On `books-b5`: (2026-12-23) built: each record's
+  booking day beside its own, closing and reopening months, the Financial report's five tabs for the
+  venues in view, the open month's HashiNet fee to date from the monthly run's own pricing, Export for
+  the bank as one A4 PDF, "(recorded late)" in Expenses, the seed's August and September closed; B4's
+  leftovers: a waiting difference shown as it stands, a statement dated to last month's end by default.
+  The tests build last month's books from invented records rather than the seed's October, so they don't
+  depend on the seed. 343 integration tests in the books and beyond. Walked against the prototype at 390
+  and 1440 as Neema and Daudi; Upendo closes, a manager can't, Neema reopens.
 
 Each slice records, separately:
 - built, with `bun run verify` and the integration tests passing;

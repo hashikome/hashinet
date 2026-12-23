@@ -55,6 +55,12 @@ export const writtenDay = (date: string) =>
 export const todayIso = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());
 
+/** The last day of last month, YYYY-MM-DD, in Dar es Salaam: where a month's statement ends. */
+export const lastMonthEnd = () => {
+  const [y, m] = todayIso().split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10);
+};
+
 /** "November 2026" from YYYY-MM. */
 export const monthName = (month: string) =>
   new Date(`${month}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });

@@ -54,6 +54,20 @@ export const EXPENSE_CATEGORIES = [
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 /** Every category an expense line has: HashiNet's own invoices enter as fees or SMS credits by themselves. */
 export type CostCategory = ExpenseCategory | "hashinet_fees" | "sms_credits";
+
+/** The categories as the books name them (business-money.md, 5). */
+export const CATEGORY_NAME: Record<CostCategory, string> = {
+  labour: "Labour",
+  utilities: "Utilities",
+  internet: "Internet",
+  rent: "Rent",
+  transport: "Transport",
+  general: "General",
+  loan_interest: "Loan interest",
+  buildings_equipment: "Buildings and equipment",
+  hashinet_fees: "HashiNet fees",
+  sms_credits: "SMS credits",
+};
 /** The groups the reports add up: direct costs, overheads, finance, and investment (outside profit). */
 export type CostGroup = "direct" | "overheads" | "finance" | "investment";
 
@@ -70,6 +84,10 @@ export interface ExpenseLine {
   id: string;
   /** The business day it belongs to, YYYY-MM-DD. */
   on: string;
+  /** The day it counts in the figures: its own, or the day it was recorded once its month was closed. */
+  bookedOn: string;
+  /** Dated in a month closed before it was recorded: it counts in a later month. */
+  recordedLate: boolean;
   what: string;
   category: CostCategory;
   group: CostGroup;
@@ -96,7 +114,13 @@ export interface ExpenseLine {
   /** Why it was last corrected, as the reader sees it. */
   corrected: string | null;
   /** Payments made on a bill so far. */
-  payments: { on: string; amountTsh: number; account: string; reference: string | null }[];
+  payments: {
+    on: string;
+    bookedOn: string;
+    amountTsh: number;
+    account: string;
+    reference: string | null;
+  }[];
 }
 
 /** `GET /api/expenses`: the lines in view, newest first, and the figures above them. */
@@ -312,4 +336,101 @@ export interface MoneyAccountPage {
   moves: { on: string; what: string; amountTsh: number; balanceTsh: number }[];
   checks: StatementCheckRecord[];
   canCheck: boolean;
+}
+
+/**
+ * A month's profit and loss for the venues in view (Reports › Financial): each sale and cost in the
+ * month it is booked, investment apart.
+ */
+export interface ProfitFigures {
+  /** YYYY-MM. */
+  month: string;
+  /** Vouchers sold. */
+  salesTsh: number;
+  refundsTsh: number;
+  netTsh: number;
+  /** Costs by category, those with something in either month compared. */
+  costs: { category: CostCategory; group: CostGroup; amountTsh: number }[];
+  /** HashiNet's fees are the fee to date: the month is not invoiced yet. */
+  feeToDate: boolean;
+  directTsh: number;
+  grossTsh: number;
+  overheadsTsh: number;
+  operatingTsh: number;
+  financeTsh: number;
+  profitTsh: number;
+}
+
+/** A venue's month: its sales, its costs (its share of HashiNet's fees among them), its profit. */
+export interface FinancialVenue {
+  id: string;
+  name: string;
+  salesTsh: number;
+  costsTsh: number;
+  profitTsh: number;
+}
+
+/** Something in the books that needs a look, as Needs attention lists it. */
+export type FinancialAttention =
+  | { kind: "loss"; amountTsh: number }
+  | {
+      kind: "owed";
+      amountTsh: number;
+      to: string;
+      what: string;
+      dueOn: string | null;
+      overdue: boolean;
+    }
+  | { kind: "cash"; amountTsh: number; who: string }
+  | { kind: "approve"; amountTsh: number; who: string; what: string };
+
+/** A month of the books: open or closed, and the accounts not checked to its end. */
+export interface BooksMonth {
+  /** YYYY-MM. */
+  month: string;
+  closed: boolean;
+  unchecked: string[];
+}
+
+/** What the whole business owns and owes today. */
+export interface OwnsAndOwes {
+  inAccountsTsh: number;
+  accounts: string[];
+  inHandsTsh: number;
+  /** Routers, setups and equipment, at cost. */
+  equipmentTsh: number;
+  billsTsh: number;
+  loansTsh: number;
+  ownsTsh: number;
+  owesTsh: number;
+  worthTsh: number;
+}
+
+/** `GET /api/books/financial?month=`: Reports › Financial for the venues in view. */
+export interface FinancialView {
+  /** The month shown, and the months there are, newest first (YYYY-MM). */
+  month: string;
+  months: string[];
+  /** The month in progress. */
+  current: string;
+  figures: ProfitFigures;
+  /** The month before, when the books have one. */
+  before: ProfitFigures | null;
+  byMonth: { month: string; profitTsh: number }[];
+  attention: FinancialAttention[];
+  venues: FinancialVenue[];
+  /** The whole business's costs no venue carries; null unless the whole business is in view. */
+  sharedTsh: number | null;
+  /** The whole business's only (null otherwise): its cash flow and its accounts at each month's end. */
+  cashFlow: {
+    month: CashFlowFigures;
+    since: string;
+    sinceFigures: CashFlowFigures;
+    monthEnds: { month: string; inAccountsTsh: number }[];
+  } | null;
+  owns: OwnsAndOwes | null;
+  /** The months to close and reopen; null unless the whole business is in view. */
+  closes: BooksMonth[] | null;
+  canClose: boolean;
+  canReopen: boolean;
 }

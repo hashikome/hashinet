@@ -3,7 +3,7 @@
 import type { Loan, MoneyAccount, StatementCheckRecord } from "@hashinet/types";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { calendarDay, shortDate, todayIso } from "@/lib/dates";
+import { calendarDay, lastMonthEnd, shortDate, todayIso } from "@/lib/dates";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
 import { Dialog, DialogClose } from "../ui/dialog";
@@ -338,7 +338,8 @@ export function CheckStatement({
   onDone: (made: StatementCheckRecord) => void;
 }) {
   const { busy, errors, missing, check, clear, run } = useSubmit();
-  const [on, setOn] = useState(todayIso());
+  // A month's statement ends on its last day, as the bank sends it.
+  const [on, setOn] = useState(lastMonthEnd());
   const [balance, setBalance] = useState("");
   return (
     <Dialog label="Check against statement" onClose={onClose}>

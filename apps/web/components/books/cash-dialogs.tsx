@@ -7,9 +7,9 @@ import type {
   HandoverToCount,
   ReceiptUpload,
 } from "@hashinet/types";
+import { CATEGORY_NAME } from "@hashinet/types";
 import { useRef, useState } from "react";
 import { api, messageOf } from "@/lib/api";
-import { CATEGORY_NAME } from "@/lib/books";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
 import { useVenues } from "@/lib/venues";
