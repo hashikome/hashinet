@@ -40,8 +40,6 @@ export interface TodaySummary {
   takingsTsh: DecimalString;
   /** The money given back today. */
   refundsTsh: DecimalString;
-  /** The reader's own cash to hand over: their cash sales today, less the cash they gave back. */
-  yourCashTsh: DecimalString;
   /** The same weekday a week ago, up to this time of day, to compare with. */
   lastWeekTakingsTsh: DecimalString;
   /**

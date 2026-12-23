@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { AnalyticsModule } from "./analytics/analytics.module.js";
 import { MoneyAccountsModule } from "./books/accounts/money-accounts.module.js";
+import { CashModule } from "./books/cash/cash.module.js";
 import { ExpensesModule } from "./books/expenses/expenses.module.js";
 import { AuditModule } from "./core/audit/audit.module.js";
 import { authModule, type SignInOutside } from "./core/auth/auth.module.js";
@@ -9,6 +10,7 @@ import { configModule } from "./core/config/config.module.js";
 import { DatabaseModule } from "./core/database/database.module.js";
 import { EmailModule } from "./core/email/email.module.js";
 import type { EmailSender } from "./core/email/email-sender.js";
+import { FilesModule } from "./core/files/files.module.js";
 import { HealthController } from "./core/health/health.controller.js";
 import { BrandModule } from "./guest/brand/brand.module.js";
 import { PortalModule } from "./guest/portal/portal.module.js";
@@ -50,6 +52,7 @@ export function appModule(
     imports: [
       configModule(config, email),
       DatabaseModule,
+      FilesModule,
       EmailModule,
       MobileMoneyModule,
       SmsModule,
@@ -68,6 +71,7 @@ export function appModule(
       CostsModule,
       MoneyAccountsModule,
       ExpensesModule,
+      CashModule,
       RoutersModule,
       RadiusModule,
       VenuesModule,

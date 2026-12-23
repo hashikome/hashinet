@@ -48,8 +48,11 @@ export const api = {
   post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, body),
   put: <T>(path: string, body: unknown = {}) => request<T>("PUT", path, body),
   delete: <T = null>(path: string) => request<T>("DELETE", path, null),
-  /** A file sent as it is, such as a logo the API re-encodes. */
-  upload: <T>(path: string, file: Blob) => request<T>("PUT", path, file),
+  /** A file sent as it is, such as a logo or a receipt's photo the API re-encodes. */
+  upload: <T>(path: string, file: Blob, method: "PUT" | "POST" = "PUT") =>
+    request<T>(method, path, file),
+  /** Where the browser loads something the API serves to a signed-in reader, such as a receipt's photo. */
+  href: (path: string) => `${API_URL}${path}`,
   /** A download the API makes, such as a CSV, saved under the name it gives. */
   async download(path: string, fallbackName: string): Promise<void> {
     const response = await fetch(`${API_URL}${path}`, { credentials: "include" });

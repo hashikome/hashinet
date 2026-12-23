@@ -1,6 +1,6 @@
 "use client";
 
-import type { PaymentsReceived, RevenueSource, TodaySummary } from "@hashinet/types";
+import type { CashView, PaymentsReceived, RevenueSource, TodaySummary } from "@hashinet/types";
 import { useState } from "react";
 import { Button, CopyText, Figs, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
@@ -52,6 +52,8 @@ export default function PaymentsPage() {
   const rows = data ? [...data.payments, ...more] : [];
   const showsVenue = all.length > 1;
   const sells = useCan()("sale.record");
+  // The cash in the reader's hands, across days, until they hand it over.
+  const cash = useLoad("cash", () => api.get<CashView>("/api/cash"), [me.active.id]);
 
   return (
     <>
@@ -74,11 +76,11 @@ export default function PaymentsPage() {
               // Only whoever sells holds cash to hand over; the accountant never does.
               ...(sells
                 ? [
-                    [
-                      "Your cash",
-                      tsh(today.data?.yourCashTsh ?? 0),
-                      "to hand over today",
-                    ] satisfies [string, string, string],
+                    ["Your cash", tsh(cash.data?.me?.heldTsh ?? 0), "to hand over"] satisfies [
+                      string,
+                      string,
+                      string,
+                    ],
                   ]
                 : []),
             ]}

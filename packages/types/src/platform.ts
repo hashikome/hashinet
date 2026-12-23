@@ -453,7 +453,10 @@ export type IssueKind =
   | "venue_setup"
   | "bill_due"
   | "selling_paused"
-  | "supplier_bill_due";
+  | "supplier_bill_due"
+  | "cash_to_count"
+  | "cash_short"
+  | "cost_to_approve";
 export type IssueStatus = "open" | "resolved";
 export type IssueAction =
   | "opened"
@@ -473,6 +476,18 @@ export interface IssueBill {
   leftTsh: number;
   dueOn: string | null;
   voided: boolean;
+}
+
+/**
+ * Cash in people's hands, as its issue says it: a handover to count (`from`, `amountTsh`), one counted
+ * short (`to` counted `gotTsh`), or a cost from `from`'s cash waiting for approval (`what`).
+ */
+export interface IssueCash {
+  from: string;
+  to: string | null;
+  amountTsh: number;
+  gotTsh: number | null;
+  what: string | null;
 }
 
 /** What a step or a resolution was, as bounded facts the web words. */
@@ -502,6 +517,8 @@ export interface IssueRecord {
   overdue: boolean;
   /** A supplier's bill falling due: what it is for, who is owed, and what is left on it. */
   bill: IssueBill | null;
+  /** A cash issue: the handover or the cost it is about. */
+  cash: IssueCash | null;
   /** A bill issue or a selling-paused one: its business's access, and when its bills pause
    * selling; null for other kinds. */
   access: {

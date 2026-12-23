@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { PrismaService } from "../../core/database/prisma.service.js";
+import { FILE_STORE, type FileStore } from "../../core/files/file-store.js";
+import { NotAnImageError, processLogo } from "../../core/files/images.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
-import { NotAnImageError, processLogo } from "./brand-images.js";
-import { BRAND_STORE, type BrandStore } from "./brand-store.js";
 
 const FILE = /^logo-[0-9a-f]{16}\.webp$/;
 /**
@@ -29,7 +29,7 @@ export function logoUrl(key: string | null): string | null {
 export class Logos {
   constructor(
     private readonly db: PrismaService,
-    @Inject(BRAND_STORE) private readonly store: BrandStore,
+    @Inject(FILE_STORE) private readonly store: FileStore,
   ) {}
 
   /** Stores an upload as a logo of `ownerId` (a venue's or a business's id) and returns its key. */
@@ -70,7 +70,7 @@ export class Logos {
     ]);
     const kept = new Set([...venues, ...businesses].map((r) => r.logoKey));
     const settled = now.getTime() - SWEEP_AFTER_MS;
-    const stale = (await this.store.list()).filter(
+    const stale = (await this.store.list("")).filter(
       (file) => MADE_HERE.test(file.key) && !kept.has(file.key) && file.at.getTime() < settled,
     );
     for (const file of stale) await this.store.remove(file.key);

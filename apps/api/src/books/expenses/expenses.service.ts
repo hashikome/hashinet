@@ -22,6 +22,8 @@ import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { tsh } from "../../platform/billing/invoice-emails.js";
 import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
+import { freeOf, heldBy } from "../cash/held.js";
+import { receiptRoute } from "../cash/receipts.js";
 import { GROUP_OF, hashinetLine } from "./costs.js";
 
 const day = z.iso.date("must be a date");
@@ -100,6 +102,7 @@ const ROW_INCLUDE = {
   account: { select: { name: true } },
   recordedBy: { select: { user: { select: { name: true } } } },
   owedToMember: { select: { user: { select: { name: true } } } },
+  heldBy: { select: { user: { select: { name: true } } } },
 } as const satisfies Prisma.ExpenseInclude;
 type Row = Prisma.ExpenseGetPayload<{ include: typeof ROW_INCLUDE }>;
 type PaymentRow = Prisma.ExpensePaymentGetPayload<{
@@ -117,6 +120,13 @@ function paidFromOf(
 ): ExpenseLine["paidFrom"] {
   if (row.paid === "business" && row.account) return { kind: "account", name: row.account.name };
   if (row.paid === "own_money") return { kind: "own_money", who: payer };
+  if (row.paid === "cash") {
+    return {
+      kind: "cash",
+      who: row.heldBy?.user.name ?? "",
+      receipt: row.receiptKey === null ? null : receiptRoute(row.id),
+    };
+  }
   return lastPayment ? { kind: "account", name: lastPayment.account.name } : null;
 }
 
@@ -176,7 +186,14 @@ export class ExpensesService {
     const venues = staff.venueIds === null ? {} : { venueId: { in: staff.venueIds } };
     const [rows, invoices] = await Promise.all([
       this.db.expense.findMany({
-        where: { businessId, voidedAt: null, correctedBy: null, ...venues },
+        // A cost from someone's cash counts once approved; until then it waits in Cash.
+        where: {
+          businessId,
+          voidedAt: null,
+          correctedBy: null,
+          ...venues,
+          OR: [{ paid: { not: "cash" } }, { approvedAt: { not: null } }],
+        },
         include: ROW_INCLUDE,
       }),
       this.db.invoice.findMany({
@@ -351,9 +368,16 @@ export class ExpensesService {
     const businessId = businessOf(staff);
     const row = await tx.expense.findFirst({
       where: { id, businessId },
-      include: { correctedBy: { select: { id: true } } },
+      include: { correctedBy: { select: { id: true } }, writtenOff: { select: { id: true } } },
     });
     if (!row || !reaches(staff, row.venueId)) throw notFound();
+    if (row.paid === "cash" && row.approvedAt === null) {
+      throw new ConflictException(apiError("CONFLICT", "It is waiting for approval."));
+    }
+    // A short handover's write-off stands with the handover it settled.
+    if (row.writtenOff !== null) {
+      throw new ConflictException(apiError("CONFLICT", "It settles a short handover."));
+    }
     if (row.voidedAt !== null) {
       throw new ConflictException(apiError("CONFLICT", "It is void."));
     }
@@ -377,6 +401,15 @@ export class ExpensesService {
       if (input.amountTsh < paidTsh) {
         throw invalid({ amountTsh: `can't be below what was paid on it` });
       }
+      // Paid from someone's cash, a higher amount takes more of it: they must hold it.
+      if (row.paid === "cash" && row.heldById !== null && input.amountTsh > row.amountTsh) {
+        const free = freeOf(await heldBy(tx, businessId, row.heldById));
+        if (input.amountTsh - row.amountTsh > free) {
+          throw invalid({
+            amountTsh: `is more than its payer holds: ${tsh(Math.max(0, free))} more`,
+          });
+        }
+      }
       const fixed = await tx.expense.create({
         data: {
           businessId,
@@ -392,6 +425,10 @@ export class ExpensesService {
           owedToId: row.owedToId,
           invoiceNo: row.invoiceNo,
           dueOn: row.dueOn,
+          heldById: row.heldById,
+          receiptKey: row.receiptKey,
+          approvedAt: row.approvedAt,
+          approvedById: row.approvedById,
           recordedById: staff.membershipId,
           correctsId: row.id,
           firstId: firstOf(row),

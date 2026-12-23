@@ -344,6 +344,8 @@ model Business {
   feeLowerRateBp       Int            @default(250) @map("fee_lower_rate_bp")
   feeLowerRateAboveTsh Int            @default(2000000) @map("fee_lower_rate_above_tsh")
   feeMinimumTsh        Int            @default(5000) @map("fee_minimum_tsh")
+  /// The most someone pays from the cash they hold without approval; the owner sets it in Settings.
+  pettyLimitTsh        Int            @default(20000) @map("petty_limit_tsh")
   /// What it may do (ADR-0014, 2), by its bills or held by hand; the API refuses selling while it is
   /// read-only or suspended.
   access               ServiceAccess  @default(enabled)
@@ -368,6 +370,7 @@ model Business {
   moneyAccounts     MoneyAccount[]
   expenses          Expense[]
   billClaims        BillClaim[]
+  cashHandovers     CashHandover[]
   accessChanges     ServiceAccessChange[]
   venues            Venue[]
   portal            BusinessPortal?
@@ -426,6 +429,11 @@ model Membership {
   expensePayments  ExpensePayment[]
   billClaims       BillClaim[]           @relation("BillClaimBy")
   claimsConfirmed  BillClaim[]           @relation("BillClaimConfirmedBy")
+  cashHeld         Expense[]             @relation("ExpenseHeldBy")
+  costsApproved    Expense[]             @relation("ExpenseApprovedBy")
+  handedOver       CashHandover[]        @relation("HandoverFrom")
+  handedTo         CashHandover[]        @relation("HandoverTo")
+  handoversSettled CashHandover[]        @relation("HandoverSettledBy")
 
   @@unique([userId, scope, businessId])
   @@index([businessId])
@@ -1153,6 +1161,13 @@ enum IssueKind {
   /// A bill the business owes a supplier, due within 3 days or overdue: for whoever keeps the books;
   /// it resolves once the bill is paid or voided.
   supplier_bill_due
+  /// Cash handed to someone, for them alone to count; it resolves once counted.
+  cash_to_count
+  /// A handover counted short: the owner's, to recover or write off; it resolves once settled.
+  cash_short
+  /// A cost above the petty-cash limit, paid from someone's cash: for those who approve; it
+  /// resolves once approved.
+  cost_to_approve
 
   @@map("issue_kind")
 }
@@ -1726,6 +1741,7 @@ model MoneyAccount {
   expenses        Expense[]
   expensePayments ExpensePayment[]
   billClaims      BillClaim[]
+  handovers       CashHandover[]
 
   @@unique([businessId, id])
   @@unique([businessId, name])
@@ -1755,6 +1771,9 @@ enum ExpensePaid {
   own_money
   /// Not yet: a bill the business owes, to a supplier or to the person who paid it themselves.
   owed
+  /// From the cash a person holds (`heldById`), with its receipt; above the business's petty-cash limit
+  /// it waits for approval, and only an approved one leaves their cash.
+  cash
 
   @@map("expense_paid")
 }
@@ -1791,6 +1810,11 @@ model Expense {
   voidedAt     DateTime?       @map("voided_at") @db.Timestamptz(3)
   voidedById   String?         @map("voided_by_id") @db.Uuid
   voidReason   String?         @map("void_reason") @db.VarChar(240)
+  /// Paid from cash: whose cash, the receipt's stored photo, and who approved it and when (null: waiting).
+  heldById     String?         @map("held_by_id") @db.Uuid
+  receiptKey   String?         @map("receipt_key") @db.VarChar(160)
+  approvedAt   DateTime?       @map("approved_at") @db.Timestamptz(3)
+  approvedById String?         @map("approved_by_id") @db.Uuid
   createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -1799,13 +1823,63 @@ model Expense {
   owedToMember Membership?      @relation("ExpenseOwedTo", fields: [owedToId], references: [id], onDelete: SetNull)
   recordedBy   Membership?      @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
   voidedBy     Membership?      @relation("ExpenseVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  heldBy       Membership?      @relation("ExpenseHeldBy", fields: [heldById], references: [id], onDelete: NoAction)
+  approvedBy   Membership?      @relation("ExpenseApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  writtenOff   CashHandover?
   corrects     Expense?         @relation("ExpenseCorrection", fields: [correctsId], references: [id], onDelete: NoAction)
   correctedBy  Expense?         @relation("ExpenseCorrection")
   payments     ExpensePayment[]
 
   @@index([businessId, on])
   @@index([businessId, paid])
+  @@index([heldById])
   @@map("expenses")
+}
+
+/// How the owner settled a short handover.
+enum HandoverSettled {
+  /// The giver still holds what was short, to bring.
+  recover
+  /// Lost: a General cost paid from the giver's cash (`writeOffId`).
+  written_off
+
+  @@map("handover_settled")
+}
+
+/// Cash passed from the person who holds it to another, or paid into one of the business's accounts:
+/// nothing earned or spent. Whoever receives it counts it (`gotTsh`); until then it is still the giver's.
+/// Paid into an account, it is counted as it is recorded. What was short stays the giver's, until the
+/// owner settles it.
+model CashHandover {
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String           @map("business_id") @db.Uuid
+  fromId       String           @map("from_id") @db.Uuid
+  /// To a person, or into an account: one of them (CHECK).
+  toId         String?          @map("to_id") @db.Uuid
+  accountId    String?          @map("account_id") @db.Uuid
+  amountTsh    Int              @map("amount_tsh")
+  /// What the receiver counted, and when; null while it waits to be counted.
+  gotTsh       Int?             @map("got_tsh")
+  countedAt    DateTime?        @map("counted_at") @db.Timestamptz(3)
+  /// The business day it was handed over, YYYY-MM-DD.
+  on           DateTime         @db.Date
+  settled      HandoverSettled?
+  settledAt    DateTime?        @map("settled_at") @db.Timestamptz(3)
+  settledById  String?          @map("settled_by_id") @db.Uuid
+  writeOffId   String?          @unique @map("write_off_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business  Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  from      Membership    @relation("HandoverFrom", fields: [fromId], references: [id], onDelete: NoAction)
+  to        Membership?   @relation("HandoverTo", fields: [toId], references: [id], onDelete: NoAction)
+  account   MoneyAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  settledBy Membership?   @relation("HandoverSettledBy", fields: [settledById], references: [id], onDelete: SetNull)
+  writeOff  Expense?      @relation(fields: [writeOffId], references: [id], onDelete: NoAction)
+
+  @@index([businessId, createdAt])
+  @@index([fromId])
+  @@index([toId])
+  @@map("cash_handovers")
 }
 
 /// A payment towards a bill (an expense owed), a part or all of it, from one of the business's accounts.

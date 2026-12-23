@@ -26,7 +26,7 @@ describe("loadConfig", () => {
     const config = loadConfig(BASE);
     expect(config.email.outboxDir).toBe(join(root, "data/email/"));
     expect(config.providers.context.dataDir).toBe(join(root, "data/"));
-    expect(config.brand.storeDir).toBe(join(root, "data/brand/"));
+    expect(config.files.storeDir).toBe(join(root, "data/files/"));
   });
 
   test("defaults fill everything optional", () => {

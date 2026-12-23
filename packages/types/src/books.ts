@@ -53,7 +53,8 @@ export type CostCategory = ExpenseCategory | "hashinet_fees" | "sms_credits";
 /** The groups the reports add up: direct costs, overheads, finance, and investment (outside profit). */
 export type CostGroup = "direct" | "overheads" | "finance" | "investment";
 
-/** How an expense was paid when it was recorded. */
+/** How an expense is paid when it is added in Finance › Expenses; a cost from someone's cash is paid
+ * from Cash (`CashCostInput`). */
 export const EXPENSE_PAID = ["business", "own_money", "owed"] as const;
 export type ExpensePaid = (typeof EXPENSE_PAID)[number];
 
@@ -79,6 +80,8 @@ export interface ExpenseLine {
     | { kind: "account"; name: string }
     /** `who` is null once the person who paid has left and their membership is gone. */
     | { kind: "own_money"; who: string | null }
+    /** Paid from the cash a person holds, with its receipt (`receipt`: its photo's route). */
+    | { kind: "cash"; who: string; receipt: string | null }
     | { kind: "hashinet" }
     | null;
   owedTo: string | null;
@@ -119,4 +122,90 @@ export interface BillClaimRecord {
   reference: string;
   paidOn: string;
   by: string | null;
+}
+
+/** Where one person's cash stands: what they hold, and what of it waits to be counted by someone else. */
+export interface CashHolder {
+  membershipId: string;
+  name: string;
+  heldTsh: number;
+  /** Handed over, not counted yet: still theirs, but not theirs to hand over again. */
+  handedOutTsh: number;
+  /** Costs from their cash waiting for approval: kept back, so it can't be handed over too. */
+  waitingCostsTsh: number;
+  /** What they may hand over or pay from now: held, less both of the above. */
+  freeTsh: number;
+  /** Where it stands, worded once here: "Handed to Grace, not counted yet", "TSh 500 short in a handover". */
+  state: "holding" | "handed_out" | "short";
+  /** The open short handover, for the owner to settle. */
+  short: { handoverId: string; shortTsh: number } | null;
+  /** The person it is waiting with, when handed out. */
+  handedTo: string | null;
+}
+
+/** A handover waiting for the reader to count it. */
+export interface HandoverToCount {
+  id: string;
+  from: string;
+  amountTsh: number;
+  /** When it was handed over, ISO. */
+  at: string;
+}
+
+/** A cost paid from someone's cash, above the business's petty-cash limit, waiting for approval. */
+export interface CostToApprove {
+  id: string;
+  from: string;
+  what: string;
+  category: ExpenseCategory;
+  amountTsh: number;
+  venue: { id: string; name: string } | null;
+  /** The receipt photo's route. */
+  receipt: string | null;
+}
+
+/** One movement of cash today: a cash sale or refund, a cost paid from cash, or a handover. */
+export interface CashMovement {
+  /** ISO time. */
+  at: string;
+  who: string;
+  kind: "sale" | "refund" | "cost" | "handover" | "banked";
+  /** What the reader sees: "Sold 1 day", "Handed to Grace Wambura, not counted yet". */
+  what: string;
+  /** Positive in, negative out; a handover is shown as moved, not earned or spent. */
+  amountTsh: number;
+}
+
+/** Someone, or an account, the reader may hand cash to. */
+export interface HandoverTarget {
+  kind: "person" | "account";
+  id: string;
+  name: string;
+}
+
+/**
+ * `GET /api/cash`: the cash in people's hands, for the reader. Whoever sells sees their own; a venue
+ * manager their venues' people; the whole business's keepers everyone's.
+ */
+export interface CashView {
+  /** The reader's own cash; null for whoever never holds any (the accountant). */
+  me: CashHolder | null;
+  toCount: HandoverToCount[];
+  /** Null when the reader can't approve. */
+  toApprove: CostToApprove[] | null;
+  /** Null when the reader sees only their own cash. */
+  people: CashHolder[] | null;
+  /** Today's movements, for those who see people's cash. */
+  movements: CashMovement[] | null;
+  /** The most a cost from cash may be without approval. */
+  pettyLimitTsh: number;
+  /** Who the reader may hand over to. */
+  targets: HandoverTarget[];
+  /** Whether the reader settles short handovers (the owner). */
+  canSettle: boolean;
+}
+
+/** `POST /api/cash/receipts`: the stored photo, to name in the cost. */
+export interface ReceiptUpload {
+  receiptKey: string;
 }

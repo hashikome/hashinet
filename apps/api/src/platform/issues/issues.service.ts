@@ -1,6 +1,7 @@
 import {
   type IssueAction,
   type IssueBill,
+  type IssueCash,
   type IssueCount,
   type IssueDetail,
   type IssueEventData,
@@ -40,17 +41,24 @@ export const PLATFORM_WORKSPACE = { scope: "platform", businessId: null } as con
  * is its business's owner's alone, and paying it is what closes it (ADR-0011, 3); selling paused by
  * it is its managers' to know, the owner having the bill, and operators find out from Sell.
  */
-const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean }> = {
-  router_offline: { seenBy: "issue.network.read", worked: true },
+const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean; personal: boolean }> = {
+  router_offline: { seenBy: "issue.network.read", worked: true, personal: false },
   // Opened only in the platform's workspace, so HashiNet's team alone sees it.
-  router_setup: { seenBy: "issue.network.read", worked: true },
-  venue_package: { seenBy: "issue.network.read", worked: true },
-  venue_setup: { seenBy: "issue.network.read", worked: true },
-  bill_due: { seenBy: "issue.bill.read", worked: false },
-  selling_paused: { seenBy: "issue.selling.read", worked: false },
+  router_setup: { seenBy: "issue.network.read", worked: true, personal: false },
+  venue_package: { seenBy: "issue.network.read", worked: true, personal: false },
+  venue_setup: { seenBy: "issue.network.read", worked: true, personal: false },
+  bill_due: { seenBy: "issue.bill.read", worked: false, personal: false },
+  selling_paused: { seenBy: "issue.selling.read", worked: false, personal: false },
   // Paying the bill, or voiding it, is what closes it.
-  supplier_bill_due: { seenBy: "issue.books.read", worked: false },
+  supplier_bill_due: { seenBy: "issue.books.read", worked: false, personal: false },
+  // Cash handed to someone is theirs alone to count: its holder is the person it was handed to.
+  cash_to_count: { seenBy: "cash.count", worked: false, personal: true },
+  // Settling the short, or approving the cost, is what closes them.
+  cash_short: { seenBy: "cash.settle", worked: false, personal: false },
+  cost_to_approve: { seenBy: "cash.approve", worked: false, personal: false },
 };
+/** Kinds only their holder sees. */
+const PERSONAL = (Object.keys(KINDS) as IssueKind[]).filter((k) => KINDS[k].personal);
 /** The kinds a role doesn't see, by the policy's own actions. */
 const hiddenFrom = (role: MembershipRole) =>
   (Object.keys(KINDS) as IssueKind[]).filter((k) => {
@@ -64,6 +72,8 @@ type Workspace = { scope: "platform" | "business"; businessId: string | null };
 const PLATFORM_KINDS_FOR_OPERATORS: IssueKind[] = ["router_offline", "router_setup", "venue_setup"];
 
 type Db = Prisma.TransactionClient;
+/** What each issue's row is about, read once for a page of them. */
+type Facts = { bills: Map<string, IssueBill>; cash: Map<string, IssueCash> };
 
 export const handInput = z.object({ to: z.uuid(), note: oneLine(500).nullable().default(null) });
 export const takeOverInput = z.object({ reason: oneLine(500).min(1, "is required") });
@@ -141,9 +151,9 @@ export class IssuesService {
       }),
       this.count(staff),
     ]);
-    const bills = await this.billsOf(rows);
+    const facts = await this.factsOf(rows);
     return {
-      issues: rows.map((row) => this.record(staff, row, bills)),
+      issues: rows.map((row) => this.record(staff, row, facts)),
       kinds: (Object.keys(KINDS) as IssueKind[]).filter((k) => !hiddenFrom(staff.role).includes(k)),
       openCount: count.openCount,
     };
@@ -184,7 +194,7 @@ export class IssuesService {
         : null,
     ]);
     return {
-      issue: this.record(staff, row, await this.billsOf([row])),
+      issue: this.record(staff, row, await this.factsOf([row])),
       events: events.map((e) => ({
         at: e.at.toISOString(),
         actor: e.actor ? person(e.actor) : null,
@@ -284,7 +294,12 @@ export class IssuesService {
   }
 
   private async releaseHeld(holder: Prisma.IssueWhereInput, by: Principal, db: Db): Promise<void> {
-    const where = { ...holder, status: "open" } satisfies Prisma.IssueWhereInput;
+    // A personal issue stays with its person: nobody else may count cash handed to them.
+    const where = {
+      ...holder,
+      status: "open",
+      kind: { notIn: PERSONAL },
+    } satisfies Prisma.IssueWhereInput;
     // Cleared on the same facts it was found by, in one statement: an issue claimed or resolved meanwhile
     // keeps its new holder, and only what was released gets an event.
     const held = await db.issue.updateManyAndReturn({
@@ -412,9 +427,12 @@ export class IssuesService {
     return {
       scope: "business",
       businessId: staff.businessId ?? "",
-      ...(staff.venueIds === null
-        ? {}
-        : { OR: [{ venueId: null }, { venueId: { in: staff.venueIds } }] }),
+      AND: [
+        staff.venueIds === null
+          ? {}
+          : { OR: [{ venueId: null }, { venueId: { in: staff.venueIds } }] },
+        { OR: [{ kind: { notIn: PERSONAL } }, { holderId: staff.membershipId }] },
+      ],
       kind: { notIn: hiddenFrom(staff.role) },
     };
   }
@@ -531,6 +549,56 @@ export class IssuesService {
    * What each supplier bill issue is about (`bill:<first row of its chain>`): the bill as it stands, its
    * newest correction, and what is left on it.
    */
+  private async factsOf(rows: Row[]): Promise<Facts> {
+    const [bills, cash] = await Promise.all([this.billsOf(rows), this.cashOf(rows)]);
+    return { bills, cash };
+  }
+
+  /**
+   * What each cash issue is about: a handover (`handover:<id>`, `short:<id>`) or a cost from someone's
+   * cash (`approve:<expense id>`), as it stands.
+   */
+  private async cashOf(rows: Row[]): Promise<Map<string, IssueCash>> {
+    const ids = (kinds: IssueKind[], prefix: string) =>
+      rows.filter((r) => kinds.includes(r.kind)).map((r) => r.key.slice(prefix.length));
+    const handoverIds = [...ids(["cash_to_count"], "handover:"), ...ids(["cash_short"], "short:")];
+    const costIds = ids(["cost_to_approve"], "approve:");
+    if (handoverIds.length === 0 && costIds.length === 0) return new Map();
+    const name = { select: { user: { select: { name: true } } } } as const;
+    const [handovers, costs] = await Promise.all([
+      this.db.cashHandover.findMany({
+        where: { id: { in: handoverIds } },
+        select: { id: true, amountTsh: true, gotTsh: true, from: name, to: name },
+      }),
+      this.db.expense.findMany({
+        where: { id: { in: costIds } },
+        select: { id: true, what: true, amountTsh: true, heldBy: name },
+      }),
+    ]);
+    const out = new Map<string, IssueCash>();
+    for (const h of handovers) {
+      const fact = {
+        from: h.from.user.name,
+        to: h.to?.user.name ?? null,
+        amountTsh: h.amountTsh,
+        gotTsh: h.gotTsh,
+        what: null,
+      };
+      out.set(`handover:${h.id}`, fact);
+      out.set(`short:${h.id}`, fact);
+    }
+    for (const e of costs) {
+      out.set(`approve:${e.id}`, {
+        from: e.heldBy?.user.name ?? "",
+        to: null,
+        amountTsh: e.amountTsh,
+        gotTsh: null,
+        what: e.what,
+      });
+    }
+    return out;
+  }
+
   private async billsOf(rows: Row[]): Promise<Map<string, IssueBill>> {
     const firsts = rows
       .filter((r) => r.kind === "supplier_bill_due")
@@ -575,7 +643,7 @@ export class IssuesService {
     );
   }
 
-  private record(staff: Principal, row: Row, bills: Map<string, IssueBill>): IssueRecord {
+  private record(staff: Principal, row: Row, facts: Facts): IssueRecord {
     const lastActivity = row.events[0]?.at ?? row.openedAt;
     const open = row.status === "open";
     const mine = row.holderId === staff.membershipId;
@@ -593,7 +661,8 @@ export class IssuesService {
       cause: ROUTER_CONDITIONS.find((c) => c === row.cause) ?? null,
       overdue:
         (row.kind === "bill_due" || row.kind === "supplier_bill_due") && row.cause === "overdue",
-      bill: row.kind === "supplier_bill_due" ? (bills.get(row.key) ?? null) : null,
+      bill: row.kind === "supplier_bill_due" ? (facts.bills.get(row.key) ?? null) : null,
+      cash: facts.cash.get(row.key) ?? null,
       access:
         (row.kind === "bill_due" || row.kind === "selling_paused") && row.business
           ? {

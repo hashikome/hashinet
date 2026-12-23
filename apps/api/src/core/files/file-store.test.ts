@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { R2BrandStore } from "./brand-store.js";
+import { R2FileStore } from "./file-store.js";
 
 /** Stands in for R2: what matters here is what is asked of it, signed, at which address. */
 const objects = new Map<string, { bytes: Uint8Array<ArrayBuffer>; type: string | null }>();
@@ -49,14 +49,14 @@ const server = Bun.serve({
 
 afterAll(() => server.stop(true));
 
-const store = new R2BrandStore({
+const store = new R2FileStore({
   endpoint: `http://127.0.0.1:${server.port}`,
   bucket: "hashinet",
   accessKeyId: "key",
   secretAccessKey: "secret",
 });
 
-describe("R2BrandStore", () => {
+describe("R2FileStore", () => {
   test("stores, reads and removes a file in the bucket, with signed requests", async () => {
     const key = "venue/logo-0123456789abcdef.webp";
     const bytes = new Uint8Array([1, 2, 3]);
@@ -72,7 +72,7 @@ describe("R2BrandStore", () => {
   test("lists every file across pages, with when it was written", async () => {
     await store.put("a/logo-0000000000000001.webp", new Uint8Array([1]));
     await store.put("b/background-0000000000000002.webp", new Uint8Array([2]));
-    const listed = await store.list();
+    const listed = await store.list("");
     expect(listed.map((f) => f.key).sort()).toEqual([
       "a/logo-0000000000000001.webp",
       "b/background-0000000000000002.webp",

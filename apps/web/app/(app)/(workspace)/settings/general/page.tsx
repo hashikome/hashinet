@@ -1,6 +1,6 @@
 "use client";
 
-import { type BusinessProfile, REGIONS, type Region } from "@hashinet/types";
+import { type BusinessProfile, type CashView, REGIONS, type Region } from "@hashinet/types";
 import { useState } from "react";
 import { LogoPicker } from "@/components/guest/logo-picker";
 import { useStepUp } from "@/components/people/confirm-its-you";
@@ -10,6 +10,7 @@ import { Button, Field, Head, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
+import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
 
@@ -40,8 +41,89 @@ export default function GeneralSettingsPage() {
           }}
         />
       ) : null}
+      {can("cash.limit") ? <PettyCash /> : null}
       {can("business.close") ? <CloseBusiness name={me.active.business?.name ?? ""} /> : null}
     </>
+  );
+}
+
+/**
+ * Petty cash (prototype `settings`): the most whoever holds cash pays from it at once, with the receipt;
+ * above it, a manager approves first. The owner's.
+ */
+function PettyCash() {
+  const { me } = useSession();
+  const cash = useLoad("cash", () => api.get<CashView>("/api/cash"), [me.active.id]);
+  const { busy, errors, missing, check, clear, run } = useSubmit();
+  const [typed, setTyped] = useState<string | null>(null);
+  const limit = cash.data?.pettyLimitTsh ?? null;
+  const value = typed ?? (limit === null ? "" : limit.toLocaleString("en-GB"));
+  return (
+    <section className="panel split" style={{ maxWidth: 1040 }}>
+      <div className="split-head">
+        <h2>Petty cash</h2>
+        <p className="muted">
+          Small costs whoever holds cash pays from it, with the receipt. Above this, a manager
+          approves first.
+        </p>
+      </div>
+      {cash.error ? <LoadFailed error={cash.error} retry={cash.reload} /> : null}
+      <form
+        className="form"
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const s = value.replace(/[\s,]/g, "");
+          const amount = /^\d+$/.test(s) ? Number(s) : null;
+          if (
+            !check([
+              [
+                "gp-l",
+                amount === null
+                  ? "Enter the most someone may pay from their cash without approval."
+                  : null,
+              ],
+            ]) ||
+            amount === null
+          )
+            return;
+          const ok = await run(
+            () => api.put("/api/cash/limit", { pettyLimitTsh: amount }),
+            `Costs up to ${tsh(amount)} are paid at once; above it, a manager approves first.`,
+          );
+          if (ok) {
+            setTyped(null);
+            void cash.reload();
+          }
+        }}
+      >
+        <Field
+          label="Pay at once up to (TSh)"
+          id="gp-l"
+          error={
+            missing["gp-l"] ??
+            (errors.pettyLimitTsh ? `The limit ${errors.pettyLimitTsh}.` : undefined)
+          }
+        >
+          <input
+            id="gp-l"
+            className="input num"
+            inputMode="numeric"
+            style={{ maxWidth: 200 }}
+            value={value}
+            onChange={(e) => {
+              clear("gp-l");
+              setTyped(e.target.value);
+            }}
+          />
+        </Field>
+        <div className="actions">
+          <Button kind="primary" type="submit" busy={busy}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </section>
   );
 }
 

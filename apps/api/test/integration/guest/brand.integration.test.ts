@@ -11,7 +11,7 @@ import { businessMember, sellingVenue, testBusinessId } from "../people.js";
 
 const t = useTestDatabase();
 const BRAND_DIR = join(tmpdir(), `hashinet-brand-${Date.now()}`);
-const api = useApi({ BRAND_STORE_DIR: BRAND_DIR });
+const api = useApi({ FILE_STORE_DIR: BRAND_DIR });
 
 const LOOK: PortalLook = { ...HASHINET_PORTAL, ...HASHINET_COLOURS };
 

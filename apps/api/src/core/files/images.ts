@@ -8,6 +8,14 @@ const ACCEPTED = new Set(["jpeg", "png", "webp"]);
 /** Refused: not one of the accepted image types, or not an image at all. */
 export class NotAnImageError extends Error {}
 
+/** Decodes an accepted image and turns it upright, refusing anything else. */
+async function decoded(input: Uint8Array) {
+  const image = sharp(input, { failOn: "error", limitInputPixels: 50_000_000 });
+  const { format } = await image.metadata();
+  if (!ACCEPTED.has(format)) throw new NotAnImageError();
+  return image.rotate();
+}
+
 /**
  * Turns an upload into what a guest's phone loads. Nothing arrives as it was sent: the file is
  * decoded (which refuses anything else, SVG with its scripts among it), turned upright, stripped
@@ -17,13 +25,25 @@ export class NotAnImageError extends Error {}
 export async function processLogo(input: Uint8Array): Promise<Uint8Array> {
   const size = 256;
   try {
-    const image = sharp(input, { failOn: "error", limitInputPixels: 50_000_000 });
-    const { format } = await image.metadata();
-    if (!ACCEPTED.has(format)) throw new NotAnImageError();
-    return await image
-      .rotate()
+    return await (await decoded(input))
       .resize({ width: size, height: size, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 90 })
+      .toBuffer();
+  } catch {
+    throw new NotAnImageError();
+  }
+}
+
+/**
+ * Turns a photo of a receipt into what is kept: large enough to read every line, stripped of its
+ * metadata (the phone's location among it), and re-encoded as WebP.
+ */
+export async function processReceipt(input: Uint8Array): Promise<Uint8Array> {
+  const size = 1600;
+  try {
+    return await (await decoded(input))
+      .resize({ width: size, height: size, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80 })
       .toBuffer();
   } catch {
     throw new NotAnImageError();

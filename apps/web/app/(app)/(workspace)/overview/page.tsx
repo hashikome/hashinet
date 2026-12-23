@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  CashView,
   PaymentsReceived,
   RouterList,
   RouterRecord,
@@ -11,7 +12,8 @@ import type {
 } from "@hashinet/types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { HandOver, PayCost } from "@/components/books/cash-dialogs";
 import { ProtectNotice } from "@/components/people/protect";
 import { GettingStarted } from "@/components/platform/onboarding";
 import { PlatformOverviewPage } from "@/components/platform/platform-overview";
@@ -19,6 +21,7 @@ import { SellButton } from "@/components/sales/sell";
 import { LineChart } from "@/components/ui/chart";
 import {
   Attention,
+  Button,
   ButtonLink,
   CONDITION,
   DOWN,
@@ -196,7 +199,7 @@ function DevicesToday({ hours }: { hours: TodaySummary["devicesByHour"] }) {
 
 /**
  * An operator's day at their venue (prototype `operatorToday`): who is online and whose time ends
- * soon, what they sold, and the cash they hand over: their cash sales less the cash they gave back.
+ * soon, what they sold, and the cash still in their hands, which they pay small costs from and hand over.
  */
 function OperatorToday({
   today,
@@ -221,6 +224,13 @@ function OperatorToday({
     () => api.get<PaymentsReceived>(`/api/payments/received?by=me&day=${today.day}${venueQuery}`),
     [me.active.id, venueQuery, today.day],
   );
+  const cash = useLoad("cash", () => api.get<CashView>("/api/cash"), [me.active.id]);
+  const [open, setOpen] = useState<"hand" | "cost" | null>(null);
+  const done = () => {
+    setOpen(null);
+    void cash.reload();
+  };
+  const held = cash.data?.me ?? null;
   const router = routers[0];
   return (
     <>
@@ -229,7 +239,7 @@ function OperatorToday({
         items={[
           ["Online now", String(today.onlineNow), "devices"],
           ["Sold today", String(today.sold), "vouchers"],
-          ["Cash today", tsh(today.yourCashTsh), "to hand over"],
+          ["Yours to hand over", tsh(held?.heldTsh ?? 0), "still in your hands"],
           router
             ? ["Router", CONDITION[router.condition][0], routerDetail(router)]
             : ["Router", "Not set up", ""],
@@ -267,9 +277,21 @@ function OperatorToday({
         <Panel
           title="Your sales today"
           right={
-            <Link className="link" href="/vouchers">
-              Vouchers
-            </Link>
+            held && held.freeTsh > 0 && cash.data?.targets.length ? (
+              <span className="actions">
+                <Button onClick={() => setOpen("cost")}>Pay a cost</Button>
+                <Button onClick={() => setOpen("hand")}>Hand over cash</Button>
+              </span>
+            ) : held && held.handedOutTsh > 0 ? (
+              <span className="muted small">
+                {tsh(held.handedOutTsh)} waiting for {held.handedTo?.split(" ")[0] ?? "them"} to
+                count
+              </span>
+            ) : (
+              <Link className="link" href="/vouchers">
+                Vouchers
+              </Link>
+            )
           }
         >
           {mine.data?.payments.length ? (
@@ -284,13 +306,29 @@ function OperatorToday({
                   tsh(p.amountTsh),
                 ],
               }))}
-              total={["Cash to hand over", "", "", tsh(today.yourCashTsh)]}
+              total={["Cash to hand over", "", "", tsh(held?.heldTsh ?? 0)]}
             />
           ) : (
             <p className="muted empty">Nothing sold yet today. Tap Sell for the first guest.</p>
           )}
         </Panel>
       </div>
+      {open === "hand" && held && cash.data ? (
+        <HandOver
+          me={held}
+          targets={cash.data.targets}
+          onClose={() => setOpen(null)}
+          onDone={done}
+        />
+      ) : null}
+      {open === "cost" && held && cash.data ? (
+        <PayCost
+          me={held}
+          limitTsh={cash.data.pettyLimitTsh}
+          onClose={() => setOpen(null)}
+          onDone={done}
+        />
+      ) : null}
     </>
   );
 }

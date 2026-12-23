@@ -66,7 +66,7 @@ export interface AppConfig {
       dataDir: string;
     };
   };
-  brand: {
+  files: {
     /** Cloudflare R2; required in production. Unset elsewhere, images go to `storeDir`. */
     r2: { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string } | null;
     storeDir: string;
@@ -135,7 +135,7 @@ const schema = z.object({
   R2_BUCKET: z.string().min(1).nullable().default(null),
   R2_ACCESS_KEY_ID: z.string().min(1).nullable().default(null),
   R2_SECRET_ACCESS_KEY: z.string().min(1).nullable().default(null),
-  BRAND_STORE_DIR: z.string().min(1).default(join(DATA_DIR, "brand/")),
+  FILE_STORE_DIR: z.string().min(1).default(join(DATA_DIR, "files/")),
   MIKROTIK_API_PORT: z.coerce.number().int().min(1).max(65535).default(8728),
   MIKROTIK_CONNECT_TIMEOUT: z.coerce.number().int().min(1).max(120).default(10),
   MIKROTIK_TARGET_OVERRIDE: z
@@ -268,7 +268,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         dataDir: DATA_DIR,
       },
     },
-    brand: {
+    files: {
       r2:
         c.R2_ENDPOINT !== null &&
         c.R2_BUCKET !== null &&
@@ -281,7 +281,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
               secretAccessKey: c.R2_SECRET_ACCESS_KEY,
             }
           : null,
-      storeDir: c.BRAND_STORE_DIR,
+      storeDir: c.FILE_STORE_DIR,
     },
     mikrotik: {
       apiPort: c.MIKROTIK_API_PORT,

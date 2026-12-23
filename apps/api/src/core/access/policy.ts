@@ -84,6 +84,18 @@ const POLICY = {
   "expense.record": BOOKS,
   // "I've paid" on one of HashiNet's invoices: whoever keeps the whole business's books tells HashiNet.
   "bill.claim": WHOLE_BOOKS,
+  // Cash in people's hands (business-books.md, B3). Whoever sells holds the cash they take, hands it
+  // over and pays small costs from it with the receipt; whoever is handed it counts it. The cash page
+  // shows a seller their own, a venue manager their venues' people, the whole business's keepers everyone.
+  "cash.read": [...BUSINESS_MANAGERS, "venue_operator", "accountant"],
+  "cash.hand_over": [...BUSINESS_MANAGERS, "venue_operator"],
+  "cash.count": BUSINESS_MANAGERS,
+  "cash.pay_cost": [...BUSINESS_MANAGERS, "venue_operator"],
+  // A cost above the petty-cash limit waits for the owner or a manager, a venue manager at their
+  // venues; a short handover is the owner's to recover or write off, as is the limit itself.
+  "cash.approve": BUSINESS_MANAGERS,
+  "cash.settle": ["owner"],
+  "cash.limit": ["owner"],
   "customer.read": BUSINESS_MANAGERS,
   "analytics.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS, "accountant"],
   // Sales across businesses and HashiNet's fees: the platform's admins and managers, as Fees and

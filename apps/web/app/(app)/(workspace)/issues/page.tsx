@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { when } from "@/lib/dates";
-import { issuePill, issueTitle, issueWhere, KIND_NAME } from "@/lib/issues";
+import { FOR_READER, issuePill, issueTitle, issueWhere, KIND_NAME } from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
@@ -155,8 +155,8 @@ export default function IssuesPage() {
                     <span className="num nowrap" key="s">
                       {when(i.openedAt)}
                     </span>,
-                    // A bill is the business's books' people's, who alone see it: nobody holds it.
-                    i.kind === "bill_due" || i.kind === "supplier_bill_due" ? (
+                    // A bill, or cash to count, settle or approve, is for whoever sees it: nobody holds it.
+                    FOR_READER.includes(i.kind) ? (
                       "You"
                     ) : i.holder ? (
                       i.mine ? (

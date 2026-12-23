@@ -183,7 +183,7 @@ export async function startApi(
       DATABASE_URL: simDatabaseUrl(),
       // Its own logo store: the sweep reads the sim database, so on the development store it
       // would remove every logo the development database keeps.
-      BRAND_STORE_DIR: join(SIM, "brand/"),
+      FILE_STORE_DIR: join(SIM, "files/"),
       ENCRYPTION_KEY: state.encryptionKey ?? "",
       // Derived like the auth secret, so a PIN given out survives a restart of the demo.
       PIN_KEY: createHash("sha256").update(`pin:${state.encryptionKey}`).digest("hex"),

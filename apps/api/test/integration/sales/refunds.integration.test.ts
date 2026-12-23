@@ -43,7 +43,7 @@ async function sell(c: Client, venueId: string, packageId: string) {
   return t.db.voucher.findUniqueOrThrow({ where: { code } });
 }
 
-type Today = { sold: number; takingsTsh: string; refundsTsh: string; yourCashTsh: string };
+type Cash = { me: { heldTsh: number } | null };
 
 describe("refunds", () => {
   test("an owner refunds an unused voucher: it stops working, and the money shows as its own line", async () => {
@@ -70,12 +70,8 @@ describe("refunds", () => {
       takingsTsh: "1500.00",
       refundsTsh: "1500.00",
     });
-    expect(((await musa.request("GET", "/api/analytics/today")).body as Today).yourCashTsh).toBe(
-      "3000.00",
-    );
-    expect(((await owner.request("GET", "/api/analytics/today")).body as Today).yourCashTsh).toBe(
-      "-1500.00",
-    );
+    expect(((await musa.request("GET", "/api/cash")).body as Cash).me?.heldTsh).toBe(3000);
+    expect(((await owner.request("GET", "/api/cash")).body as Cash).me?.heldTsh).toBe(-1500);
 
     // Payments: the sale stays as it was, and the refund is its own row with a negative amount.
     const received = (await owner.request("GET", "/api/payments/received")).body as {

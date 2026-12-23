@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
 import type { Request } from "express";
-import { apiError } from "../../core/http/error-envelope.js";
-import { MAX_UPLOAD_BYTES } from "./brand-images.js";
+import { apiError } from "../http/error-envelope.js";
+import { MAX_UPLOAD_BYTES } from "./images.js";
 
 const tooLarge = () =>
   new HttpException(

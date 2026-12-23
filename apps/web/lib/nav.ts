@@ -138,6 +138,15 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       ...(can("billing.read") || can("expense.read")
         ? [{ href: "/bills", label: "Bills to pay" }]
         : []),
+      // The whole business's keepers see its cash and loans; a venue manager the cash at their venues.
+      ...(can("cash.read")
+        ? [
+            {
+              href: "/finance/cash",
+              label: can("money_account.read") ? "Cash and loans" : "Cash",
+            },
+          ]
+        : []),
       ...(can("money_account.read") ? [{ href: "/finance/accounts", label: "Accounts" }] : []),
     ];
     entries.push({ label: "Finance", icon: "payments", links: finance });

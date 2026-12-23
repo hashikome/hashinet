@@ -24,7 +24,19 @@ export const KIND_NAME: Record<IssueKind, string> = {
   bill_due: "Billing",
   supplier_bill_due: "Bill",
   selling_paused: "Selling",
+  cash_to_count: "Cash",
+  cash_short: "Cash",
+  cost_to_approve: "Cash",
 };
+
+/** The kinds nobody claims or hands on: whoever sees one is who it is for. */
+export const FOR_READER: IssueKind[] = [
+  "bill_due",
+  "supplier_bill_due",
+  "cash_to_count",
+  "cash_short",
+  "cost_to_approve",
+];
 
 /** The plans as an owner and the team read them (ADR-0013, 2): each one goes a step further. */
 export const PLAN: Record<OnboardingPlan, { name: string; text: string; needs: string }> = {
@@ -94,7 +106,43 @@ export function issueTitle(i: IssueRecord): string {
         : paused(i)
           ? "Selling is paused"
           : `Selling pauses on ${i.access?.pausesOn ? fullDay(i.access.pausesOn) : "its date"}`;
+    // As the prototype's cash issues say them (`moneyIssues`).
+    case "cash_to_count": {
+      const c = i.cash;
+      if (c === null) return open ? "Cash to count" : "Cash was counted";
+      return open
+        ? `${c.from} handed you ${tsh(c.amountTsh)}`
+        : `${whose(c.from, "handover")} was counted`;
+    }
+    case "cash_short": {
+      const c = i.cash;
+      if (c === null) return open ? "A handover was short" : "A short handover was settled";
+      const short = tsh(c.amountTsh - (c.gotTsh ?? c.amountTsh));
+      return open
+        ? `${short} short in ${whose(c.from, "handover")}`
+        : `The ${short} short in ${whose(c.from, "handover")} was settled`;
+    }
+    case "cost_to_approve": {
+      const c = i.cash;
+      if (c === null) return open ? "A cost to approve" : "A cost was approved";
+      return open
+        ? `${c.from} asks to pay ${tsh(c.amountTsh)} from their cash`
+        : `${whose(c.from, "cost")} was approved`;
+    }
   }
+}
+
+/** What a cash issue asks, under its title (prototype `moneyIssues`). */
+export function cashText(i: IssueRecord): string | null {
+  const c = i.cash;
+  if (c === null) return null;
+  const first = (name: string) => name.split(" ")[0] ?? name;
+  if (i.kind === "cash_to_count") return "Count it and confirm: until you do, it is still theirs.";
+  if (i.kind === "cash_short") {
+    return `${c.from} handed ${c.to ?? "someone"} ${tsh(c.amountTsh)}; ${first(c.to ?? "they")} counted ${tsh(c.gotTsh ?? 0)}. Recover it from ${first(c.from)}, or write it off as lost.`;
+  }
+  if (i.kind === "cost_to_approve") return `${c.what ?? "A cost"}, with the receipt.`;
+  return null;
 }
 
 /** When a supplier's bill is owed: "is overdue", "is due 5 Nov". */
@@ -132,6 +180,9 @@ export function issuePill(i: IssueRecord): [string, PillKind] {
   if (i.kind === "bill_due" || i.kind === "supplier_bill_due")
     return i.overdue ? ["Overdue", "bad"] : ["Due", "wait"];
   if (i.kind === "selling_paused") return paused(i) ? ["Paused", "bad"] : ["Overdue", "wait"];
+  if (i.kind === "cash_to_count") return ["To count", "wait"];
+  if (i.kind === "cash_short") return ["Short", "bad"];
+  if (i.kind === "cost_to_approve") return ["To approve", "wait"];
   if (i.kind === "router_setup") return ["Setup failed", "bad"];
   return i.kind === "router_offline" ? ["Offline", "bad"] : ["Waiting", "wait"];
 }
@@ -164,6 +215,10 @@ export function eventText(e: Event): string {
           router_removed: "The router was removed; the issue closed",
           paid: "The bill was paid; the issue closed",
           void: "The bill was voided; the issue closed",
+          counted: "The cash was counted; the issue closed",
+          recovering: "To be recovered from whoever handed it; the issue closed",
+          written_off: "Written off as lost; the issue closed",
+          approved: "The cost was approved; the issue closed",
         }[String(d.reason)] ?? "Resolved"
       );
     case "step":

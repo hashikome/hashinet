@@ -8,7 +8,16 @@ import { Attention, Button, Field, Head, Panel, Pill, Table, useToast } from "@/
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { owedText, owedTitle, pausedByBill, pausedText } from "@/lib/billing";
 import { when } from "@/lib/dates";
-import { actorOf, eventText, issueTitle, issueWhere, sellingText, setupDay } from "@/lib/issues";
+import {
+  actorOf,
+  cashText,
+  eventText,
+  FOR_READER,
+  issueTitle,
+  issueWhere,
+  sellingText,
+  setupDay,
+} from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { useCan, useSession } from "@/lib/session";
 import { HandDialog, TakeDialog } from "./issue-dialogs";
@@ -97,7 +106,9 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
               ? sellingText(issue)
               : issue.bill
                 ? `${issue.bill.what}${issue.bill.invoiceNo ? `, invoice ${issue.bill.invoiceNo}` : ""}.`
-                : sub
+                : open && cashText(issue)
+                  ? cashText(issue)
+                  : sub
         }
         crumb={crumb}
         actions={open && workable(issue) ? <Holder detail={detail} reload={data.reload} /> : null}
@@ -131,6 +142,22 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
               </div>
               <Link className="btn primary" href="/bills">
                 <span>Open Bills to pay</span>
+              </Link>
+            </li>
+          </ul>
+        </Panel>
+      ) : null}
+      {open && CASH_STEP[issue.kind] ? (
+        // Counting, settling and approving are done where the cash is, beside everyone else's.
+        <Panel title="What to do">
+          <ul className="rows">
+            <li>
+              <div>
+                <b>{CASH_STEP[issue.kind]?.[0]}</b>
+                <span className="sub">{CASH_STEP[issue.kind]?.[1]}</span>
+              </div>
+              <Link className="btn primary" href="/finance/cash">
+                <span>Open Cash</span>
               </Link>
             </li>
           </ul>
@@ -184,7 +211,15 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
 
 /** Someone can be responsible for it: it has a holder, or the API offers a step to take it. */
 const workable = (i: IssueDetail["issue"]) =>
-  i.holder !== null || i.canClaim || i.canRelease || i.canTakeOver || i.canNote;
+  !FOR_READER.includes(i.kind) &&
+  (i.holder !== null || i.canClaim || i.canRelease || i.canTakeOver || i.canNote);
+
+/** What a cash issue's reader does, and what closes it. */
+const CASH_STEP: Partial<Record<IssueDetail["issue"]["kind"], [string, string]>> = {
+  cash_to_count: ["Count it", "Enter what you counted. This closes once you confirm."],
+  cash_short: ["Recover it or write it off", "This closes once you decide."],
+  cost_to_approve: ["Approve it", "Look at the receipt, then approve. This closes once approved."],
+};
 
 /** Responsible, and the steps that move the issue between people. */
 function Holder({ detail, reload }: { detail: IssueDetail; reload: () => Promise<void> }) {
