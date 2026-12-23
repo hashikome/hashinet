@@ -1,6 +1,13 @@
 "use client";
 
-import type { BillClaimRecord, BillingProfile, FeeTerms, InvoiceRecord } from "@hashinet/types";
+import type {
+  BillClaimRecord,
+  BillingProfile,
+  BillPaymentRecord,
+  FeeTerms,
+  InvoiceRecord,
+  UnnamedPayment,
+} from "@hashinet/types";
 import { useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import { fullDay, invoiceWhat, STATE } from "@/lib/billing";
@@ -8,7 +15,7 @@ import { longDate } from "@/lib/dates";
 import { tsh } from "@/lib/money";
 import { matchesSearch } from "@/lib/search";
 import { useCan } from "@/lib/session";
-import { ClaimPaid } from "../books/expense-dialogs";
+import { ClaimPaid, NamePaymentAccount } from "../books/expense-dialogs";
 import { RowMenu } from "../ui/row-menu";
 import { Button, CopyText, Panel, Pill, Table, useToast } from "../ui/ui";
 import { IssueCreditNote, VoidInvoice } from "./invoice-corrections";
@@ -120,19 +127,30 @@ export function InvoicesPanel({
   invoices,
   ownerName,
   claims,
+  payments,
   onChanged,
 }: {
   invoices: InvoiceRecord[];
   ownerName: string | null;
   /** The business's own "I've paid" waiting for HashiNet; null on HashiNet's side. */
   claims: BillClaimRecord[] | null;
+  /** Its payments to HashiNet, to name the account of one recorded with no "I've paid"; null on HashiNet's side. */
+  payments: BillPaymentRecord[] | null;
   onChanged: () => void;
 }) {
   const can = useCan();
   const [correcting, setCorrecting] = useState<Correction | null>(null);
   const [claiming, setClaiming] = useState<InvoiceRecord | null>(null);
+  const [naming, setNaming] = useState<UnnamedPayment | null>(null);
   // A business pays from Bills to pay: "I've paid" tells HashiNet, which confirms it.
   const pays = claims !== null && can("bill.claim");
+  // The account a payment HashiNet recorded left is the business's to name, on the invoice it paid.
+  const unnamed = (i: InvoiceRecord): UnnamedPayment | null => {
+    const p = payments?.find((x) => x.unnamed && x.invoices.includes(i.number));
+    return p && pays
+      ? { paymentId: p.id, invoices: p.invoices, amountTsh: p.amountTsh, receivedOn: p.receivedOn }
+      : null;
+  };
   const told = (i: InvoiceRecord) => claims?.find((c) => c.invoiceNumber === i.number) ?? null;
   const payOwn = (i: InvoiceRecord) => {
     const claim = told(i);
@@ -185,6 +203,13 @@ export function InvoicesPanel({
       <InvoiceStatus invoice={i} key="s" />,
       can("billing.correct") && i.correctable.credit ? (
         <InvoiceActions invoice={i} correct={setCorrecting} key="a" />
+      ) : unnamed(i) ? (
+        <span className="actions" key="u">
+          <Button kind="primary" onClick={() => setNaming(unnamed(i))}>
+            Name the account
+          </Button>
+          <DownloadPdf path={invoicePdf(i)} name={i.number} />
+        </span>
       ) : pays && i.dueTsh > 0 ? (
         payOwn(i)
       ) : (
@@ -270,6 +295,16 @@ export function InvoicesPanel({
             No invoices yet. The first is issued when a month with sales closes.
           </p>
         )}
+        {naming ? (
+          <NamePaymentAccount
+            payment={naming}
+            onClose={() => setNaming(null)}
+            onDone={() => {
+              setNaming(null);
+              onChanged();
+            }}
+          />
+        ) : null}
         {claiming ? (
           <ClaimPaid
             invoice={claiming}

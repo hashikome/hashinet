@@ -83,6 +83,7 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
         invoices={a.invoices}
         ownerName={a.owner?.name ?? null}
         claims={null}
+        payments={null}
         onChanged={load.reload}
       />
       <p className="muted small">{feeNote(a.terms)}</p>

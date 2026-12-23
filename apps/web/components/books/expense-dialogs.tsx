@@ -6,8 +6,8 @@ import {
   type ExpenseCategory,
   type ExpenseLine,
   type ExpensePaid,
-  type IssuePayment,
   type MoneyAccountChoices,
+  type UnnamedPayment,
 } from "@hashinet/types";
 import { useState } from "react";
 import { api } from "@/lib/api";
@@ -630,7 +630,7 @@ export function NamePaymentAccount({
   onClose,
   onDone,
 }: {
-  payment: IssuePayment;
+  payment: UnnamedPayment;
   onClose: () => void;
   onDone: () => void;
 }) {

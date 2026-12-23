@@ -21,7 +21,7 @@ import {
 import { passedSetup } from "../../network/routers/router-journey.js";
 import { BillReminders } from "./bill-reminders.js";
 import { BillingSettings, businessFeeTerms } from "./billing-settings.js";
-import { BillClaims } from "./claims.js";
+import { BillClaims, UNNAMED } from "./claims.js";
 import { INVOICE_INCLUDE, invoiceRecord } from "./invoice-record.js";
 import { BILLING_STARTS } from "./invoices.js";
 import { OWNERS } from "./owner-mail.js";
@@ -80,6 +80,7 @@ export class BillingAccounts {
           allocations: {
             select: { invoice: { select: { number: true, dueOn: true } } },
           },
+          claim: { select: { id: true } },
         },
         orderBy: [{ receivedOn: "desc" }, { createdAt: "desc" }],
       }),
@@ -110,6 +111,7 @@ export class BillingAccounts {
           .map((a) => a.invoice)
           .sort((x, y) => x.dueOn.getTime() - y.dueOn.getTime())
           .map((i) => i.number),
+        unnamed: p.accountId === UNNAMED.accountId && p.claim === UNNAMED.claim,
       })),
       access,
       claims,

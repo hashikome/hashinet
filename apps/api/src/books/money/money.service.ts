@@ -20,6 +20,7 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine, optionalLine, parseInput, shillings } from "../../core/http/validation.js";
 import { businessDayOf, dateOf, longDay } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
+import { UNNAMED } from "../../platform/billing/claims.js";
 import { tsh } from "../../platform/billing/invoice-emails.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { cashHeld } from "../cash/held.js";
@@ -84,7 +85,7 @@ export class MoneyService {
     const businessId = businessOf(staff);
     const today = businessDayOf(now);
     const month = monthKey(today);
-    const [{ accounts }, held, moves, lines, closed] = await Promise.all([
+    const [{ accounts }, held, moves, lines, closed, unnamed] = await Promise.all([
       accountsOf(this.db, businessId, now),
       cashHeld(this.db, businessId),
       this.db.moneyMove.findMany({
@@ -93,9 +94,21 @@ export class MoneyService {
       }),
       this.expenses.linesFor(staff, now),
       closedMonths(this.db, businessId),
+      this.db.billPayment.findMany({
+        where: { businessId, ...UNNAMED },
+        select: {
+          id: true,
+          amountTsh: true,
+          receivedOn: true,
+          allocations: { select: { invoice: { select: { number: true } } } },
+        },
+        orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }],
+      }),
     ]);
     const records = await flowRecords(this.db, businessId, closed);
-    const inAccountsTsh = accounts.reduce((s, a) => s + a.balanceTsh, 0);
+    // A payment whose account isn't named left one of them, though no balance says which yet.
+    const inAccountsTsh =
+      accounts.reduce((s, a) => s + a.balanceTsh, 0) - unnamed.reduce((s, p) => s + p.amountTsh, 0);
     const inHandsTsh = [...held.values()].reduce((s, h) => s + h.heldTsh, 0);
     // The owner's own money paying a cost, with who paid it.
     const ownMoney = lines.flatMap((l) =>
@@ -186,9 +199,16 @@ export class MoneyService {
       cashFlowSince: sumFlows(months.map(flowOf)),
       added,
       loans,
+      unnamed: unnamed.map((p) => ({
+        paymentId: p.id,
+        invoices: p.allocations.map((a) => a.invoice.number).sort(),
+        amountTsh: p.amountTsh,
+        receivedOn: dateOf(p.receivedOn),
+      })),
       canMove: allows(staff.role, "money_account.move"),
       canTransfer: allows(staff.role, "money_account.transfer"),
       canCheck: allows(staff.role, "money_account.check"),
+      canName: allows(staff.role, "bill.claim"),
     };
   }
 

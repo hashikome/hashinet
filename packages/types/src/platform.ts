@@ -1,5 +1,5 @@
 import type { BusinessDay } from "./analytics.ts";
-import type { BillClaimRecord } from "./books.ts";
+import type { BillClaimRecord, UnnamedPayment } from "./books.ts";
 import type { Region, Timestamp } from "./core.ts";
 import type { RouterCondition } from "./network.ts";
 import type { MembershipRole } from "./people.ts";
@@ -154,6 +154,8 @@ export interface BillPaymentRecord {
   amountTsh: number;
   /** The invoice numbers it settled, oldest first. */
   invoices: string[];
+  /** Recorded by HashiNet with no "I've paid", and the business hasn't named the account it left yet. */
+  unnamed: boolean;
 }
 
 /** Who a business is to HashiNet's billing: its name, who is billed, its terms, where it pays. */
@@ -502,16 +504,6 @@ export interface IssueStatement {
   booksTsh: number;
 }
 
-/** A payment HashiNet recorded with no "I've paid": what it paid, and when it arrived. */
-export interface IssuePayment {
-  paymentId: string;
-  /** The invoices it paid, by number. */
-  invoices: string[];
-  amountTsh: number;
-  /** YYYY-MM-DD. */
-  receivedOn: string;
-}
-
 /** What a step or a resolution was, as bounded facts the web words. */
 export type IssueEventData = Record<string, string | number | boolean | null>;
 
@@ -543,7 +535,7 @@ export interface IssueRecord {
   cash: IssueCash | null;
   statement: IssueStatement | null;
   /** A payment to HashiNet whose account isn't named yet. */
-  payment: IssuePayment | null;
+  payment: UnnamedPayment | null;
   /** A bill issue or a selling-paused one: its business's access, and when its bills pause
    * selling; null for other kinds. */
   access: {

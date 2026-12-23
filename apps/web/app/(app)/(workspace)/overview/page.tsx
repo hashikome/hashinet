@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { HandOver, PayCost } from "@/components/books/cash-dialogs";
+import { CashNotices } from "@/components/books/cash-notices";
 import { ProtectNotice } from "@/components/people/protect";
 import { GettingStarted } from "@/components/platform/onboarding";
 import { PlatformOverviewPage } from "@/components/platform/platform-overview";
@@ -235,6 +236,9 @@ function OperatorToday({
   return (
     <>
       <Head title={`${venue?.name ?? "Your venues"} today`} sub={sub} actions={<SellButton />} />
+      {cash.data ? (
+        <CashNotices notices={cash.data.notices} onDismissed={() => void cash.reload()} />
+      ) : null}
       <Figs
         items={[
           ["Online now", String(today.onlineNow), "devices"],

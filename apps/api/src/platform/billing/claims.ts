@@ -19,6 +19,9 @@ import { tsh } from "./invoice-emails.js";
 import { leftOn, SETTLED_SELECT } from "./invoice-state.js";
 import { BillPayments } from "./payments.js";
 
+/** A payment HashiNet recorded with no "I've paid" whose account the business hasn't named yet. */
+export const UNNAMED = { accountId: null, claim: null } as const;
+
 const claimInput = z.object({
   amountTsh: shillings(),
   accountId: z.uuid("choose an account"),
@@ -208,7 +211,7 @@ export class BillClaims {
     await this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessId);
       const payment = await tx.billPayment.findFirst({
-        where: { id: paymentId, businessId, accountId: null, claim: null },
+        where: { id: paymentId, businessId, ...UNNAMED },
         select: { id: true, amountTsh: true },
       });
       if (!payment) throw missing();

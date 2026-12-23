@@ -334,9 +334,26 @@ export interface MoneyView {
   cashFlowSince: CashFlowFigures;
   added: MoneyAdded[];
   loans: Loan[];
+  /**
+   * Payments HashiNet recorded with no "I've paid" and no account named yet: they left one of the accounts,
+   * so `inAccountsTsh` is already less by them, but no account's balance is.
+   */
+  unnamed: UnnamedPayment[];
   canMove: boolean;
   canTransfer: boolean;
   canCheck: boolean;
+  /** Names the account an unnamed payment left. */
+  canName: boolean;
+}
+
+/** A payment HashiNet recorded with no "I've paid": what it paid, and when it arrived. */
+export interface UnnamedPayment {
+  paymentId: string;
+  /** The invoices it paid, by number. */
+  invoices: string[];
+  amountTsh: number;
+  /** YYYY-MM-DD. */
+  receivedOn: string;
 }
 
 /** A statement check on an account's page: the statement against the books, and what caused a difference. */

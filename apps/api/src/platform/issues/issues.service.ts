@@ -7,13 +7,13 @@ import {
   type IssueEventData,
   type IssueList,
   type IssueMoved,
-  type IssuePayment,
   type IssuePerson,
   type IssueRecord,
   type IssueStatement,
   type MembershipRole,
   ROUTER_CONDITIONS,
   type RouterCondition,
+  type UnnamedPayment,
 } from "@hashinet/types";
 import {
   BadRequestException,
@@ -93,7 +93,7 @@ type Facts = {
   bills: Map<string, IssueBill>;
   cash: Map<string, IssueCash>;
   statements: Map<string, IssueStatement>;
-  payments: Map<string, IssuePayment>;
+  payments: Map<string, UnnamedPayment>;
 };
 
 export const handInput = z.object({ to: z.uuid(), note: oneLine(500).nullable().default(null) });
@@ -586,7 +586,7 @@ export class IssuesService {
   }
 
   /** A payment to HashiNet with no account named, by its payment (`payment:<billPaymentId>`). */
-  private async paymentsOf(rows: Row[]): Promise<Map<string, IssuePayment>> {
+  private async paymentsOf(rows: Row[]): Promise<Map<string, UnnamedPayment>> {
     const ids = rows
       .filter((r) => r.kind === "payment_account")
       .map((r) => r.key.slice("payment:".length));

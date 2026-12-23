@@ -7,14 +7,17 @@ import type {
   HandoverToCount,
   Loan,
   MoneyView,
+  UnnamedPayment,
 } from "@hashinet/types";
 import { CATEGORY_NAME } from "@hashinet/types";
 import Link from "next/link";
 import { useState } from "react";
 import { CountCash, DeclineCost, HandOver } from "@/components/books/cash-dialogs";
 import { amt, CashFlow } from "@/components/books/cash-flow";
+import { CashNotices } from "@/components/books/cash-notices";
+import { NamePaymentAccount } from "@/components/books/expense-dialogs";
 import { MoveBetween, MoveMoney } from "@/components/books/money-dialogs";
-import { Attention, Button, Figs, Head, Panel, Table, useToast } from "@/components/ui/ui";
+import { Button, Figs, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { calendarDay, clock, monthName, shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -29,6 +32,7 @@ type Open =
   | { kind: "decline"; cost: CostToApprove }
   | { kind: "move"; direction: "in" | "out"; repaying: Loan | null }
   | { kind: "transfer" }
+  | { kind: "name"; payment: UnnamedPayment }
   | null;
 
 const day = (d: string) => shortDate(calendarDay(d));
@@ -226,34 +230,7 @@ export default function CashPage() {
   return (
     <>
       {head}
-      {data.notices.map((n) => (
-        <Attention
-          key={n.id}
-          title={
-            n.kind === "declined"
-              ? `${n.who === null ? "Your" : `${firstName(n.who)} declined your`} ${tsh(n.amountTsh)} cost${n.who === null ? " was declined" : ""}`
-              : `${tsh(n.amountTsh)} came back to you`
-          }
-          action={
-            <Button
-              busy={acting === n.id}
-              onClick={() =>
-                act(
-                  n.id,
-                  () => api.post(`/api/cash/notices/${n.kind}/${n.id}/dismiss`),
-                  "Dismissed.",
-                )
-              }
-            >
-              Dismiss
-            </Button>
-          }
-        >
-          {n.kind === "declined"
-            ? `${n.what}: ${n.reason}. It isn't in the books, and the ${tsh(n.amountTsh)} is yours to hand over again.`
-            : `${n.who ?? "Whoever you handed it to"} left before counting it. It's yours to hand over again.`}
-        </Attention>
-      ))}
+      <CashNotices notices={data.notices} onDismissed={() => void cash.reload()} />
       {money ? (
         <Figs
           items={[
@@ -391,6 +368,32 @@ export default function CashPage() {
                   a.waysLanding.length ? a.waysLanding.join(", ") : "No way to be paid",
                   amt(a.balanceTsh),
                   "",
+                ],
+              })),
+              // It left one of the accounts above; until it is named, no balance says which.
+              ...money.unnamed.map((u) => ({
+                key: u.paymentId,
+                cells: [
+                  <span key="u">
+                    <b>Paid to HashiNet, account not named</b>
+                    <div className="sub">
+                      {u.invoices.join(", ")} · {day(u.receivedOn)}
+                    </div>
+                  </span>,
+                  "Out of one of the accounts above",
+                  amt(-u.amountTsh),
+                  money.canName ? (
+                    <button
+                      key="n"
+                      type="button"
+                      className="link"
+                      onClick={() => setOpen({ kind: "name", payment: u })}
+                    >
+                      Name the account
+                    </button>
+                  ) : (
+                    ""
+                  ),
                 ],
               })),
               ...people.map((p) => {
@@ -554,6 +557,9 @@ export default function CashPage() {
       ) : null}
       {open?.kind === "decline" ? (
         <DeclineCost cost={open.cost} onClose={() => setOpen(null)} onDone={done} />
+      ) : null}
+      {open?.kind === "name" ? (
+        <NamePaymentAccount payment={open.payment} onClose={() => setOpen(null)} onDone={done} />
       ) : null}
     </>
   );

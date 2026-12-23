@@ -71,6 +71,7 @@ function WholeBills() {
         invoices={a.invoices}
         ownerName={a.owner?.name ?? null}
         claims={a.claims}
+        payments={a.payments}
         onChanged={load.reload}
       />
       {a.payments.length ? (

@@ -721,9 +721,10 @@ describe("a payment HashiNet recorded with no claim", () => {
         lines: { create: [{ position: 0, label: "Lodge", amountTsh: 40_000 }] },
       },
     });
-    const inAccounts = async () =>
-      ((await owner.request("GET", "/api/money")).body as MoneyView).inAccountsTsh;
-    const before = await inAccounts();
+    const money = async () => (await owner.request("GET", "/api/money")).body as MoneyView;
+    const bankHas = async () => (await money()).accounts.find((a) => a.id === bank)?.balanceTsh;
+    const before = await money();
+    const bankBefore = await bankHas();
     const manager = await staff("manager");
     expect(
       (
@@ -743,8 +744,13 @@ describe("a payment HashiNet recorded with no claim", () => {
       );
     const [asks] = await issues();
     expect(asks?.payment).toMatchObject({ invoices: ["INV-2026-11-0902"], amountTsh: 40_000 });
-    // No account knows of it yet.
-    expect(await inAccounts()).toBe(before);
+    // It left one of the accounts, but no account's balance says so until it is named.
+    const waiting = await money();
+    expect(waiting.inAccountsTsh).toBe(before.inAccountsTsh - 40_000);
+    expect(waiting.unnamed).toEqual(asks?.payment ? [asks.payment] : []);
+    expect(waiting.unnamed).toHaveLength(1);
+    expect(waiting.canName).toBe(true);
+    expect(await bankHas()).toBe(bankBefore);
 
     const name = (accountId: string) =>
       owner.request("POST", `/api/billing/payments/${asks?.payment?.paymentId}/account`, {
@@ -753,7 +759,10 @@ describe("a payment HashiNet recorded with no claim", () => {
     expect((await name("01900000-0000-7000-8000-000000000000")).status).toBe(400);
     expect((await name(bank)).status).toBe(204);
     expect((await name(bank)).status).toBe(404);
-    expect(await inAccounts()).toBe(before - 40_000);
+    const named = await money();
+    expect(named.inAccountsTsh).toBe(before.inAccountsTsh - 40_000);
+    expect(named.unnamed).toEqual([]);
+    expect(await bankHas()).toBe((bankBefore ?? 0) - 40_000);
     expect(await issues()).toEqual([]);
     // Which account is the business's books: HashiNet's team never sees it named.
     const seen = JSON.stringify((await manager.request("GET", "/api/audit")).body);
