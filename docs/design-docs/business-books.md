@@ -184,7 +184,7 @@ Finance › Cash and loans, for whoever reads the business's accounts, adds to C
   person's cash, and the total.
 - **Cash flow**: this month to date, and since the books began (the first account's opening month, or
   the first record before it). Sales in, less refunds; trading costs as they were paid, a bill by its
-  payments; investment; money added and taken out; the change in cash.
+  payments and HashiNet's invoices by what was paid on them, on the day it arrived; investment; money added and taken out; the change in cash.
 - **Money added and taken out**, and **Loans** with what was repaid, what is owed and Record a
   repayment.
 
@@ -194,7 +194,10 @@ statement's last day and its closing balance, and records the books' balance on 
 (`statement_checks`). A difference is a `statement_difference` issue for whoever may check statements,
 until **Record the cause** says what it was: charges the account took (a General cost paid from the
 account on the statement's day), money in not recorded (`found`), or a missing record, said in words.
-An account is checked to the last statement day that agreed or was explained.
+An account has one difference at a time: a new check waits until the open one's cause is recorded.
+The cause books the difference as the books stand when it is recorded, and the cost or found money it
+makes stands with the check (Correct and Void refuse it). An account is checked to the last statement
+day whose books still say what the statement said, or whose cause is a missing record.
 
 The API is `/api/money` (`apps/api/src/books/money/`): the view, an account's page, moves, transfers,
 checks and causes.
