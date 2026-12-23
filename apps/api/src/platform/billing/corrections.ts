@@ -5,13 +5,11 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
-import { bookedFor, closedMonths, monthKey, monthWords } from "../../books/months/closed.js";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine } from "../../core/http/validation.js";
-import { dateOf } from "../../core/time/business-day.js";
 import { IssuesService } from "../issues/issues.service.js";
 import type { BillSettled } from "./access-emails.js";
 import { lockBusiness } from "./business-lock.js";
@@ -86,14 +84,6 @@ export class InvoiceCorrections {
                 ? "Payment has come in on it; credit it instead."
                 : "It has a credit note; credit the rest instead.",
         );
-      }
-      // The business closed the month it counts in: voiding it would change that month's books.
-      if (invoice.period !== null) {
-        const closed = await closedMonths(tx, invoice.businessId);
-        const counts = monthKey(bookedFor(closed, dateOf(invoice.period), invoice.issuedAt));
-        if (closed.has(counts)) {
-          throw refused(`The business closed ${monthWords(counts)}: credit it instead.`);
-        }
       }
       const row = await this.invoices.void(tx, id, input.reason, staff.membershipId);
       await this.audit.record(

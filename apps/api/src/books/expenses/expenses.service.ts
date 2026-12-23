@@ -213,10 +213,8 @@ export class ExpensesService {
         },
         include: ROW_INCLUDE,
       }),
-      this.db.invoice.findMany({
-        where: { businessId, voidedAt: null },
-        include: INVOICE_INCLUDE,
-      }),
+      // Void ones too: one voided after its month was closed stays in that month.
+      this.db.invoice.findMany({ where: { businessId }, include: INVOICE_INCLUDE }),
       closedMonths(this.db, businessId),
     ]);
     const ownMoney = rows.filter((r) => r.paid === "own_money");

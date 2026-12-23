@@ -237,8 +237,8 @@ month, or a bill paid on in one, can't be corrected or voided until the owner re
 doesn't offer it. A month can be closed once it is over, from the first account's opening month, and
 from November 2026 once HashiNet's monthly run has invoiced it, so a closed month never holds the fee
 estimate. Months reopen from the latest back, since what was booked late out of a month sits in a later
-one, and HashiNet doesn't void a fee invoice that counts in a closed month: it issues a credit note,
-which counts in the month it is issued. The Months panel says which accounts aren't checked to its end. Closing and reopening are in
+one. A HashiNet invoice voided after its month was closed (by HashiNet, or when a site or venue is
+removed) stays in that month, and the void takes it back in the month it was voided, as a line of its own. The Months panel says which accounts aren't checked to its end. Closing and reopening are in
 the business's Audit log. The books' dates are never before 2000.
 
 The API is `/api/books/financial` (`apps/api/src/books/financial/`), with `statements` for the PDF and

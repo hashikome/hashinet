@@ -382,21 +382,38 @@ describe("Reports › Financial", () => {
     expect((await financialOf(owner)).cashFlow?.month).toEqual(before.cashFlow?.month);
   });
 
-  test("HashiNet doesn't void a fee invoice in a month the business closed", async () => {
+  test("a fee invoice voided after its month closed is taken back in the open month", async () => {
     const { owner, month } = await setUp();
     const invoice = await t.db.invoice.findFirstOrThrow({ where: { number: "INV-TEST-0100" } });
     await t.db.creditNote.deleteMany({ where: { invoiceId: invoice.id } });
     expect((await owner.request("POST", `/api/books/months/${month}/close`)).status).toBe(204);
+    const fees = async (m: string) =>
+      (await financialOf(owner, m)).figures.costs.find((c) => c.category === "hashinet_fees")
+        ?.amountTsh ?? 0;
     const before = (await financialOf(owner, month)).figures;
+    const nowBefore = await fees(thisMonth());
     await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
     const admin = browser(api);
     await enrollAuthenticatorFor(api, admin, "admin@example.com");
-    const voidIt = () =>
-      admin.request("POST", `/api/billing/invoices/${invoice.id}/void`, { reason: "Wrong venue" });
-    expect((await voidIt()).status).toBe(409);
+    expect(
+      (
+        await admin.request("POST", `/api/billing/invoices/${invoice.id}/void`, {
+          reason: "Wrong venue",
+        })
+      ).status,
+    ).toBe(204);
     expect((await financialOf(owner, month)).figures).toEqual(before);
-    expect((await owner.request("POST", `/api/books/months/${month}/reopen`)).status).toBe(204);
-    expect((await voidIt()).status).toBe(204);
+    expect(await fees(thisMonth())).toBe(nowBefore - 40_000);
+    const list = (await owner.request("GET", "/api/expenses")).body as ExpenseList;
+    expect(list.lines.find((l) => l.id === invoice.id)).toMatchObject({
+      amountTsh: 40_000,
+      leftTsh: 0,
+    });
+    expect(list.lines.find((l) => l.what === "INV-TEST-0100 voided")).toMatchObject({
+      amountTsh: -40_000,
+      bookedOn: today(),
+      recordedLate: true,
+    });
   });
 
   test("a bill typed with a HashiNet invoice's number still counts", async () => {

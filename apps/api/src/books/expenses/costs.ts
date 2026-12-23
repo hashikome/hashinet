@@ -32,7 +32,8 @@ type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof INVOICE_INCLUDE }>;
  * direct cost of that month, an extra site a fee, a router's setup equipment (an investment). What a
  * credit note took off is not a cost: it comes off the invoice's own line, or, issued after the month
  * that line counts in was closed, it is a line of its own in the month it was issued, recorded late. A
- * void invoice is nothing (the caller leaves it out).
+ * void invoice is nothing, unless it was voided after its month was closed: then the month keeps it, and
+ * the void takes it back in the month it was voided, as a line of its own.
  */
 export function hashinetLines(
   row: InvoiceRow,
@@ -59,9 +60,29 @@ export function hashinetLines(
       : dateOf(row.issuedAt);
   // Issued after its month was closed, it counts in the month it was issued; so does a credit note.
   const bookedOn = bookedFor(closed, on, row.issuedAt);
-  const notes = row.creditNotes.map((c) => ({ ...c, bookedOn: bookedFor(closed, on, c.issuedAt) }));
-  const inLine = notes.filter((c) => monthKey(c.bookedOn) === monthKey(bookedOn));
-  const late = notes.filter((c) => monthKey(c.bookedOn) !== monthKey(bookedOn));
+  const creditedTsh = row.creditNotes.reduce((sum, c) => sum + c.amountTsh, 0);
+  const takenBack = [
+    ...row.creditNotes.map((c) => ({
+      id: c.id,
+      what: `Credit note ${c.number} on ${row.number}`,
+      amountTsh: c.amountTsh,
+      bookedOn: bookedFor(closed, on, c.issuedAt),
+    })),
+    ...(row.voidedAt === null
+      ? []
+      : [
+          {
+            id: `${row.id}-void`,
+            what: `${row.number} voided`,
+            amountTsh: row.totalTsh - creditedTsh,
+            bookedOn: bookedFor(closed, on, row.voidedAt),
+          },
+        ]),
+  ];
+  const inLine = takenBack.filter((c) => monthKey(c.bookedOn) === monthKey(bookedOn));
+  const late = takenBack.filter((c) => monthKey(c.bookedOn) !== monthKey(bookedOn));
+  // Voided in the month it counts in, it is nothing.
+  if (row.voidedAt !== null && late.length === 0) return [];
   const credited = inLine.reduce((sum, c) => sum + c.amountTsh, 0);
   const line: ExpenseLine = {
     id: row.id,
@@ -73,8 +94,9 @@ export function hashinetLines(
     group: GROUP_OF[category],
     venue,
     amountTsh: row.totalTsh - credited,
-    leftTsh: summary.dueTsh,
-    status: settled ? "paid" : summary.state === "overdue" ? "overdue" : "due",
+    leftTsh: row.voidedAt === null ? summary.dueTsh : 0,
+    status:
+      settled || row.voidedAt !== null ? "paid" : summary.state === "overdue" ? "overdue" : "due",
     paidFrom: settled ? { kind: "hashinet" } : null,
     owedTo: "HashiNet",
     invoiceNo: row.number,
@@ -90,10 +112,10 @@ export function hashinetLines(
       (c): ExpenseLine => ({
         ...line,
         id: c.id,
-        // It belongs where the invoice does, and counts when it was issued.
+        // It belongs where the invoice does, and counts when it was issued or voided.
         bookedOn: c.bookedOn,
         recordedLate: true,
-        what: `Credit note ${c.number} on ${row.number}`,
+        what: c.what,
         amountTsh: -c.amountTsh,
         leftTsh: 0,
         status: "paid",

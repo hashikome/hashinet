@@ -101,7 +101,7 @@ export class FinancialService {
         orderBy: { name: "asc" },
       }),
       this.db.invoice.findMany({
-        where: { businessId, kind: "monthly_fees", voidedAt: null },
+        where: { businessId, kind: "monthly_fees" },
         include: { lines: true, creditNotes: { select: { amountTsh: true, issuedAt: true } } },
       }),
       this.db.invoiceRun.findMany({ select: { period: true } }),
@@ -169,6 +169,10 @@ export class FinancialService {
       };
       share(total, i.issuedAt);
       for (const c of i.creditNotes) share(-c.amountTsh, c.issuedAt);
+      // A void takes back what is left, in the month it was voided: nothing, if that month was open.
+      if (i.voidedAt !== null) {
+        share(-(total - i.creditNotes.reduce((s, c) => s + c.amountTsh, 0)), i.voidedAt);
+      }
     }
     const invoiced = new Set(
       invoices.flatMap((i) => (i.period ? [monthKey(dateOf(i.period))] : [])),
