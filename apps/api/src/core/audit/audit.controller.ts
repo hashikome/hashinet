@@ -13,6 +13,7 @@ import { Controller, Get, Query } from "@nestjs/common";
 import { z } from "zod";
 import type { AuditLogWhereInput } from "../../generated/prisma/models.js";
 import { Can, CurrentPrincipal } from "../access/access.guard.js";
+import { allows } from "../access/policy.js";
 import type { Principal, SignInMethod } from "../access/principal.js";
 import { PrismaService } from "../database/prisma.service.js";
 import { parseInput } from "../http/validation.js";
@@ -298,12 +299,19 @@ function labelOf(
   return target !== null && target.businessId === businessId ? target.name : null;
 }
 
+/** Whoever doesn't read the business's accounts (HashiNet's team, a venue manager) never sees them in the log (ADR-0021). */
+const readsBooks = (principal: Principal) => allows(principal.role, "money_account.read");
+const NO_BOOKS: AuditLogWhereInput = {
+  NOT: { OR: AUDIT_KINDS.books.map((start) => ({ action: { startsWith: start } })) },
+};
+
 function scopeOf(principal: Principal): AuditLogWhereInput {
-  // HashiNet's team sees what billing needs of a business's money, never its books
-  // (workspace business-money.md, 9).
-  if (principal.scope === "platform") {
-    return { NOT: { OR: AUDIT_KINDS.books.map((start) => ({ action: { startsWith: start } })) } };
-  }
+  return readsBooks(principal) ? whereOf(principal) : { AND: [whereOf(principal), NO_BOOKS] };
+}
+
+function whereOf(principal: Principal): AuditLogWhereInput {
+  // HashiNet's team sees every business (workspace business-money.md, 9).
+  if (principal.scope === "platform") return {};
   if (principal.venueIds === null) return { businessId: principal.businessId };
   // A venue manager's venues, and what people who work there did for the whole business, such as
   // blocking a device or inviting someone.
@@ -317,13 +325,13 @@ function scopeOf(principal: Principal): AuditLogWhereInput {
   };
 }
 
-/** What a change names of the books, such as the account a way lands in: HashiNet's readers never see it (ADR-0021). */
+/** What a change names of the books, such as the account a way lands in: only whoever reads the accounts sees it (ADR-0021). */
 const BOOKS_VALUES = new Set(["account"]);
 
 function changeOf(value: unknown, principal: Principal): AuditEntry["change"] {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const { before, after } = value as { before?: unknown; after?: unknown };
-  const hide = principal.scope === "platform" ? BOOKS_VALUES : new Set<string>();
+  const hide = readsBooks(principal) ? new Set<string>() : BOOKS_VALUES;
   return { before: valuesOf(before, hide), after: valuesOf(after, hide) };
 }
 

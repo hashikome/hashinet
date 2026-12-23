@@ -96,6 +96,17 @@ describe("a business's accounts (Finance › Accounts)", () => {
     expect(ways.ways.every((w) => w.account === null)).toBe(true);
     const owners = (await owner.request("GET", "/api/payment-ways")).body as PaymentWayList;
     expect(owners.ways[0]?.account?.name).toBe(WALLET.name);
+    // Even rows a venue manager can see, such as those of someone who later works at their venue,
+    // never show them the books: keyed on reading the accounts, not on the scope.
+    const ownerMembership = await t.db.membership.findFirstOrThrow({ where: { role: "owner" } });
+    await t.db.membershipVenue.create({
+      data: { membershipId: ownerMembership.id, venueId: venue.id },
+    });
+    const daudis = (await daudi.request("GET", "/api/audit")).body as AuditList;
+    const daudisWay = daudis.entries.find((e) => e.action === "payment_way.create");
+    expect(daudisWay?.change?.after).toBeDefined();
+    expect(daudisWay?.change?.after).not.toHaveProperty("account");
+    expect(daudis.entries.some((e) => e.action.startsWith("money_account."))).toBe(false);
     await platformMember(t.db, { email: "paul@example.com", name: "Paul", role: "admin" });
     const paul = browser(api);
     await enrollAuthenticatorFor(api, paul, "paul@example.com");
