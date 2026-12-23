@@ -225,8 +225,9 @@ export function InvoicesPanel({
   const title = notes.length ? "Invoices and credit notes" : "Invoices";
   const count =
     rows.length === every.length ? `${every.length}` : `${rows.length} of ${every.length}`;
+  // The filters stand on the page ground above the panel, as on Expenses and the Audit log.
   return (
-    <Panel title={`${title} · ${count}`}>
+    <>
       {every.length ? (
         <form className="audit-filters" onSubmit={(e) => e.preventDefault()}>
           <div className="field grow">
@@ -256,46 +257,48 @@ export function InvoicesPanel({
           </div>
         </form>
       ) : null}
-      {rows.length ? (
-        <Table
-          cols={[["Invoice"], ["Issued date"], ["Due date"], ["Total", true], ["Status"], [""]]}
-          rows={rows}
-        />
-      ) : every.length ? (
-        <p className="muted empty">Nothing matches these filters.</p>
-      ) : (
-        <p className="muted">
-          No invoices yet. The first is issued when a month with sales closes.
-        </p>
-      )}
-      {claiming ? (
-        <ClaimPaid
-          invoice={claiming}
-          onClose={() => setClaiming(null)}
-          onDone={() => {
-            setClaiming(null);
-            onChanged();
-          }}
-        />
-      ) : null}
-      {correcting?.kind === "credit" ? (
-        <IssueCreditNote
-          invoice={correcting.invoice}
-          businessName={correcting.invoice.businessName}
-          ownerName={ownerName ?? "Its owner"}
-          onClose={() => setCorrecting(null)}
-          onDone={corrected}
-        />
-      ) : null}
-      {correcting?.kind === "void" ? (
-        <VoidInvoice
-          invoice={correcting.invoice}
-          ownerName={ownerName ?? "Its owner"}
-          onClose={() => setCorrecting(null)}
-          onDone={corrected}
-        />
-      ) : null}
-    </Panel>
+      <Panel title={`${title} · ${count}`}>
+        {rows.length ? (
+          <Table
+            cols={[["Invoice"], ["Issued date"], ["Due date"], ["Total", true], ["Status"], [""]]}
+            rows={rows}
+          />
+        ) : every.length ? (
+          <p className="muted empty">Nothing matches these filters.</p>
+        ) : (
+          <p className="muted">
+            No invoices yet. The first is issued when a month with sales closes.
+          </p>
+        )}
+        {claiming ? (
+          <ClaimPaid
+            invoice={claiming}
+            onClose={() => setClaiming(null)}
+            onDone={() => {
+              setClaiming(null);
+              onChanged();
+            }}
+          />
+        ) : null}
+        {correcting?.kind === "credit" ? (
+          <IssueCreditNote
+            invoice={correcting.invoice}
+            businessName={correcting.invoice.businessName}
+            ownerName={ownerName ?? "Its owner"}
+            onClose={() => setCorrecting(null)}
+            onDone={corrected}
+          />
+        ) : null}
+        {correcting?.kind === "void" ? (
+          <VoidInvoice
+            invoice={correcting.invoice}
+            ownerName={ownerName ?? "Its owner"}
+            onClose={() => setCorrecting(null)}
+            onDone={corrected}
+          />
+        ) : null}
+      </Panel>
+    </>
   );
 }
 

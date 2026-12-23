@@ -489,7 +489,9 @@ export function VoidExpense({
           <Button kind="danger" type="submit" busy={busy}>
             Void
           </Button>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
         </div>
       </form>
     </Dialog>

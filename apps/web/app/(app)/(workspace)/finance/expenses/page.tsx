@@ -84,7 +84,10 @@ export default function ExpensesPage() {
               [
                 `Costs in ${shownMonth}`,
                 tsh(f.costsTsh),
-                `${tsh(f.hashinetFeesTsh)} of them HashiNet's fees`,
+                // HashiNet's fees are the whole business's: a venue manager's costs never hold them.
+                can("billing.read")
+                  ? `${tsh(f.hashinetFeesTsh)} of them HashiNet's fees`
+                  : "at your venues",
               ],
               [
                 "Owed now",

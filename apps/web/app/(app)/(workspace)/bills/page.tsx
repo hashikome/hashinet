@@ -1,10 +1,10 @@
 "use client";
 
-import type { BillingAccount, ExpenseLine, ExpenseList } from "@hashinet/types";
+import type { BillingAccount, ExpenseLine, ExpenseList, HashiNetPayTo } from "@hashinet/types";
 import { useState } from "react";
 import { PayBill } from "@/components/books/expense-dialogs";
 import { InvoicesPanel, percent } from "@/components/platform/billing";
-import { Attention, Button, Head, Panel, Pill, Table } from "@/components/ui/ui";
+import { Attention, Button, CopyText, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { fullDay, METHOD_NAME, owedText, owedTitle } from "@/lib/billing";
 import { paidTsh, STATUS } from "@/lib/books";
@@ -60,6 +60,7 @@ function WholeBills() {
         </Panel>
       )}
       <SupplierBills title="Other bills" empty={null} />
+      {a.owed.length ? <HowToPay payTo={a.payTo} /> : null}
       <Panel title={`${percent(a.terms.rateBp)} of each venue's sales`}>
         <p className="muted">
           At least {tsh(a.terms.minimumTsh)} a month per venue, and {percent(a.terms.lowerRateBp)}{" "}
@@ -89,6 +90,39 @@ function WholeBills() {
         </Panel>
       ) : null}
     </>
+  );
+}
+
+/** Where to pay HashiNet, while anything is due (prototype `ownerBilling`): each detail set, to copy. */
+function HowToPay({ payTo }: { payTo: HashiNetPayTo }) {
+  const details: [string, string | null][] = [
+    ["Mobile money business number", payTo.mobileMoney],
+    ["Name it shows", payTo.mobileMoneyName],
+    ["Bank", payTo.bankName],
+    ["Branch", payTo.bankBranch],
+    ["Bank account number", payTo.bankAccount],
+    ["SWIFT", payTo.bankSwift],
+    ["Account name", payTo.accountName],
+  ];
+  return (
+    <Panel title="How to pay HashiNet">
+      <ul className="rows">
+        {details.map(([label, value]) =>
+          value ? (
+            <li key={label}>
+              <span className="muted">{label}</span>
+              <span className="num">
+                <CopyText text={value} />
+              </span>
+            </li>
+          ) : null,
+        )}
+        <li>
+          <span className="muted">Reference</span>
+          <span>the invoice number</span>
+        </li>
+      </ul>
+    </Panel>
   );
 }
 
@@ -135,7 +169,7 @@ function SupplierBills({ title, empty }: { title: string; empty: string | null }
                   </div>
                 </span>,
                 <span className="nowrap" key="d">
-                  {e.dueOn ? day(e.dueOn) : ""}
+                  {e.dueOn ? day(e.dueOn) : <span className="muted">—</span>}
                 </span>,
                 <span key="a">
                   <span className="nowrap">{tsh(e.leftTsh)}</span>
