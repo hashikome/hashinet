@@ -356,6 +356,52 @@ describe("cash in people's hands", () => {
     expect(JSON.stringify(handed?.change)).not.toMatch(/Daudi|Musa/);
   });
 
+  test("the owner approves a cost from their own cash, and the books and the audit log say so", async () => {
+    const { owner, cafe, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    await sell(owner, cafe, 10);
+    expect((await owner.request("PUT", "/api/cash/limit", { pettyLimitTsh: 5000 })).status).toBe(
+      204,
+    );
+    const paid = await owner.request("POST", "/api/cash/costs", {
+      what: "Generator diesel",
+      category: "general",
+      venueId: cafe,
+      amountTsh: 7000,
+      receiptKey: await receipt(owner),
+    });
+    expect(paid.body).toEqual({ waiting: true });
+    const [waiting] = (await cashOf(owner)).toApprove ?? [];
+    expect(waiting).toMatchObject({ from: "Neema Test", amountTsh: 7000 });
+    // Approved by someone else, it isn't self-approved.
+    expect((await daudi.request("POST", `/api/cash/costs/${waiting?.id}/approve`)).status).toBe(
+      204,
+    );
+    const line = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines.find(
+      (l) => l.what === "Generator diesel",
+    );
+    expect(line?.paidFrom).toMatchObject({ kind: "cash", selfApproved: false });
+
+    const own = await owner.request("POST", "/api/cash/costs", {
+      what: "More diesel",
+      category: "general",
+      venueId: cafe,
+      amountTsh: 6000,
+      receiptKey: await receipt(owner),
+    });
+    expect(own.body).toEqual({ waiting: true });
+    const mine = ((await cashOf(owner)).toApprove ?? []).find((c) => c.what === "More diesel");
+    expect((await owner.request("POST", `/api/cash/costs/${mine?.id}/approve`)).status).toBe(204);
+    const self = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines.find(
+      (l) => l.what === "More diesel",
+    );
+    expect(self?.paidFrom).toMatchObject({ kind: "cash", selfApproved: true });
+    const logged = await t.db.auditLog.findFirstOrThrow({
+      where: { action: "expense.approve", targetId: mine?.id ?? "" },
+    });
+    expect(logged.change).toMatchObject({ after: { approved: "self-approved by the owner" } });
+  });
+
   test("a cost from cash corrected above the limit is approved by whoever corrects it, never by its payer", async () => {
     const { owner, cafe, sell } = await setUp();
     const daudi = await person("venue_manager", "daudi@example.com", [cafe]);

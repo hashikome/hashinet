@@ -6,13 +6,14 @@ import { Dialog } from "./dialog";
 import { Button, useToast } from "./ui";
 
 /**
- * Asks before something that can't be taken back (Restore defaults, Remove): what goes, then the
- * one action, with focus starting on Cancel. The API's answer is handed to `onDone`.
+ * Asks before something that can't be taken back (Restore defaults, Remove), or that changes more
+ * than it names (Reopen): what it does, then the one action, with focus starting on Cancel. The API's answer is handed to `onDone`.
  */
 export function ConfirmDialog<T>({
   title = "Restore the defaults?",
   confirm = "Restore defaults",
   done = "Defaults restored.",
+  kind = "danger",
   what,
   send,
   onClose,
@@ -21,6 +22,8 @@ export function ConfirmDialog<T>({
   title?: string;
   confirm?: string;
   done?: string;
+  /** Red for what can't be taken back; primary for what can, such as reopening a month. */
+  kind?: "danger" | "primary";
   what: string;
   send: () => Promise<T>;
   onClose: () => void;
@@ -34,7 +37,7 @@ export function ConfirmDialog<T>({
       <p className="muted">{what}</p>
       <div className="dialog-actions">
         <Button
-          kind="danger"
+          kind={kind}
           busy={busy}
           onClick={async () => {
             setBusy(true);

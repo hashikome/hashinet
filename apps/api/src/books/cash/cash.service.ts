@@ -711,7 +711,17 @@ export class CashService {
           businessId,
           venueId: cost.venueId,
           target: { type: "expense", id: cost.id },
-          change: { before: {}, after: { what: cost.what, amountTsh: cost.amountTsh } },
+          // The owner approving a cost from their own cash is said, in the log and on the books.
+          change: {
+            before: {},
+            after: {
+              what: cost.what,
+              amountTsh: cost.amountTsh,
+              ...(cost.heldById === staff.membershipId
+                ? { approved: "self-approved by the owner" }
+                : {}),
+            },
+          },
         },
         tx,
       );

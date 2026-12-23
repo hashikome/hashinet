@@ -25,7 +25,8 @@ export function paidFromText(e: ExpenseLine): string {
     return from.who === null
       ? "by someone who has left, own money"
       : `by ${from.who.split(" ")[0]}, own money`;
-  if (from.kind === "cash") return `from ${from.who}'s cash`;
+  if (from.kind === "cash")
+    return `from ${from.who}'s cash${from.selfApproved ? ", self-approved by the owner" : ""}`;
   return `from ${from.name}`;
 }
 

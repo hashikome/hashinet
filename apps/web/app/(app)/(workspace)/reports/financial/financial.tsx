@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { amt, CashFlow } from "@/components/books/cash-flow";
 import { LineChart } from "@/components/ui/chart";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Button,
   Figs,
@@ -40,6 +41,26 @@ const TAB_NAME: Record<FinancialTab, string> = {
 /** A signed amount in words: a minus for a loss. */
 const signed = (n: number) => (n < 0 ? `−${tsh(-n)}` : tsh(n));
 const short = (m: string) => monthName(m).slice(0, 3);
+
+const andList = (words: string[]) =>
+  new Intl.ListFormat("en-GB", { style: "long", type: "conjunction" }).format(words);
+/** "August and September 2026", or each with its year when they span two. */
+const monthsWords = (months: string[]) =>
+  new Set(months.map((m) => m.slice(0, 4))).size === 1
+    ? `${andList(months.map((m) => monthName(m).split(" ")[0] ?? m))} ${months[0]?.slice(0, 4) ?? ""}`
+    : andList(months.map(monthName));
+
+/** What Reopen asks first: every later closed month reopens with it. */
+function reopenWords(reopens: string[]): { title: string; what: string } {
+  const later = reopens.slice(1);
+  const one = later.length === 1;
+  return {
+    title: `Reopen ${monthsWords(reopens)}?`,
+    what: later.length
+      ? `${andList(later.map((m) => monthName(m).split(" ")[0] ?? m))} ${one ? "is" : "are"} closed too: ${one ? "it reopens" : "they reopen"} with it, and you close ${one ? "it" : "them"} again when ${one ? "it is" : "they are"} ready.`
+      : "Changes dated in it count in it again, and you close it again when it is ready.",
+  };
+}
 /** A bar's figure where columns are narrow: in thousands, "251k". */
 const thousands = (n: number) =>
   n === 0 ? "0" : `${n < 0 ? "−" : ""}${Math.round(Math.abs(n) / 1000)}k`;
@@ -57,6 +78,7 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
   const router = useRouter();
   const { filter, shown, all } = useVenues();
   const [acting, setActing] = useState("");
+  const [reopening, setReopening] = useState<string[] | null>(null);
   const [exporting, setExporting] = useState(false);
   const whole = me.active.venueIds === null;
   const query = new URLSearchParams({
@@ -97,16 +119,12 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
       setExporting(false);
     }
   };
-  /** Close or reopen a month. */
-  const month_ = async (m: string, closing: boolean) => {
+  /** Close a month; reopening asks first (`reopening`). */
+  const close = async (m: string) => {
     setActing(m);
     try {
-      await api.post(`/api/books/months/${m}/${closing ? "close" : "reopen"}`, {});
-      toast(
-        closing
-          ? `${monthName(m)} is closed: later changes are booked in the open month.`
-          : `${monthName(m)} is open again.`,
-      );
+      await api.post(`/api/books/months/${m}/close`, {});
+      toast(`${monthName(m)} is closed: later changes are booked in the open month.`);
       void report.reload();
     } catch (e) {
       toast(messageOf(e));
@@ -228,11 +246,7 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                   ),
                   c.closed ? (
                     v.canReopen ? (
-                      <Button
-                        key="a"
-                        busy={acting === c.month}
-                        onClick={() => month_(c.month, false)}
-                      >
+                      <Button key="a" onClick={() => setReopening(c.reopens)}>
                         Reopen
                       </Button>
                     ) : null
@@ -241,7 +255,7 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                       key="a"
                       kind="primary"
                       busy={acting === c.month}
-                      onClick={() => month_(c.month, true)}
+                      onClick={() => close(c.month)}
                     >
                       Close the month
                     </Button>
@@ -427,6 +441,20 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
       </nav>
       {open === "owns" || open === "cashflow" ? null : strip}
       {body}
+      {reopening?.[0] ? (
+        <ConfirmDialog
+          {...reopenWords(reopening)}
+          kind="primary"
+          confirm="Reopen"
+          done={`${monthsWords(reopening)} ${reopening.length === 1 ? "is" : "are"} open again.`}
+          send={() => api.post(`/api/books/months/${reopening[0]}/reopen`, {})}
+          onClose={() => setReopening(null)}
+          onDone={() => {
+            setReopening(null);
+            void report.reload();
+          }}
+        />
+      ) : null}
     </>
   );
 }

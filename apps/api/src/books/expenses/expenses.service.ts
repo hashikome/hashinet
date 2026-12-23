@@ -127,6 +127,7 @@ function paidFromOf(
       kind: "cash",
       who: row.heldBy?.user.name ?? "",
       receipt: row.receiptKey === null ? null : receiptRoute(row.id),
+      selfApproved: row.approvedById !== null && row.approvedById === row.heldById,
     };
   }
   return lastPayment ? { kind: "account", name: lastPayment.account.name } : null;

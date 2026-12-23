@@ -103,8 +103,11 @@ export interface ExpenseLine {
     | { kind: "account"; name: string }
     /** `who` is null once the person who paid has left and their membership is gone. */
     | { kind: "own_money"; who: string | null }
-    /** Paid from the cash a person holds, with its receipt (`receipt`: its photo's route). */
-    | { kind: "cash"; who: string; receipt: string | null }
+    /**
+     * Paid from the cash a person holds, with its receipt (`receipt`: its photo's route);
+     * `selfApproved` when the owner approved a cost from their own cash.
+     */
+    | { kind: "cash"; who: string; receipt: string | null; selfApproved: boolean }
     | { kind: "hashinet" }
     | null;
   owedTo: string | null;
