@@ -2360,6 +2360,23 @@ pre.csv {
   table.stack.pair td[data-l]::before {
     content: none;
   }
+  /* Its headings say what the two columns are ("Of every TSh 100 of net sales", "TSh"): kept, as a line. */
+  table.stack.pair thead {
+    display: block;
+  }
+  table.stack.pair thead tr {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.stack.pair thead th {
+    padding-top: 0;
+    padding-bottom: 0;
+    border: 0;
+    font-size: 12.5px;
+  }
   /* A value with a second line stays one value, at the right, opposite its label. */
   table.stack td .cell {
     min-width: 0;
