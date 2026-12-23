@@ -271,7 +271,7 @@ describe("Reports › Financial", () => {
     const { owner, bank, lodge, month, businessId } = await setUp();
     const close = () => owner.request("POST", `/api/books/months/${month}/close`);
     // Not before the books begin, and not before its HashiNet fees are invoiced.
-    expect((await owner.request("POST", "/api/books/months/2026-01/close")).status).toBe(400);
+    expect((await owner.request("POST", "/api/books/months/2026-01/close")).status).toBe(409);
     const period = new Date(`${month}-01T00:00:00Z`);
     await t.db.invoiceRun.delete({ where: { period } });
     expect((await close()).status).toBe(409);
@@ -382,6 +382,43 @@ describe("Reports › Financial", () => {
     expect((await financialOf(owner)).cashFlow?.month).toEqual(before.cashFlow?.month);
   });
 
+  test("HashiNet doesn't void a fee invoice in a month the business closed", async () => {
+    const { owner, month } = await setUp();
+    const invoice = await t.db.invoice.findFirstOrThrow({ where: { number: "INV-TEST-0100" } });
+    await t.db.creditNote.deleteMany({ where: { invoiceId: invoice.id } });
+    expect((await owner.request("POST", `/api/books/months/${month}/close`)).status).toBe(204);
+    const before = (await financialOf(owner, month)).figures;
+    await platformMember(t.db, { email: "admin@example.com", name: "Admin", role: "admin" });
+    const admin = browser(api);
+    await enrollAuthenticatorFor(api, admin, "admin@example.com");
+    const voidIt = () =>
+      admin.request("POST", `/api/billing/invoices/${invoice.id}/void`, { reason: "Wrong venue" });
+    expect((await voidIt()).status).toBe(409);
+    expect((await financialOf(owner, month)).figures).toEqual(before);
+    expect((await owner.request("POST", `/api/books/months/${month}/reopen`)).status).toBe(204);
+    expect((await voidIt()).status).toBe(204);
+  });
+
+  test("a bill typed with a HashiNet invoice's number still counts", async () => {
+    const { owner, lodge, month } = await setUp();
+    const before = (await financialOf(owner, month)).figures;
+    await owner.request("POST", "/api/expenses", {
+      venueId: lodge,
+      on: dayIn(month, 21),
+      category: "utilities",
+      what: "Generator service",
+      amountTsh: 15_000,
+      paid: "owed",
+      owedTo: "Fundi Juma",
+      invoiceNo: "INV-TEST-0100",
+      dueOn: dayIn(month, 28),
+    });
+    const after = (await financialOf(owner, month)).figures;
+    expect(after.costs.find((c) => c.category === "utilities")?.amountTsh).toBe(
+      (before.costs.find((c) => c.category === "utilities")?.amountTsh ?? 0) + 15_000,
+    );
+  });
+
   test("HashiNet's fees on a removed venue's line count as the whole business's", async () => {
     const { owner, month } = await setUp();
     const invoice = await t.db.invoice.findFirstOrThrow({ where: { number: "INV-TEST-0100" } });
@@ -474,6 +511,11 @@ describe("Reports › Financial", () => {
     ).toBe(409);
     expect((await financialOf(owner)).figures).toEqual(before);
 
+    // Months reopen from the latest back: a late record would otherwise move into a closed month.
+    expect((await reopen(owner, earlier)).status).toBe(409);
+    const closes = (await financialOf(owner)).closes ?? [];
+    expect(closes.find((c) => c.month === earlier)?.reopenable).toBe(false);
+    expect(closes.find((c) => c.month === month)?.reopenable).toBe(true);
     // Only the owner reopens.
     expect((await reopen(upendo)).status).toBe(403);
     expect((await reopen(owner)).status).toBe(204);

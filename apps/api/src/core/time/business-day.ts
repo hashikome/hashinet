@@ -58,6 +58,12 @@ export function nextMonth(firstDay: string): string {
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 }
 
+/** "2026-11-30" from "2026-11": the month's last day. */
+export function monthEnd(month: string): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
 /** "2026-10-01" from "2026-11-26": the first day of the month before. */
 export function monthBefore(day: string): string {
   const [y, m] = day.split("-").map(Number) as [number, number];

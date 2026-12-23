@@ -394,6 +394,8 @@ export interface BooksMonth {
   /** YYYY-MM. */
   month: string;
   closed: boolean;
+  /** Closed, and no later month is: months reopen from the latest back. */
+  reopenable: boolean;
   unchecked: string[];
 }
 

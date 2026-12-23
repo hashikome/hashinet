@@ -25,7 +25,8 @@ export class FinancialController {
     const { bytes, name } = await this.financial.statements(staff, query);
     return new StreamableFile(bytes, {
       type: "application/pdf",
-      disposition: `attachment; filename="${name}"`,
+      // A plain ASCII name for every browser, and the business's own name in UTF-8 for those that read it.
+      disposition: `attachment; filename="${name.replace(/[^\x20-\x7e]/g, "").trim()}"; filename*=UTF-8''${encodeURIComponent(name)}`,
       length: bytes.length,
     });
   }

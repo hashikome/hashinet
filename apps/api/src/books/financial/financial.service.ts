@@ -19,11 +19,11 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { parseInput } from "../../core/http/validation.js";
-import { businessDayOf, dateOf } from "../../core/time/business-day.js";
+import { businessDayOf, dateOf, monthBefore, monthEnd } from "../../core/time/business-day.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { BILLING_STARTS } from "../../platform/billing/invoices.js";
 import { estimateFees } from "../../platform/billing/month-fees.js";
-import { cashHeld } from "../cash/held.js";
+import { cashHeld, type Held } from "../cash/held.js";
 import { GROUP_OF } from "../expenses/costs.js";
 import { ExpensesService } from "../expenses/expenses.service.js";
 import { accountsOf } from "../money/accounts.js";
@@ -48,16 +48,8 @@ const businessOf = (staff: Principal): string => {
 const invalid = (fields: Record<string, string>) =>
   new BadRequestException(apiError("VALIDATION_FAILED", "Check the highlighted fields.", fields));
 
-/** The last day of a month, YYYY-MM-DD. */
-const monthEnd = (m: string) => {
-  const [y, mo] = m.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
-};
 /** The month before, YYYY-MM. */
-const prior = (m: string) => {
-  const [y, mo] = m.split("-").map(Number) as [number, number];
-  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
-};
+const prior = (m: string) => monthKey(monthBefore(`${m}-01`));
 
 /** Amounts by key, added to. */
 class Tally {
@@ -121,6 +113,8 @@ export class FinancialService {
       records,
       current,
     );
+    const firstOpening = accounts.map((a) => a.openingOn).sort()[0] ?? null;
+    const opensIn = firstOpening === null ? current : monthKey(firstOpening);
     const months = monthsBetween(since, current);
     const month = input.month ?? (months.includes(prior(current)) ? prior(current) : current);
     if (!months.includes(month)) throw invalid({ month: "is outside the books" });
@@ -191,7 +185,10 @@ export class FinancialService {
     // Costs booked in a month, investment apart; HashiNet's month fees come from `fees` above.
     const inView = (l: ExpenseLine) => all || (l.venue !== null && venueIds.includes(l.venue.id));
     const costLines = lines.filter(
-      (l) => l.group !== "investment" && !feeInvoices.has(l.invoiceNo ?? "") && inView(l),
+      (l) =>
+        l.group !== "investment" &&
+        !(l.hashinet && feeInvoices.has(l.invoiceNo ?? "")) &&
+        inView(l),
     );
     const inMonth = (l: ExpenseLine, m: string) => monthKey(l.bookedOn) === m;
     const profitOf = (
@@ -260,6 +257,8 @@ export class FinancialService {
           .reduce((s, l) => s + l.amountTsh, fees.of(at(BUSINESS, month)))
       : null;
 
+    // What each person holds in cash: the whole business's, for handovers and what it owns.
+    const held = all ? await cashHeld(this.db, businessId) : null;
     const attention: FinancialAttention[] = [
       ...(p.profitTsh < 0 ? [{ kind: "loss" as const, amountTsh: -p.profitTsh }] : []),
       // A venue manager's bills are their venues'; what HashiNet bills is the owner's to pay.
@@ -275,7 +274,7 @@ export class FinancialService {
             overdue: l.status === "overdue",
           }),
         ),
-      ...(await this.cashAttention(businessId, all, venueIds)),
+      ...(await this.cashAttention(businessId, held, venueIds)),
     ];
 
     const flowOf = cashFlowOf(lines, records);
@@ -296,14 +295,11 @@ export class FinancialService {
       : null;
 
     let owns: FinancialView["owns"] = null;
-    if (all) {
-      const [held, loans] = await Promise.all([
-        cashHeld(this.db, businessId),
-        this.db.moneyMove.findMany({
-          where: { businessId, kind: { in: ["loan", "repayment"] } },
-          select: { kind: true, amountTsh: true },
-        }),
-      ]);
+    if (held !== null) {
+      const loans = await this.db.moneyMove.findMany({
+        where: { businessId, kind: { in: ["loan", "repayment"] } },
+        select: { kind: true, amountTsh: true },
+      });
       const inAccountsTsh = accounts.reduce((s, a) => s + a.balanceTsh, 0);
       const inHandsTsh = [...held.values()].reduce((s, h) => s + h.heldTsh, 0);
       const equipmentTsh = lines
@@ -341,13 +337,15 @@ export class FinancialService {
       sharedTsh,
       cashFlow,
       owns,
+      // A month can be closed from the first account's opening, once it is over.
       closes: whole
         ? months
-            .filter((m) => m < current)
+            .filter((m) => m < current && m >= opensIn)
             .reverse()
             .map((m) => ({
               month: m,
               closed: closed.has(m),
+              reopenable: closed.has(m) && ![...closed.keys()].some((c) => c > m),
               unchecked: accounts
                 .filter((a) => a.checkedTo === null || a.checkedTo < monthEnd(m))
                 .map((a) => a.name),
@@ -377,9 +375,10 @@ export class FinancialService {
   }
 
   /** Costs from cash waiting for approval at the venues in view; with every venue, the cash in hands. */
+  /** Cash costs waiting for approval, and, for the whole business (`held`), cash to hand over. */
   private async cashAttention(
     businessId: string,
-    all: boolean,
+    held: Map<string, Held> | null,
     venueIds: string[],
   ): Promise<FinancialAttention[]> {
     const waiting = await this.db.expense.findMany({
@@ -389,7 +388,7 @@ export class FinancialService {
         approvedAt: null,
         voidedAt: null,
         correctedBy: null,
-        ...(all ? {} : { venueId: { in: venueIds } }),
+        ...(held !== null ? {} : { venueId: { in: venueIds } }),
       },
       select: {
         amountTsh: true,
@@ -405,8 +404,7 @@ export class FinancialService {
         what: e.what,
       }),
     );
-    if (!all) return approvals;
-    const held = await cashHeld(this.db, businessId);
+    if (held === null) return approvals;
     const people = await this.db.membership.findMany({
       where: { id: { in: [...held.keys()] } },
       select: { id: true, user: { select: { name: true } } },
@@ -437,7 +435,12 @@ export class FinancialService {
         select: { openingOn: true },
       });
       if (first === null || m < monthKey(dateOf(first.openingOn))) {
-        throw invalid({ month: "is before the books begin" });
+        throw new ConflictException(
+          apiError(
+            "CONFLICT",
+            `${monthWords(m)} is before the first account's opening balance: there is nothing to close.`,
+          ),
+        );
       }
       // Its HashiNet fees are what the monthly run priced, never the estimate it carried before.
       const priced =
@@ -485,6 +488,17 @@ export class FinancialService {
       });
       if (!row) {
         throw new ConflictException(apiError("CONFLICT", `${monthWords(m)} is open.`));
+      }
+      // What was booked late out of it is booked in a later month: reopening under a closed one
+      // would move it back and change that month.
+      const later = [...(await closedMonths(tx, businessId)).keys()].filter((c) => c > m).sort();
+      if (later.length > 0) {
+        throw new ConflictException(
+          apiError(
+            "CONFLICT",
+            `${monthWords(later[later.length - 1] ?? m)} is closed too: reopen the later months first.`,
+          ),
+        );
       }
       await tx.monthClose.delete({ where: { id: row.id } });
       await this.audit.record(

@@ -1,5 +1,5 @@
 import type { CostCategory, CostGroup, ExpenseLine } from "@hashinet/types";
-import { dateOf } from "../../core/time/business-day.js";
+import { dateOf, monthEnd } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { invoiceSummary } from "../../platform/billing/invoice-state.js";
@@ -24,12 +24,6 @@ const MONTH_NAME = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-/** The last day of the month a day falls in, YYYY-MM-DD. */
-function monthEnd(firstDay: Date): string {
-  const end = new Date(Date.UTC(firstDay.getUTCFullYear(), firstDay.getUTCMonth() + 1, 0));
-  return dateOf(end);
-}
 
 type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof INVOICE_INCLUDE }>;
 
@@ -61,7 +55,7 @@ export function hashinetLines(
   // A month's fees belong to that month; anything else to the day it was issued.
   const on =
     row.kind === "monthly_fees" && row.period !== null
-      ? monthEnd(row.period)
+      ? monthEnd(monthKey(dateOf(row.period)))
       : dateOf(row.issuedAt);
   // Issued after its month was closed, it counts in the month it was issued; so does a credit note.
   const bookedOn = bookedFor(closed, on, row.issuedAt);
