@@ -21,6 +21,7 @@ import {
 import { passedSetup } from "../../network/routers/router-journey.js";
 import { BillReminders } from "./bill-reminders.js";
 import { BillingSettings, businessFeeTerms } from "./billing-settings.js";
+import { BillClaims } from "./claims.js";
 import { INVOICE_INCLUDE, invoiceRecord } from "./invoice-record.js";
 import { BILLING_STARTS } from "./invoices.js";
 import { OWNERS } from "./owner-mail.js";
@@ -34,6 +35,7 @@ export class BillingAccounts {
     private readonly settings: BillingSettings,
     private readonly access: ServiceAccessService,
     private readonly reminders: BillReminders,
+    private readonly claims: BillClaims,
   ) {}
 
   /** Who a business is, who is billed, its terms, and where it pays: a bill's and an invoice's header. */
@@ -65,7 +67,7 @@ export class BillingAccounts {
   async account(staff: Principal, businessId: string | null): Promise<BillingAccount> {
     const id = this.businessOf(staff, businessId);
     const now = new Date();
-    const [profile, rows, paid, owed, access] = await Promise.all([
+    const [profile, rows, paid, owed, access, claims] = await Promise.all([
       this.profile(id),
       this.db.invoice.findMany({
         where: { businessId: id },
@@ -83,6 +85,7 @@ export class BillingAccounts {
       }),
       this.reminders.owing(id, now),
       this.access.state(id, true, now),
+      this.claims.waiting(id),
     ]);
     const invoices = rows.map((row) => invoiceRecord(row, now));
     const sum = (list: InvoiceRecord[], f: (i: InvoiceRecord) => number) =>
@@ -109,6 +112,7 @@ export class BillingAccounts {
           .map((i) => i.number),
       })),
       access,
+      claims,
     };
   }
 

@@ -1,0 +1,78 @@
+import type { CostCategory, CostGroup, ExpenseLine } from "@hashinet/types";
+import { dateOf } from "../../core/time/business-day.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
+import { invoiceSummary } from "../../platform/billing/invoice-state.js";
+
+/** The group each category adds up in (business-money.md, 5): investment stays out of profit. */
+export const GROUP_OF: Record<CostCategory, CostGroup> = {
+  hashinet_fees: "direct",
+  sms_credits: "direct",
+  labour: "overheads",
+  utilities: "overheads",
+  internet: "overheads",
+  rent: "overheads",
+  transport: "overheads",
+  general: "overheads",
+  loan_interest: "finance",
+  buildings_equipment: "investment",
+};
+
+const MONTH_NAME = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** The last day of the month a day falls in, YYYY-MM-DD. */
+function monthEnd(firstDay: Date): string {
+  const end = new Date(Date.UTC(firstDay.getUTCFullYear(), firstDay.getUTCMonth() + 1, 0));
+  return dateOf(end);
+}
+
+type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof INVOICE_INCLUDE }>;
+
+/**
+ * One of HashiNet's invoices as a line of the books, derived and never copied: a month's fees are a
+ * direct cost of that month, an extra site a fee, a router's setup equipment (an investment). What a
+ * credit note took off is not a cost; a void invoice is nothing (the caller leaves it out).
+ */
+export function hashinetLine(row: InvoiceRow, now: Date): ExpenseLine {
+  const summary = invoiceSummary(row, now);
+  const credited = row.creditNotes.reduce((sum, c) => sum + c.amountTsh, 0);
+  const category: CostCategory =
+    row.kind === "onboarding" ? "buildings_equipment" : "hashinet_fees";
+  const venue =
+    row.kind === "monthly_fees" || row.venueId === null || row.venue === null
+      ? null
+      : { id: row.venueId, name: row.venue.name };
+  const what =
+    row.kind === "monthly_fees" && row.period !== null
+      ? `${MONTH_NAME.format(row.period)} fees`
+      : row.kind === "onboarding"
+        ? `Router setup${venue ? `, ${venue.name}` : ""}`
+        : `Extra site${venue ? `, ${venue.name}` : ""}`;
+  const settled = summary.state === "paid" || summary.state === "credited";
+  return {
+    id: row.id,
+    // A month's fees belong to that month; anything else to the day it was issued.
+    on:
+      row.kind === "monthly_fees" && row.period !== null
+        ? monthEnd(row.period)
+        : dateOf(row.issuedAt),
+    what: `${what} · ${row.number}`,
+    category,
+    group: GROUP_OF[category],
+    venue,
+    amountTsh: row.totalTsh - credited,
+    leftTsh: summary.dueTsh,
+    status: settled ? "paid" : summary.state === "overdue" ? "overdue" : "due",
+    paidFrom: settled ? { kind: "hashinet" } : null,
+    owedTo: "HashiNet",
+    invoiceNo: row.number,
+    dueOn: summary.dueOn,
+    hashinet: true,
+    corrected: null,
+    payments: [],
+  };
+}

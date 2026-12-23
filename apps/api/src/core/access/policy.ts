@@ -76,6 +76,14 @@ const POLICY = {
   // paid (business-books.md, the owner keeps the big ones).
   "money_account.read": WHOLE_BOOKS,
   "money_account.manage": ["owner"],
+  // Paying something: whoever records an expense or pays a bill chooses the account it left, by name.
+  "money_account.choose": BOOKS,
+  // Finance › Expenses and the bills the business owes its suppliers: who keeps the books records them,
+  // corrects and voids them, and pays a bill, a part or all of it; a venue manager at their venues.
+  "expense.read": BOOKS,
+  "expense.record": BOOKS,
+  // "I've paid" on one of HashiNet's invoices: whoever keeps the whole business's books tells HashiNet.
+  "bill.claim": WHOLE_BOOKS,
   "customer.read": BUSINESS_MANAGERS,
   "analytics.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS, "accountant"],
   // Sales across businesses and HashiNet's fees: the platform's admins and managers, as Fees and
@@ -105,6 +113,8 @@ const POLICY = {
   "cost.read": PLATFORM_STAFF,
   "cost.add": PLATFORM_STAFF,
   "billing.record": PLATFORM_STAFF,
+  // Confirming a business's "I've paid" records the payment, as recording one does (ADR-0013, 6).
+  "bill.confirm": PLATFORM_STAFF,
   "billing.remind": PLATFORM_STAFF,
   // Correcting an issued invoice, by voiding it or with a credit note: the admin and managers,
   // as recording payments is (ADR-0013, 6).
@@ -140,12 +150,16 @@ const POLICY = {
   // managers' to know (operators find out from Sell).
   "issue.bill.read": ["owner"],
   "issue.selling.read": ["business_manager", "venue_manager"],
+  // A supplier's bill falling due: whoever keeps the whole business's books.
+  "issue.books.read": WHOLE_BOOKS,
+  // Routers and venue setups: everyone who reads issues but the accountant, who keeps only the books.
+  "issue.network.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
   // A team's admin or owner and managers see and invite it; who may give which role is by rank
   // (access/rank.ts).
   "team.read": [...PLATFORM_STAFF, ...BUSINESS_MANAGERS],
   // Issues: everything that needs someone, worked in each workspace by its own people; operators
   // of a business see what is theirs on Today instead.
-  "issue.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
+  "issue.read": [...PLATFORM_ALL, ...BUSINESS_MANAGERS, "accountant"],
   "issue.work": [...PLATFORM_ALL, ...BUSINESS_MANAGERS],
   "team.manage": [...PLATFORM_STAFF, ...BUSINESS_MANAGERS],
   // A venue's way to serving guests (ADR-0013, 2): its owner says how the router should come;

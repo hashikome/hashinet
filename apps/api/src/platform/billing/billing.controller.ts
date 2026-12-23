@@ -26,6 +26,7 @@ import { BillReminders } from "./bill-reminders.js";
 import { BillingAccounts } from "./billing-accounts.js";
 import { BillingEvents } from "./billing-events.js";
 import { BillingSettings, billingSettingsInput } from "./billing-settings.js";
+import { BillClaims } from "./claims.js";
 import { creditNoteInput, InvoiceCorrections, voidInput } from "./corrections.js";
 import { invoicePdf } from "./invoice-pdf.js";
 import { BillPayments, recordPaymentInput } from "./payments.js";
@@ -59,6 +60,7 @@ export class BillingController {
     private readonly access: ServiceAccessService,
     private readonly events: BillingEvents,
     private readonly corrections: InvoiceCorrections,
+    private readonly claims: BillClaims,
   ) {}
 
   @Get("settings")
@@ -103,6 +105,30 @@ export class BillingController {
     const input = parseInput(recordPaymentInput, body);
     const paid = await this.payments.record(staff, input);
     await this.settledChanged(input.businessId, { by: "payment", ...paid });
+  }
+
+  /** "I've paid": the business tells HashiNet it paid an invoice; HashiNet confirms it on arrival. */
+  @Post("invoices/:id/claims")
+  @HttpCode(204)
+  @Can("bill.claim")
+  async claim(
+    @CurrentPrincipal() staff: Principal,
+    @Param("id", idParam()) id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    await this.claims.claim(staff, id, body);
+  }
+
+  /** The money a business told HashiNet about arrived: recorded on its invoice, once. */
+  @Post("claims/:id/confirm")
+  @HttpCode(204)
+  @Can("bill.confirm")
+  async confirm(
+    @CurrentPrincipal() staff: Principal,
+    @Param("id", idParam()) id: string,
+  ): Promise<void> {
+    const { businessId, ...paid } = await this.claims.confirm(staff, id);
+    await this.settledChanged(businessId, { by: "payment", ...paid });
   }
 
   /** Voids a month's fees issued in error, with nothing paid or credited on it (ADR-0013, 6). */

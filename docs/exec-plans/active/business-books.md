@@ -31,8 +31,10 @@ A business's books are its own. HashiNet's team never sees a business's expenses
 - [x] (2026-12-23) Paul's answers; the prototype amended for the venue manager's books.
 - [x] (2026-12-23) B1 The accountant, the menus and Accounts: built on `books-b1`, `bun run verify`
   and the 306 integration tests passing, screens checked at 390 and 1440. Reviewed (code, security,
-  design) on the same branch; not yet released or accepted.
-- [ ] B2 Expenses and Bills to pay.
+  design) on the same branch; released 2026-12-23 (4558d8c), Paul's live acceptance pending.
+- [ ] B2 Expenses and Bills to pay. On `books-b2`: (2026-12-23) the API: expenses with Correct and
+  Void, supplier bills paid in parts, "I've paid" and HashiNet's Confirm, Verify identity's third
+  fact, the `supplier_bill_due` issue; 315 integration tests pass. Remaining: the screens.
 - [ ] B3 Cash in people's hands.
 - [ ] B4 Cash and loans, and statement checks.
 - [ ] B5 Reports › Financial and closing months.
@@ -136,6 +138,28 @@ Each slice records, separately:
   | Record expenses; pay bills | everyone who keeps the books (owner, business manager, accountant); a venue manager for their venues |
   | Count cash handed to them; hand over the cash they hold | whoever sells |
 
+  Date/Author: 2026-12-23 / Claude, from the prototype.
+
+- Decision (B2): "With my own money" by the owner is one expense, `paid = own_money`; the capital it put
+  in is derived from it (B4's figures read it), never a second record. Anyone else who paid it
+  themselves is owed it back: the API stores `owed`, owed to them (`owed_to_id`), whatever was sent.
+  The plan's `cash` kind is B3's petty cash and is not stored until B3.
+  Rationale: one record per action; the prototype's `money-save`.
+  Date/Author: 2026-12-23 / Claude.
+- Decision (B2): a correction is a new row that `corrects` the old one (each corrected once), copying how
+  it was paid; part payments hang on the chain's first row, so a corrected bill keeps what was paid. An
+  expense with payments is corrected, never voided, and never corrected below what was paid.
+  Rationale: "the record keeps both" (prototype `fixDialog`); a void would leave money paid out against
+  nothing.
+  Date/Author: 2026-12-23 / Claude.
+- Decision (B2): whoever records an expense or pays a bill chooses the account it was paid from by name
+  (venue managers included, as the prototype's dialogs show them); balances, numbers and Finance ›
+  Accounts stay with those who read the accounts. HashiNet's team sees, on a claim, only the account's
+  name, as the prototype's "Told as paid" shows it.
+  Date/Author: 2026-12-23 / Claude, from the prototype.
+- Decision (B2): a bill falling due (`supplier_bill_due`) is for whoever keeps the whole business's books,
+  as the prototype raises bill issues only with every venue in view. The accountant reads issues, but
+  never a router's or a venue setup's: those kinds are seen through `issue.network.read`.
   Date/Author: 2026-12-23 / Claude, from the prototype.
 
 ## Outcomes & Retrospective

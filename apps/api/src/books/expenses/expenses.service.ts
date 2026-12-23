@@ -1,0 +1,506 @@
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_PAID,
+  type ExpenseLine,
+  type ExpenseList,
+} from "@hashinet/types";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { z } from "zod";
+import type { Principal } from "../../core/access/principal.js";
+import { AuditLog } from "../../core/audit/audit-log.js";
+import { PrismaService } from "../../core/database/prisma.service.js";
+import { apiError } from "../../core/http/error-envelope.js";
+import { oneLine, optionalLine, parseInput } from "../../core/http/validation.js";
+import { businessDayOf, dateOf } from "../../core/time/business-day.js";
+import type { Prisma } from "../../generated/prisma/client.js";
+import { lockBusiness } from "../../platform/billing/business-lock.js";
+import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
+import { IssuesService } from "../../platform/issues/issues.service.js";
+import { GROUP_OF, hashinetLine } from "./costs.js";
+
+const shillings = z
+  .number("must be a number")
+  .int("must be whole shillings")
+  .positive("must be above zero");
+const day = z.iso.date("must be a date");
+
+const expenseInput = z
+  .object({
+    what: oneLine(160).min(1, "is required"),
+    category: z.enum(EXPENSE_CATEGORIES, "choose a category"),
+    /** Null: the whole business. */
+    venueId: z.uuid().nullable(),
+    amountTsh: shillings,
+    on: day,
+    paid: z.enum(EXPENSE_PAID),
+    accountId: z.uuid().nullable().default(null),
+    owedTo: optionalLine(120),
+    invoiceNo: optionalLine(60),
+    dueOn: day.nullable().default(null),
+  })
+  .superRefine((e, ctx) => {
+    if (e.paid === "business" && e.accountId === null) {
+      ctx.addIssue({ code: "custom", path: ["accountId"], message: "choose an account" });
+    }
+    if (e.paid === "owed" && e.owedTo === null) {
+      ctx.addIssue({ code: "custom", path: ["owedTo"], message: "is required" });
+    }
+  });
+
+const correctInput = z.object({
+  what: oneLine(160).min(1, "is required"),
+  category: z.enum(EXPENSE_CATEGORIES, "choose a category"),
+  venueId: z.uuid().nullable(),
+  amountTsh: shillings,
+  reason: oneLine(240).min(1, "is required"),
+});
+
+const voidInput = z.object({ reason: oneLine(240).min(1, "is required") });
+
+const payInput = z.object({
+  amountTsh: shillings,
+  on: day,
+  reference: optionalLine(80),
+  accountId: z.uuid("choose an account"),
+});
+
+const listQuery = z.object({
+  /** YYYY-MM; empty for every month. */
+  month: z
+    .string()
+    .regex(/^(\d{4}-\d{2})?$/)
+    .default(""),
+  /** A venue's id, `business` for the whole business, or empty for all. */
+  venue: z.string().default(""),
+  status: z.enum(["", "paid", "due", "overdue", "investment"]).default(""),
+  q: z.string().trim().max(80).default(""),
+  /** Only the bills still owed, oldest due first (Bills to pay). */
+  owed: z.enum(["", "true"]).default(""),
+});
+
+const invalid = (fields: Record<string, string>) =>
+  new BadRequestException(apiError("VALIDATION_FAILED", "Check the highlighted fields.", fields));
+const notFound = () => new NotFoundException(apiError("NOT_FOUND", "There is no such expense."));
+
+const businessOf = (staff: Principal): string => {
+  if (staff.businessId === null) {
+    throw new NotFoundException(apiError("NOT_FOUND", "Expenses are a business's own."));
+  }
+  return staff.businessId;
+};
+
+/** Whether a row is at the reader's venues: a venue manager reaches only theirs, never the whole business's. */
+const reaches = (staff: Principal, venueId: string | null) =>
+  staff.venueIds === null || (venueId !== null && staff.venueIds.includes(venueId));
+
+const ROW_INCLUDE = {
+  venue: { select: { id: true, name: true } },
+  account: { select: { name: true } },
+  recordedBy: { select: { user: { select: { name: true } } } },
+  owedToMember: { select: { user: { select: { name: true } } } },
+} as const satisfies Prisma.ExpenseInclude;
+type Row = Prisma.ExpenseGetPayload<{ include: typeof ROW_INCLUDE }>;
+type PaymentRow = Prisma.ExpensePaymentGetPayload<{
+  include: { account: { select: { name: true } } };
+}>;
+
+/** The first row of a correction chain: the bill its payments hang on. */
+const firstOf = (row: { id: string; firstId: string | null }) => row.firstId ?? row.id;
+
+function lineOf(row: Row, paid: PaymentRow[], today: string): ExpenseLine {
+  const paidTsh = paid.reduce((sum, p) => sum + p.amountTsh, 0);
+  const owed = row.paid === "owed";
+  const leftTsh = owed ? Math.max(0, row.amountTsh - paidTsh) : 0;
+  const dueOn = row.dueOn === null ? null : dateOf(row.dueOn);
+  const last = paid.at(-1);
+  const paidFrom: ExpenseLine["paidFrom"] =
+    row.paid === "business" && row.account
+      ? { kind: "account", name: row.account.name }
+      : row.paid === "own_money"
+        ? { kind: "own_money", who: row.recordedBy?.user.name ?? "The owner" }
+        : leftTsh === 0 && last
+          ? { kind: "account", name: last.account.name }
+          : null;
+  return {
+    id: row.id,
+    on: dateOf(row.on),
+    what: row.what,
+    category: row.category,
+    group: GROUP_OF[row.category],
+    venue: row.venue,
+    amountTsh: row.amountTsh,
+    leftTsh,
+    status: leftTsh === 0 ? "paid" : dueOn !== null && dueOn < today ? "overdue" : "due",
+    paidFrom,
+    owedTo: row.owedToMember?.user.name ?? row.owedTo,
+    invoiceNo: row.invoiceNo,
+    dueOn,
+    hashinet: false,
+    corrected: row.reason,
+    payments: paid.map((p) => ({
+      on: dateOf(p.on),
+      amountTsh: p.amountTsh,
+      account: p.account.name,
+      reference: p.reference,
+    })),
+  };
+}
+
+/**
+ * Finance › Expenses and the bills a business owes (business-books.md, B2). An expense is recorded with
+ * how it was paid; a bill is paid in parts from an account; a mistake is corrected by a new row or voided,
+ * never edited. HashiNet's own invoices enter by themselves, derived from billing. A venue manager reaches
+ * their venues' alone.
+ */
+@Injectable()
+export class ExpensesService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly audit: AuditLog,
+    private readonly issues: IssuesService,
+  ) {}
+
+  /** Every current line the reader reaches: entered expenses not corrected or voided, and HashiNet's. */
+  private async lines(staff: Principal, now: Date): Promise<ExpenseLine[]> {
+    const businessId = businessOf(staff);
+    const today = businessDayOf(now);
+    const venues = staff.venueIds === null ? {} : { venueId: { in: staff.venueIds } };
+    const [rows, invoices] = await Promise.all([
+      this.db.expense.findMany({
+        where: { businessId, voidedAt: null, correctedBy: null, ...venues },
+        include: ROW_INCLUDE,
+      }),
+      this.db.invoice.findMany({
+        where: { businessId, voidedAt: null },
+        include: INVOICE_INCLUDE,
+      }),
+    ]);
+    const payments = await this.db.expensePayment.findMany({
+      where: { expenseId: { in: rows.map(firstOf) } },
+      include: { account: { select: { name: true } } },
+      orderBy: [{ on: "asc" }, { createdAt: "asc" }],
+    });
+    const entered = rows.map((r) =>
+      lineOf(
+        r,
+        payments.filter((p) => p.expenseId === firstOf(r)),
+        today,
+      ),
+    );
+    const hashinet = invoices
+      .map((i) => hashinetLine(i, now))
+      .filter((l) => reaches(staff, l.venue === null ? null : l.venue.id));
+    return [...entered, ...hashinet].sort(
+      (a, b) => b.on.localeCompare(a.on) || b.id.localeCompare(a.id),
+    );
+  }
+
+  async list(staff: Principal, query: unknown): Promise<ExpenseList> {
+    const q = parseInput(listQuery, query);
+    const now = new Date();
+    const all = await this.lines(staff, now);
+    const month = q.month || businessDayOf(now).slice(0, 7);
+    const inMonth = all.filter((l) => l.on.startsWith(month) && l.group !== "investment");
+    const owed = all.filter((l) => l.leftTsh > 0);
+    const figures = {
+      costsTsh: inMonth.reduce((sum, l) => sum + l.amountTsh, 0),
+      hashinetFeesTsh: inMonth
+        .filter((l) => l.category === "hashinet_fees")
+        .reduce((sum, l) => sum + l.amountTsh, 0),
+      owedTsh: owed.reduce((sum, l) => sum + l.leftTsh, 0),
+      owedBills: owed.length,
+      overdueBills: owed.filter((l) => l.status === "overdue").length,
+      investedTsh: all
+        .filter((l) => l.group === "investment")
+        .reduce((sum, l) => sum + l.amountTsh, 0),
+    };
+    const words = q.q.toLowerCase();
+    const shown = all.filter(
+      (l) =>
+        (!q.month || l.on.startsWith(q.month)) &&
+        (!q.venue || (q.venue === "business" ? l.venue === null : l.venue?.id === q.venue)) &&
+        (!q.status ||
+          (q.status === "investment" ? l.group === "investment" : l.status === q.status)) &&
+        (!words ||
+          [l.what, l.owedTo ?? "", l.invoiceNo ?? ""].join(" ").toLowerCase().includes(words)),
+    );
+    const lines =
+      q.owed === "true"
+        ? shown
+            .filter((l) => l.leftTsh > 0 && !l.hashinet)
+            .sort((a, b) => (a.dueOn ?? "9").localeCompare(b.dueOn ?? "9"))
+        : shown;
+    return {
+      month,
+      figures,
+      months: [...new Set(all.map((l) => l.on.slice(0, 7)))].sort().reverse(),
+      lines,
+    };
+  }
+
+  /** The venue an expense is for, at the reader's reach and in their business. */
+  private async venueFor(
+    tx: Prisma.TransactionClient,
+    staff: Principal,
+    businessId: string,
+    venueId: string | null,
+  ) {
+    if (venueId === null) {
+      if (staff.venueIds !== null) throw invalid({ venueId: "choose one of your venues" });
+      return;
+    }
+    const venue = await tx.venue.findFirst({ where: { id: venueId, businessId } });
+    if (!venue || !reaches(staff, venueId)) throw invalid({ venueId: "isn't one of your venues" });
+  }
+
+  private async accountFor(tx: Prisma.TransactionClient, businessId: string, accountId: string) {
+    const account = await tx.moneyAccount.findFirst({ where: { id: accountId, businessId } });
+    if (!account) throw invalid({ accountId: "isn't one of the business's accounts" });
+    return account;
+  }
+
+  async add(staff: Principal, body: unknown, now = new Date()): Promise<void> {
+    const input = parseInput(expenseInput, body);
+    const businessId = businessOf(staff);
+    if (input.on > businessDayOf(now)) throw invalid({ on: "can't be in the future" });
+    // The owner's own money is capital put in, then paid out; anyone else who paid it themselves is
+    // owed it back by the business, whatever was sent.
+    const ownPocket = input.paid === "own_money" && staff.role !== "owner";
+    const paid = ownPocket ? "owed" : input.paid;
+    await this.db.$transaction(async (tx) => {
+      await lockBusiness(tx, businessId);
+      await this.venueFor(tx, staff, businessId, input.venueId);
+      const account =
+        paid === "business" && input.accountId !== null
+          ? await this.accountFor(tx, businessId, input.accountId)
+          : null;
+      const on = new Date(`${input.on}T00:00:00Z`);
+      const expense = await tx.expense.create({
+        data: {
+          businessId,
+          venueId: input.venueId,
+          what: input.what,
+          category: input.category,
+          amountTsh: input.amountTsh,
+          on,
+          bookedOn: on,
+          paid,
+          accountId: account?.id ?? null,
+          owedTo: ownPocket ? staff.name : paid === "owed" ? input.owedTo : null,
+          owedToId: ownPocket ? staff.membershipId : null,
+          invoiceNo: paid === "owed" && !ownPocket ? input.invoiceNo : null,
+          dueOn:
+            paid === "owed" && !ownPocket && input.dueOn !== null
+              ? new Date(`${input.dueOn}T00:00:00Z`)
+              : null,
+          recordedById: staff.membershipId,
+        },
+      });
+      await this.audit.record(
+        staff,
+        {
+          action: "expense.create",
+          businessId,
+          venueId: input.venueId,
+          target: { type: "expense", id: expense.id },
+          change: {
+            before: {},
+            after: {
+              what: input.what,
+              category: input.category,
+              amountTsh: input.amountTsh,
+              on: input.on,
+              paid,
+              ...(account ? { account: account.name } : {}),
+              ...(expense.owedTo ? { owedTo: expense.owedTo } : {}),
+            },
+          },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** A current expense the reader reaches, entered (never one of HashiNet's), with what was paid on it. */
+  private async current(tx: Prisma.TransactionClient, staff: Principal, id: string) {
+    const businessId = businessOf(staff);
+    const row = await tx.expense.findFirst({
+      where: { id, businessId },
+      include: { correctedBy: { select: { id: true } } },
+    });
+    if (!row || !reaches(staff, row.venueId)) throw notFound();
+    if (row.voidedAt !== null) {
+      throw new ConflictException(apiError("CONFLICT", "It is void."));
+    }
+    if (row.correctedBy !== null) {
+      throw new ConflictException(apiError("CONFLICT", "It was corrected: open the newer one."));
+    }
+    const paid = await tx.expensePayment.aggregate({
+      where: { expenseId: firstOf(row) },
+      _sum: { amountTsh: true },
+      _count: true,
+    });
+    return { row, businessId, paidTsh: paid._sum.amountTsh ?? 0, payments: paid._count };
+  }
+
+  async correct(staff: Principal, id: string, body: unknown): Promise<void> {
+    const input = parseInput(correctInput, body);
+    await this.db.$transaction(async (tx) => {
+      await lockBusiness(tx, businessOf(staff));
+      const { row, businessId, paidTsh } = await this.current(tx, staff, id);
+      await this.venueFor(tx, staff, businessId, input.venueId);
+      if (input.amountTsh < paidTsh) {
+        throw invalid({ amountTsh: `can't be below what was paid on it` });
+      }
+      const fixed = await tx.expense.create({
+        data: {
+          businessId,
+          venueId: input.venueId,
+          what: input.what,
+          category: input.category,
+          amountTsh: input.amountTsh,
+          on: row.on,
+          bookedOn: row.bookedOn,
+          paid: row.paid,
+          accountId: row.accountId,
+          owedTo: row.owedTo,
+          owedToId: row.owedToId,
+          invoiceNo: row.invoiceNo,
+          dueOn: row.dueOn,
+          recordedById: staff.membershipId,
+          correctsId: row.id,
+          firstId: firstOf(row),
+          reason: input.reason,
+        },
+      });
+      await this.audit.record(
+        staff,
+        {
+          action: "expense.correct",
+          businessId,
+          venueId: input.venueId,
+          target: { type: "expense", id: fixed.id },
+          change: {
+            before: {
+              what: row.what,
+              category: row.category,
+              venueId: row.venueId,
+              amountTsh: row.amountTsh,
+            },
+            after: {
+              what: input.what,
+              category: input.category,
+              venueId: input.venueId,
+              amountTsh: input.amountTsh,
+              reason: input.reason,
+            },
+          },
+        },
+        tx,
+      );
+    });
+  }
+
+  async void(staff: Principal, id: string, body: unknown): Promise<void> {
+    const input = parseInput(voidInput, body);
+    await this.db.$transaction(async (tx) => {
+      await lockBusiness(tx, businessOf(staff));
+      const { row, businessId, payments } = await this.current(tx, staff, id);
+      // Money paid out on it would then stand against nothing: correct it instead.
+      if (payments > 0) {
+        throw new ConflictException(
+          apiError("CONFLICT", "Payments were recorded on it: correct it instead."),
+        );
+      }
+      await tx.expense.update({
+        where: { id: row.id },
+        data: { voidedAt: new Date(), voidedById: staff.membershipId, voidReason: input.reason },
+      });
+      // A void bill is owed no more: its issue closes.
+      await this.issues.resolve(
+        { scope: "business", businessId },
+        `bill:${firstOf(row)}`,
+        { reason: "void" },
+        tx,
+      );
+      await this.audit.record(
+        staff,
+        {
+          action: "expense.void",
+          businessId,
+          venueId: row.venueId,
+          target: { type: "expense", id: row.id },
+          change: {
+            before: { what: row.what, amountTsh: row.amountTsh },
+            after: { reason: input.reason },
+          },
+        },
+        tx,
+      );
+    });
+  }
+
+  /** A payment on a bill, a part or all of what is left, from one of the business's accounts. */
+  async pay(staff: Principal, id: string, body: unknown, now = new Date()): Promise<void> {
+    const input = parseInput(payInput, body);
+    if (input.on > businessDayOf(now)) throw invalid({ on: "can't be in the future" });
+    await this.db.$transaction(async (tx) => {
+      await lockBusiness(tx, businessOf(staff));
+      const { row, businessId, paidTsh } = await this.current(tx, staff, id);
+      if (row.paid !== "owed") throw new ConflictException(apiError("CONFLICT", "It is paid."));
+      const left = row.amountTsh - paidTsh;
+      if (left <= 0) throw new ConflictException(apiError("CONFLICT", "It is paid."));
+      if (input.amountTsh > left) {
+        throw invalid({ amountTsh: `is more than is left: TSh ${left.toLocaleString("en-US")}` });
+      }
+      const account = await this.accountFor(tx, businessId, input.accountId);
+      const on = new Date(`${input.on}T00:00:00Z`);
+      const payment = await tx.expensePayment.create({
+        data: {
+          expenseId: firstOf(row),
+          amountTsh: input.amountTsh,
+          on,
+          bookedOn: on,
+          reference: input.reference,
+          accountId: account.id,
+          recordedById: staff.membershipId,
+        },
+      });
+      // A bill paid in full closes its issue.
+      if (input.amountTsh === left) {
+        await this.issues.resolve(
+          { scope: "business", businessId },
+          `bill:${firstOf(row)}`,
+          { reason: "paid" },
+          tx,
+        );
+      }
+      await this.audit.record(
+        staff,
+        {
+          action: "expense.pay",
+          businessId,
+          venueId: row.venueId,
+          target: { type: "expense_payment", id: payment.id },
+          change: {
+            before: { leftTsh: left },
+            after: {
+              what: row.what,
+              owedTo: row.owedTo ?? "",
+              amountTsh: input.amountTsh,
+              on: input.on,
+              account: account.name,
+              leftTsh: left - input.amountTsh,
+            },
+          },
+        },
+        tx,
+      );
+    });
+  }
+}

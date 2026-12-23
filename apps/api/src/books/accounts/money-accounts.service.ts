@@ -1,4 +1,9 @@
-import { MONEY_ACCOUNT_KINDS, type MoneyAccount, type MoneyAccountList } from "@hashinet/types";
+import {
+  MONEY_ACCOUNT_KINDS,
+  type MoneyAccount,
+  type MoneyAccountChoices,
+  type MoneyAccountList,
+} from "@hashinet/types";
 import {
   BadRequestException,
   ConflictException,
@@ -97,6 +102,15 @@ export class MoneyAccountsService {
         }),
       ),
     };
+  }
+
+  async choices(staff: Principal): Promise<MoneyAccountChoices> {
+    const accounts = await this.db.moneyAccount.findMany({
+      where: { businessId: businessOf(staff) },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, kind: true },
+    });
+    return { accounts };
   }
 
   async add(staff: Principal, body: unknown): Promise<MoneyAccountList> {

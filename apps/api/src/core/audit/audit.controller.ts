@@ -301,12 +301,19 @@ function labelOf(
 
 /** Whoever doesn't read the business's accounts (HashiNet's team, a venue manager) never sees them in the log (ADR-0021). */
 const readsBooks = (principal: Principal) => allows(principal.role, "money_account.read");
-const NO_BOOKS: AuditLogWhereInput = {
-  NOT: { OR: AUDIT_KINDS.books.map((start) => ({ action: { startsWith: start } })) },
-};
+const without = (starts: readonly string[]): AuditLogWhereInput => ({
+  NOT: { OR: starts.map((start) => ({ action: { startsWith: start } })) },
+});
 
+/**
+ * HashiNet's team sees none of a business's books (business-money.md, 9); a venue manager sees their
+ * venues' expenses but not the accounts; whoever keeps the whole business's books sees all of it.
+ */
 function scopeOf(principal: Principal): AuditLogWhereInput {
-  return readsBooks(principal) ? whereOf(principal) : { AND: [whereOf(principal), NO_BOOKS] };
+  if (principal.scope === "platform")
+    return { AND: [whereOf(principal), without(AUDIT_KINDS.books)] };
+  if (readsBooks(principal)) return whereOf(principal);
+  return { AND: [whereOf(principal), without(["money_account."])] };
 }
 
 function whereOf(principal: Principal): AuditLogWhereInput {

@@ -9,7 +9,7 @@ import type {
 } from "@hashinet/types";
 import { CONDITION, type PillKind } from "@/components/ui/ui";
 import { fullDay } from "./billing";
-import { calendarDay, dayName } from "./dates";
+import { calendarDay, dayName, shortDate } from "./dates";
 import { formatDuration } from "./duration";
 import { tsh } from "./money";
 import { ROLE_NAME } from "./nav";
@@ -22,6 +22,7 @@ export const KIND_NAME: Record<IssueKind, string> = {
   venue_package: "Package",
   venue_setup: "Setting up",
   bill_due: "Billing",
+  supplier_bill_due: "Bill",
   selling_paused: "Selling",
 };
 
@@ -80,6 +81,13 @@ export function issueTitle(i: IssueRecord): string {
         : pausedByBill(i)
           ? "Selling is paused"
           : `HashiNet's bill is ${i.overdue ? "overdue" : "due"}`;
+    case "supplier_bill_due": {
+      // As the prototype says it: "TSh 85,000 to TTCL is due 5 Nov".
+      const b = i.bill;
+      if (b === null) return open ? "A bill is due" : "A bill was paid";
+      if (!open) return `The bill from ${b.owedTo} was paid`;
+      return `${tsh(b.leftTsh)} to ${b.owedTo} ${i.overdue ? "is overdue" : b.dueOn ? `is due ${shortDate(calendarDay(b.dueOn))}` : "is due"}`;
+    }
     case "selling_paused":
       return !open
         ? "Selling is back"
@@ -115,7 +123,8 @@ export function issueWhere(i: IssueRecord): string {
 export function issuePill(i: IssueRecord): [string, PillKind] {
   if (i.status === "resolved") return ["Resolved", "ok"];
   if (i.stalled) return ["Stalled", "bad"];
-  if (i.kind === "bill_due") return i.overdue ? ["Overdue", "bad"] : ["Due", "wait"];
+  if (i.kind === "bill_due" || i.kind === "supplier_bill_due")
+    return i.overdue ? ["Overdue", "bad"] : ["Due", "wait"];
   if (i.kind === "selling_paused") return paused(i) ? ["Paused", "bad"] : ["Overdue", "wait"];
   if (i.kind === "router_setup") return ["Setup failed", "bad"];
   return i.kind === "router_offline" ? ["Offline", "bad"] : ["Waiting", "wait"];

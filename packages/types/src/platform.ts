@@ -1,4 +1,5 @@
 import type { BusinessDay } from "./analytics.ts";
+import type { BillClaimRecord } from "./books.ts";
 import type { Region, Timestamp } from "./core.ts";
 import type { RouterCondition } from "./network.ts";
 import type { MembershipRole } from "./people.ts";
@@ -178,6 +179,8 @@ export interface BillingAccount extends BillingProfile {
   payments: BillPaymentRecord[];
   /** What it may do, as its bills or a hold set it (ADR-0014, 2). */
   access: ServiceAccessState;
+  /** Its "I've paid" waiting for HashiNet to see the money arrive, oldest first. */
+  claims: BillClaimRecord[];
 }
 
 /**
@@ -449,7 +452,8 @@ export type IssueKind =
   | "venue_package"
   | "venue_setup"
   | "bill_due"
-  | "selling_paused";
+  | "selling_paused"
+  | "supplier_bill_due";
 export type IssueStatus = "open" | "resolved";
 export type IssueAction =
   | "opened"
@@ -462,6 +466,15 @@ export type IssueAction =
   | "resolved";
 
 /** What a step or a resolution was, as bounded facts the web words. */
+/** A supplier's bill, as its issue says it. */
+export interface IssueBill {
+  what: string;
+  owedTo: string;
+  invoiceNo: string | null;
+  leftTsh: number;
+  dueOn: string | null;
+}
+
 export type IssueEventData = Record<string, string | number | boolean | null>;
 
 /** A person an issue can be handed to, or who holds it. */
@@ -486,6 +499,8 @@ export interface IssueRecord {
   cause: RouterCondition | null;
   /** A bill issue: something owed is past its due date. */
   overdue: boolean;
+  /** A supplier's bill falling due: what it is for, who is owed, and what is left on it. */
+  bill: IssueBill | null;
   /** A bill issue or a selling-paused one: its business's access, and when its bills pause
    * selling; null for other kinds. */
   access: {

@@ -366,6 +366,8 @@ model Business {
   defaultPaymentWay PaymentWay?           @relation("BusinessDefaultWay", fields: [id, defaultPaymentWayId], references: [businessId, id], onDelete: NoAction, onUpdate: NoAction)
   paymentWays       PaymentWay[]          @relation("BusinessWays")
   moneyAccounts     MoneyAccount[]
+  expenses          Expense[]
+  billClaims        BillClaim[]
   accessChanges     ServiceAccessChange[]
   venues            Venue[]
   portal            BusinessPortal?
@@ -418,6 +420,12 @@ model Membership {
   accessChanges    ServiceAccessChange[]
   costs            PlatformCost[]
   venueSites       VenueSite[]
+  expensesRecorded Expense[]             @relation("ExpenseRecordedBy")
+  expensesOwed     Expense[]             @relation("ExpenseOwedTo")
+  expensesVoided   Expense[]             @relation("ExpenseVoidedBy")
+  expensePayments  ExpensePayment[]
+  billClaims       BillClaim[]           @relation("BillClaimBy")
+  claimsConfirmed  BillClaim[]           @relation("BillClaimConfirmedBy")
 
   @@unique([userId, scope, businessId])
   @@index([businessId])
@@ -558,6 +566,7 @@ model Venue {
   invoiceLines InvoiceLine[]
   venueSites   VenueSite[]
   siteSlots    SiteSlot[]
+  expenses     Expense[]
 
   @@unique([id, businessId])
   @@index([businessId])
@@ -1141,6 +1150,9 @@ enum IssueKind {
   /// For its managers: selling pauses, or has paused, until the owner pays (ADR-0014, 2). Never
   /// claimed; it resolves once the business sells again.
   selling_paused
+  /// A bill the business owes a supplier, due within 3 days or overdue: for whoever keeps the books;
+  /// it resolves once the bill is paid or voided.
+  supplier_bill_due
 
   @@map("issue_kind")
 }
@@ -1445,6 +1457,7 @@ model Invoice {
   allocations BillAllocation[]
   creditNotes CreditNote[]
   siteSlot    SiteSlot?
+  claims      BillClaim[]
 
   @@unique([businessId, period])
   @@index([businessId, issuedAt])
@@ -1535,6 +1548,7 @@ model BillPayment {
   business    Business         @relation(fields: [businessId], references: [id], onDelete: Restrict)
   recordedBy  Membership?      @relation(fields: [recordedById], references: [id], onDelete: SetNull)
   allocations BillAllocation[]
+  claim       BillClaim?
 
   @@index([businessId, receivedOn])
   @@map("bill_payments")
@@ -1705,12 +1719,154 @@ model MoneyAccount {
   addedById  String?          @map("added_by_id") @db.Uuid
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  business Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  addedBy  Membership?  @relation(fields: [addedById], references: [id], onDelete: SetNull)
-  ways     PaymentWay[]
-  payments Payment[]
+  business        Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  addedBy         Membership?      @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  ways            PaymentWay[]
+  payments        Payment[]
+  expenses        Expense[]
+  expensePayments ExpensePayment[]
+  billClaims      BillClaim[]
 
   @@unique([businessId, id])
   @@unique([businessId, name])
   @@map("money_accounts")
+}
+
+/// An expense's category, fixed so the reports add up (workspace business-money.md, 5). HashiNet's own
+/// invoices enter the books by themselves as HashiNet fees, SMS credits or Buildings and equipment.
+enum ExpenseCategory {
+  labour
+  utilities
+  internet
+  rent
+  transport
+  general
+  loan_interest
+  buildings_equipment
+
+  @@map("expense_category")
+}
+
+/// How an expense was paid when it was recorded.
+enum ExpensePaid {
+  /// From one of the business's accounts.
+  business
+  /// The owner with their own money: capital put in, then paid out.
+  own_money
+  /// Not yet: a bill the business owes, to a supplier or to the person who paid it themselves.
+  owed
+
+  @@map("expense_paid")
+}
+
+/// What the business spends (Finance › Expenses), recorded with its day, `on`, and the day it was booked.
+/// Never edited: a correction is a new row that `corrects` it, keeping both; an expense entered in error
+/// is voided, with why. Part payments of a bill hang on the first row of its chain (`firstId`).
+model Expense {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String          @map("business_id") @db.Uuid
+  /// Null: the whole business.
+  venueId      String?         @map("venue_id") @db.Uuid
+  what         String          @db.VarChar(160)
+  category     ExpenseCategory
+  amountTsh    Int             @map("amount_tsh")
+  /// The business day it belongs to, YYYY-MM-DD.
+  on           DateTime        @db.Date
+  /// The business day it was booked in: `on`, or today when `on` falls in a closed month.
+  bookedOn     DateTime        @map("booked_on") @db.Date
+  paid         ExpensePaid
+  /// The account it was paid from: `business` only (a CHECK holds it).
+  accountId    String?         @map("account_id") @db.Uuid
+  /// Who it is owed to: a supplier's name, or the person who paid it themselves (`owedToId`).
+  owedTo       String?         @map("owed_to") @db.VarChar(120)
+  owedToId     String?         @map("owed_to_id") @db.Uuid
+  invoiceNo    String?         @map("invoice_no") @db.VarChar(60)
+  dueOn        DateTime?       @map("due_on") @db.Date
+  recordedById String?         @map("recorded_by_id") @db.Uuid
+  /// The row this one corrects (one correction each), and the first row of its chain.
+  correctsId   String?         @unique @map("corrects_id") @db.Uuid
+  firstId      String?         @map("first_id") @db.Uuid
+  /// Why it was corrected, as the reader sees it.
+  reason       String?         @db.VarChar(240)
+  voidedAt     DateTime?       @map("voided_at") @db.Timestamptz(3)
+  voidedById   String?         @map("voided_by_id") @db.Uuid
+  voidReason   String?         @map("void_reason") @db.VarChar(240)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  venue        Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  account      MoneyAccount?    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  owedToMember Membership?      @relation("ExpenseOwedTo", fields: [owedToId], references: [id], onDelete: SetNull)
+  recordedBy   Membership?      @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  voidedBy     Membership?      @relation("ExpenseVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  corrects     Expense?         @relation("ExpenseCorrection", fields: [correctsId], references: [id], onDelete: NoAction)
+  correctedBy  Expense?         @relation("ExpenseCorrection")
+  payments     ExpensePayment[]
+
+  @@index([businessId, on])
+  @@index([businessId, paid])
+  @@map("expenses")
+}
+
+/// A payment towards a bill (an expense owed), a part or all of it, from one of the business's accounts.
+model ExpensePayment {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// The first row of the bill's chain, so a correction keeps what was paid on it.
+  expenseId    String   @map("expense_id") @db.Uuid
+  amountTsh    Int      @map("amount_tsh")
+  /// The business day it was paid, and the day it was booked.
+  on           DateTime @db.Date
+  bookedOn     DateTime @map("booked_on") @db.Date
+  reference    String?  @db.VarChar(80)
+  accountId    String   @map("account_id") @db.Uuid
+  recordedById String?  @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  expense    Expense      @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  account    MoneyAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  recordedBy Membership?  @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([expenseId])
+  @@map("expense_payments")
+}
+
+/// Where a business's "I've paid" stands.
+enum BillClaimState {
+  /// Told; HashiNet hasn't seen it arrive yet.
+  waiting
+  /// HashiNet saw it arrive and recorded it (`billPaymentId`).
+  confirmed
+
+  @@map("bill_claim_state")
+}
+
+/// A business telling HashiNet it paid an invoice ("I've paid" on Bills to pay): how much, from which of
+/// its accounts, its reference and day. HashiNet's admin or a manager confirms it, which records the
+/// `BillPayment`; the books take it from that account on that day.
+model BillClaim {
+  id            String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId    String         @map("business_id") @db.Uuid
+  invoiceId     String         @map("invoice_id") @db.Uuid
+  amountTsh     Int            @map("amount_tsh")
+  accountId     String         @map("account_id") @db.Uuid
+  reference     String         @db.VarChar(80)
+  /// The business day it was paid.
+  paidOn        DateTime       @map("paid_on") @db.Date
+  byId          String?        @map("by_id") @db.Uuid
+  state         BillClaimState @default(waiting)
+  billPaymentId String?        @unique @map("bill_payment_id") @db.Uuid
+  confirmedById String?        @map("confirmed_by_id") @db.Uuid
+  confirmedAt   DateTime?      @map("confirmed_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  account     MoneyAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  by          Membership?  @relation("BillClaimBy", fields: [byId], references: [id], onDelete: SetNull)
+  billPayment BillPayment? @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
+  confirmedBy Membership?  @relation("BillClaimConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@index([businessId, state])
+  @@index([invoiceId])
+  @@map("bill_claims")
 }

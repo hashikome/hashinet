@@ -1,5 +1,6 @@
 import {
   type IssueAction,
+  type IssueBill,
   type IssueCount,
   type IssueDetail,
   type IssueEventData,
@@ -40,13 +41,15 @@ export const PLATFORM_WORKSPACE = { scope: "platform", businessId: null } as con
  * it is its managers' to know, the owner having the bill, and operators find out from Sell.
  */
 const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean }> = {
-  router_offline: { seenBy: null, worked: true },
+  router_offline: { seenBy: "issue.network.read", worked: true },
   // Opened only in the platform's workspace, so HashiNet's team alone sees it.
-  router_setup: { seenBy: null, worked: true },
-  venue_package: { seenBy: null, worked: true },
-  venue_setup: { seenBy: null, worked: true },
+  router_setup: { seenBy: "issue.network.read", worked: true },
+  venue_package: { seenBy: "issue.network.read", worked: true },
+  venue_setup: { seenBy: "issue.network.read", worked: true },
   bill_due: { seenBy: "issue.bill.read", worked: false },
   selling_paused: { seenBy: "issue.selling.read", worked: false },
+  // Paying the bill, or voiding it, is what closes it.
+  supplier_bill_due: { seenBy: "issue.books.read", worked: false },
 };
 /** The kinds a role doesn't see, by the policy's own actions. */
 const hiddenFrom = (role: MembershipRole) =>
@@ -138,7 +141,11 @@ export class IssuesService {
       }),
       this.count(staff),
     ]);
-    return { issues: rows.map((row) => this.record(staff, row)), openCount: count.openCount };
+    const bills = await this.billsOf(rows);
+    return {
+      issues: rows.map((row) => this.record(staff, row, bills)),
+      openCount: count.openCount,
+    };
   }
 
   /** The open issues in the reader's reach, for the menu. */
@@ -176,7 +183,7 @@ export class IssuesService {
         : null,
     ]);
     return {
-      issue: this.record(staff, row),
+      issue: this.record(staff, row, await this.billsOf([row])),
       events: events.map((e) => ({
         at: e.at.toISOString(),
         actor: e.actor ? person(e.actor) : null,
@@ -516,7 +523,53 @@ export class IssuesService {
     return Date.now() - lastActivity.getTime() > DAY_MS;
   }
 
-  private record(staff: Principal, row: Row): IssueRecord {
+  /**
+   * What each supplier bill issue is about (`bill:<first row of its chain>`): the bill as it stands, its
+   * newest correction, and what is left on it.
+   */
+  private async billsOf(rows: Row[]): Promise<Map<string, IssueBill>> {
+    const firsts = rows
+      .filter((r) => r.kind === "supplier_bill_due")
+      .map((r) => r.key.replace(/^bill:/, ""));
+    if (firsts.length === 0) return new Map();
+    const [bills, paid] = await Promise.all([
+      this.db.expense.findMany({
+        where: { OR: [{ id: { in: firsts } }, { firstId: { in: firsts } }], correctedBy: null },
+        select: {
+          id: true,
+          firstId: true,
+          what: true,
+          owedTo: true,
+          invoiceNo: true,
+          amountTsh: true,
+          dueOn: true,
+        },
+      }),
+      this.db.expensePayment.groupBy({
+        by: ["expenseId"],
+        where: { expenseId: { in: firsts } },
+        _sum: { amountTsh: true },
+      }),
+    ]);
+    return new Map(
+      bills.map((b) => {
+        const first = b.firstId ?? b.id;
+        const paidTsh = paid.find((p) => p.expenseId === first)?._sum.amountTsh ?? 0;
+        return [
+          `bill:${first}`,
+          {
+            what: b.what,
+            owedTo: b.owedTo ?? "",
+            invoiceNo: b.invoiceNo,
+            leftTsh: Math.max(0, b.amountTsh - paidTsh),
+            dueOn: b.dueOn ? dateOf(b.dueOn) : null,
+          },
+        ];
+      }),
+    );
+  }
+
+  private record(staff: Principal, row: Row, bills: Map<string, IssueBill>): IssueRecord {
     const lastActivity = row.events[0]?.at ?? row.openedAt;
     const open = row.status === "open";
     const mine = row.holderId === staff.membershipId;
@@ -532,7 +585,9 @@ export class IssuesService {
       venue: row.venue ? { id: row.venue.id, name: row.venue.name } : null,
       router: row.router,
       cause: ROUTER_CONDITIONS.find((c) => c === row.cause) ?? null,
-      overdue: row.kind === "bill_due" && row.cause === "overdue",
+      overdue:
+        (row.kind === "bill_due" || row.kind === "supplier_bill_due") && row.cause === "overdue",
+      bill: row.kind === "supplier_bill_due" ? (bills.get(row.key) ?? null) : null,
       access:
         (row.kind === "bill_due" || row.kind === "selling_paused") && row.business
           ? {

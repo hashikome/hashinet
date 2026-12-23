@@ -103,7 +103,10 @@ export class BusinessDeletion {
     await tx.venue.deleteMany({ where: { businessId } });
     await tx.package.deleteMany({ where: { businessId } });
     await tx.paymentWay.deleteMany({ where: { businessId } });
-    // Its books: the accounts its ways landed in, once the ways are gone.
+    // Its books: expenses (their payments with them) and its "I've paid" claims, then the accounts
+    // its ways landed in, once nothing names them. HashiNet's invoices and payments are kept.
+    await tx.expense.deleteMany({ where: { businessId } });
+    await tx.billClaim.deleteMany({ where: { businessId } });
     await tx.moneyAccount.deleteMany({ where: { businessId } });
     await tx.businessPortal.deleteMany({ where: { businessId } });
     await tx.deviceBlock.deleteMany({ where: { businessId } });

@@ -94,6 +94,10 @@ describe("the policy (ADR-0011)", () => {
       "payment_way.read",
       "payment.read",
       "billing.read",
+      "expense.record",
+      "bill.claim",
+      "issue.read",
+      "issue.books.read",
     ] as const) {
       expect(allows("accountant", action)).toBe(true);
     }
@@ -106,6 +110,9 @@ describe("the policy (ADR-0011)", () => {
       "money_account.manage",
       "payment_way.manage",
       "package.manage",
+      // The books' issues only: never a router's or a venue setup's.
+      "issue.network.read",
+      "issue.work",
     ] as const) {
       expect(allows("accountant", action)).toBe(false);
     }
@@ -161,4 +168,16 @@ describe("venue scope", () => {
       {},
     );
   });
+});
+
+test("a venue manager records their venues' expenses and pays their bills, never HashiNet's", () => {
+  for (const action of ["expense.read", "expense.record", "money_account.choose"] as const) {
+    expect(allows("venue_manager", action)).toBe(true);
+  }
+  for (const action of ["bill.claim", "money_account.read", "issue.books.read"] as const) {
+    expect(allows("venue_manager", action)).toBe(false);
+  }
+  expect(allows("manager", "bill.confirm")).toBe(true);
+  expect(allows("operator", "bill.confirm")).toBe(false);
+  expect(allows("owner", "bill.confirm")).toBe(false);
 });

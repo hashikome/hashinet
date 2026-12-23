@@ -9,6 +9,7 @@ import { BillingController } from "./billing.controller.js";
 import { BillingAccounts } from "./billing-accounts.js";
 import { BillingEvents } from "./billing-events.js";
 import { BillingSettings } from "./billing-settings.js";
+import { BillClaims } from "./claims.js";
 import { InvoiceCorrections } from "./corrections.js";
 import { BILLING_STARTS, Invoices } from "./invoices.js";
 import { OwnerMail } from "./owner-mail.js";
@@ -59,6 +60,7 @@ class BillingJobs extends ScheduledJobs {
     BillReminders,
     BillingAccounts,
     BillPayments,
+    BillClaims,
     InvoiceCorrections,
     OwnerMail,
     ServiceAccessService,

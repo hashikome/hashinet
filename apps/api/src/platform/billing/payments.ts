@@ -81,83 +81,97 @@ export class BillPayments {
     staff: Principal,
     input: z.infer<typeof recordPaymentInput>,
   ): Promise<{ amountTsh: number; invoices: string[] }> {
-    if (input.receivedOn > businessDayOf(new Date())) {
-      throw invalid("receivedOn", "can't be in the future");
-    }
     return this.db.$transaction(async (tx) => {
       // One payment at a time for a business, so two at once can't settle the same amount twice.
       const locked = await lockBusiness(tx, input.businessId);
       if (!locked) throw new NotFoundException(apiError("NOT_FOUND", "There is no such business."));
-
-      const invoices = await tx.invoice.findMany({
-        where: { businessId: input.businessId, voidedAt: null },
-        include: SETTLED_SELECT,
-        orderBy: [{ dueOn: "asc" }, { issuedAt: "asc" }],
-      });
-      const owing = invoices.map((i) => ({ ...i, left: leftOn(i) })).filter((i) => i.left > 0);
-
-      let targets = owing;
-      if (input.invoiceId !== null) {
-        const one = invoices.find((i) => i.id === input.invoiceId);
-        if (!one) throw new NotFoundException(apiError("NOT_FOUND", "There is no such invoice."));
-        targets = owing.filter((i) => i.id === input.invoiceId);
-        if (targets.length === 0) throw new ConflictException(apiError("CONFLICT", "It is paid."));
-      }
-      const owed = targets.reduce((sum, i) => sum + i.left, 0);
-      if (owed === 0) throw new ConflictException(apiError("CONFLICT", "Nothing is owed."));
-      if (input.amountTsh > owed) {
-        throw invalid("amountTsh", `is more than is owed: ${tsh(owed)}`);
-      }
-
-      let left = input.amountTsh;
-      const parts: { invoice: (typeof targets)[number]; amountTsh: number }[] = [];
-      for (const invoice of targets) {
-        if (left === 0) break;
-        const part = Math.min(left, invoice.left);
-        parts.push({ invoice, amountTsh: part });
-        left -= part;
-      }
-      const payment = await tx.billPayment.create({
-        data: {
-          businessId: input.businessId,
-          amountTsh: input.amountTsh,
-          receivedOn: new Date(`${input.receivedOn}T00:00:00Z`),
-          method: input.method,
-          reference: input.reference,
-          recordedById: staff.membershipId,
-          allocations: {
-            create: parts.map((p) => ({ invoiceId: p.invoice.id, amountTsh: p.amountTsh })),
-          },
-        },
-      });
-
-      await chargesSettled(
-        this.issues,
-        staff,
-        parts.filter((p) => p.amountTsh >= p.invoice.left).map((p) => p.invoice),
-        tx,
-      );
-
-      await this.audit.record(
-        staff,
-        {
-          action: "billing.payment",
-          businessId: input.businessId,
-          venueId: null,
-          target: { type: "bill_payment", id: payment.id },
-          change: {
-            before: {},
-            after: {
-              amountTsh: input.amountTsh,
-              method: input.method,
-              receivedOn: input.receivedOn,
-              settles: parts.map((p) => p.invoice.number).join(", "),
-            },
-          },
-        },
-        tx,
-      );
-      return { amountTsh: input.amountTsh, invoices: parts.map((p) => p.invoice.number) };
+      const paid = await this.recordLocked(tx, staff, input);
+      return { amountTsh: paid.amountTsh, invoices: paid.invoices };
     });
+  }
+
+  /** Records it inside a transaction that already holds the business's lock (a claim's Confirm too). */
+  async recordLocked(
+    tx: Prisma.TransactionClient,
+    staff: Principal,
+    input: z.infer<typeof recordPaymentInput>,
+  ): Promise<{ amountTsh: number; invoices: string[]; paymentId: string }> {
+    if (input.receivedOn > businessDayOf(new Date())) {
+      throw invalid("receivedOn", "can't be in the future");
+    }
+
+    const invoices = await tx.invoice.findMany({
+      where: { businessId: input.businessId, voidedAt: null },
+      include: SETTLED_SELECT,
+      orderBy: [{ dueOn: "asc" }, { issuedAt: "asc" }],
+    });
+    const owing = invoices.map((i) => ({ ...i, left: leftOn(i) })).filter((i) => i.left > 0);
+
+    let targets = owing;
+    if (input.invoiceId !== null) {
+      const one = invoices.find((i) => i.id === input.invoiceId);
+      if (!one) throw new NotFoundException(apiError("NOT_FOUND", "There is no such invoice."));
+      targets = owing.filter((i) => i.id === input.invoiceId);
+      if (targets.length === 0) throw new ConflictException(apiError("CONFLICT", "It is paid."));
+    }
+    const owed = targets.reduce((sum, i) => sum + i.left, 0);
+    if (owed === 0) throw new ConflictException(apiError("CONFLICT", "Nothing is owed."));
+    if (input.amountTsh > owed) {
+      throw invalid("amountTsh", `is more than is owed: ${tsh(owed)}`);
+    }
+
+    let left = input.amountTsh;
+    const parts: { invoice: (typeof targets)[number]; amountTsh: number }[] = [];
+    for (const invoice of targets) {
+      if (left === 0) break;
+      const part = Math.min(left, invoice.left);
+      parts.push({ invoice, amountTsh: part });
+      left -= part;
+    }
+    const payment = await tx.billPayment.create({
+      data: {
+        businessId: input.businessId,
+        amountTsh: input.amountTsh,
+        receivedOn: new Date(`${input.receivedOn}T00:00:00Z`),
+        method: input.method,
+        reference: input.reference,
+        recordedById: staff.membershipId,
+        allocations: {
+          create: parts.map((p) => ({ invoiceId: p.invoice.id, amountTsh: p.amountTsh })),
+        },
+      },
+    });
+
+    await chargesSettled(
+      this.issues,
+      staff,
+      parts.filter((p) => p.amountTsh >= p.invoice.left).map((p) => p.invoice),
+      tx,
+    );
+
+    await this.audit.record(
+      staff,
+      {
+        action: "billing.payment",
+        businessId: input.businessId,
+        venueId: null,
+        target: { type: "bill_payment", id: payment.id },
+        change: {
+          before: {},
+          after: {
+            amountTsh: input.amountTsh,
+            method: input.method,
+            receivedOn: input.receivedOn,
+            settles: parts.map((p) => p.invoice.number).join(", "),
+          },
+        },
+      },
+      tx,
+    );
+    return {
+      amountTsh: input.amountTsh,
+      invoices: parts.map((p) => p.invoice.number),
+      paymentId: payment.id,
+    };
   }
 }

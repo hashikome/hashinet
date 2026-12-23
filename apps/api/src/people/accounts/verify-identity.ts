@@ -30,7 +30,7 @@ interface Facts {
   names: string[];
   /** HashiNet's newest payment from any of them; null with none. */
   amount: number | null;
-  /** The last 3 digits of the number it paid from: not recorded yet (it comes with "I've paid"). */
+  /** The last 3 digits of the number it last paid HashiNet from, as its confirmed "I've paid" says. */
   digits: string | null;
 }
 
@@ -160,7 +160,7 @@ export class VerifyIdentity {
       );
     }
     const ids = [...new Set(user.memberships.flatMap((m) => (m.businessId ? [m.businessId] : [])))];
-    const [businesses, paid] = await Promise.all([
+    const [businesses, paid, claim] = await Promise.all([
       this.db.business.findMany({
         where: { id: { in: ids } },
         select: { name: true, venues: { select: { name: true } } },
@@ -170,13 +170,19 @@ export class VerifyIdentity {
         orderBy: [{ receivedOn: "desc" }, { createdAt: "desc" }],
         select: { amountTsh: true },
       }),
+      this.db.billClaim.findFirst({
+        where: { businessId: { in: ids }, state: "confirmed" },
+        orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }],
+        select: { account: { select: { number: true } } },
+      }),
     ]);
+    const number = claim?.account.number?.replace(/\D/g, "") ?? "";
     const facts: Facts = {
       names: businesses
         .flatMap((b) => [b.name, ...b.venues.map((v) => v.name)])
         .map((n) => n.toLowerCase()),
       amount: paid?.amountTsh ?? null,
-      digits: null,
+      digits: number.length >= 3 ? number.slice(-3) : null,
     };
     return { user, facts };
   }
