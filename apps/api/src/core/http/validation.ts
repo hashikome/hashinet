@@ -37,6 +37,14 @@ export const digits = () =>
     .trim()
     .regex(/^[0-9 ]{4,40}$/, "must be digits, with spaces if you like");
 
+/** An amount in whole shillings: above zero, and within what the database's Int holds. */
+export const shillings = () =>
+  z
+    .number("must be a number")
+    .int("must be whole shillings")
+    .positive("must be above zero")
+    .max(2_147_483_647, "is too large");
+
 /** Paragraph text: line breaks allowed, other control characters not. */
 export const paragraph = (max: number) =>
   z

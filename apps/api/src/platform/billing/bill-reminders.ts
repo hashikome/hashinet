@@ -55,7 +55,7 @@ export class BillReminders {
     }
     const open = await this.db.issue.findMany({
       where: { kind: "bill_due", status: "open", ...(businessId ? { businessId } : {}) },
-      select: { id: true, businessId: true, cause: true },
+      select: { id: true, businessId: true, cause: true, venueId: true },
     });
     const businesses = new Set([...owing.keys(), ...open.flatMap((i) => i.businessId ?? [])]);
     for (const id of businesses) {

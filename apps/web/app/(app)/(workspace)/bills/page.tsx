@@ -7,8 +7,8 @@ import { InvoicesPanel, percent } from "@/components/platform/billing";
 import { Attention, Button, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { fullDay, METHOD_NAME, owedText, owedTitle } from "@/lib/billing";
-import { paidOn, STATUS } from "@/lib/books";
-import { shortDate } from "@/lib/dates";
+import { paidTsh, STATUS } from "@/lib/books";
+import { calendarDay, shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
@@ -102,7 +102,7 @@ function VenueBills() {
   );
 }
 
-const day = (on: string) => shortDate(`${on}T12:00:00+03:00`);
+const day = (on: string) => shortDate(calendarDay(on));
 
 /**
  * The bills owed to suppliers, and the business's own people paid back, oldest due first: each paid in
@@ -139,7 +139,7 @@ function SupplierBills({ title, empty }: { title: string; empty: string | null }
                 </span>,
                 <span key="a">
                   <span className="nowrap">{tsh(e.leftTsh)}</span>
-                  {paidOn(e) ? <div className="sub nowrap">of {tsh(e.amountTsh)}</div> : null}
+                  {paidTsh(e) ? <div className="sub nowrap">of {tsh(e.amountTsh)}</div> : null}
                 </span>,
                 <Pill kind={kind} key="s">
                   {label}

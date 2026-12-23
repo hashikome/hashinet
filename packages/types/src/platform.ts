@@ -465,16 +465,17 @@ export type IssueAction =
   | "step"
   | "resolved";
 
-/** What a step or a resolution was, as bounded facts the web words. */
-/** A supplier's bill, as its issue says it. */
+/** A supplier's bill, as its issue says it. `voided`: it was entered in error, not paid. */
 export interface IssueBill {
   what: string;
   owedTo: string;
   invoiceNo: string | null;
   leftTsh: number;
   dueOn: string | null;
+  voided: boolean;
 }
 
+/** What a step or a resolution was, as bounded facts the web words. */
 export type IssueEventData = Record<string, string | number | boolean | null>;
 
 /** A person an issue can be handed to, or who holds it. */
@@ -540,6 +541,8 @@ export interface IssueMoved {
 /** `GET /api/issues`. */
 export interface IssueList {
   issues: IssueRecord[];
+  /** The kinds the reader's role sees, for the Kind filter. */
+  kinds: IssueKind[];
   /** Open issues in the reader's reach, for the menu's count. */
   openCount: number;
 }

@@ -77,7 +77,8 @@ export interface ExpenseLine {
   /** How it was paid, once it is: from an account, the owner's own money, or to HashiNet. */
   paidFrom:
     | { kind: "account"; name: string }
-    | { kind: "own_money"; who: string }
+    /** `who` is null once the person who paid has left and their membership is gone. */
+    | { kind: "own_money"; who: string | null }
     | { kind: "hashinet" }
     | null;
   owedTo: string | null;

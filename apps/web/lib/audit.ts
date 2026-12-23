@@ -116,6 +116,7 @@ const KIND: Record<string, string> = {
   payment_way: "A way to be paid",
   money_account: "An account",
   expense: "An expense",
+  expense_payment: "A bill's payment",
   bill_claim: "A payment to HashiNet",
   package: "A package",
   membership: "A person",

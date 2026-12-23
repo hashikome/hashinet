@@ -58,9 +58,9 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
   const open = issue.status === "open";
   const sub = (
     <>
-      {/* Its venue opens for whoever reads its router; a supplier's bill names it, no more. */}
+      {/* Its venue opens on its router for whoever reads it; a supplier's bill only names it. */}
       {issue.venue ? (
-        can("router.read") ? (
+        issue.kind !== "supplier_bill_due" && can("router.read") ? (
           <Link className="link" href={`/venues/${issue.venue.id}/router`}>
             {issueWhere(issue)}
           </Link>

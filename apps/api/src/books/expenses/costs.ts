@@ -46,12 +46,11 @@ export function hashinetLine(row: InvoiceRow, now: Date): ExpenseLine {
     row.kind === "monthly_fees" || row.venueId === null || row.venue === null
       ? null
       : { id: row.venueId, name: row.venue.name };
-  const what =
-    row.kind === "monthly_fees" && row.period !== null
-      ? `${MONTH_NAME.format(row.period)} fees`
-      : row.kind === "onboarding"
-        ? `Router setup${venue ? `, ${venue.name}` : ""}`
-        : `Extra site${venue ? `, ${venue.name}` : ""}`;
+  const at = venue ? `, ${venue.name}` : "";
+  let what = `Extra site${at}`;
+  if (row.kind === "monthly_fees" && row.period !== null)
+    what = `${MONTH_NAME.format(row.period)} fees`;
+  else if (row.kind === "onboarding") what = `Router setup${at}`;
   const settled = summary.state === "paid" || summary.state === "credited";
   return {
     id: row.id,

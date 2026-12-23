@@ -54,7 +54,7 @@ export class SupplierBillIssues {
     }
     const open = await this.db.issue.findMany({
       where: { kind: "supplier_bill_due", status: "open" },
-      select: { id: true, key: true, businessId: true, cause: true },
+      select: { id: true, key: true, businessId: true, cause: true, venueId: true },
     });
     for (const [key, bill] of wanted) {
       await this.issues.keep(
@@ -71,10 +71,23 @@ export class SupplierBillIssues {
         { reason: "paid" },
       );
     }
-    // A bill no longer owed (paid, voided, corrected away) closes its issue.
-    for (const issue of open.filter((i) => !wanted.has(i.key))) {
+    // A bill no longer owed closes its issue: voided, or else paid (in full, or corrected down to it).
+    const ended = open.filter((i) => !wanted.has(i.key));
+    if (ended.length === 0) return;
+    const voided = await this.db.expense.findMany({
+      where: {
+        OR: ended
+          .map((i) => i.key.replace(/^bill:/, ""))
+          .flatMap((id) => [{ id }, { firstId: id }]),
+        correctedBy: null,
+        voidedAt: { not: null },
+      },
+      select: { id: true, firstId: true },
+    });
+    const wasVoided = new Set(voided.map((v) => `bill:${v.firstId ?? v.id}`));
+    for (const issue of ended) {
       await this.issues.resolve({ scope: "business", businessId: issue.businessId }, issue.key, {
-        reason: "paid",
+        reason: wasVoided.has(issue.key) ? "void" : "paid",
       });
     }
   }

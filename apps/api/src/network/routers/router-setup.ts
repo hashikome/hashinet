@@ -112,7 +112,7 @@ export class RouterSetup {
     const key = setupIssueKey(id);
     const open = await this.db.issue.findFirst({
       where: { scope: "platform", key, status: "open" },
-      select: { id: true, cause: true },
+      select: { id: true, cause: true, venueId: true },
     });
     const wanted =
       !ok && router.provisionedAt !== null

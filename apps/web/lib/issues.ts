@@ -26,17 +26,6 @@ export const KIND_NAME: Record<IssueKind, string> = {
   selling_paused: "Selling",
 };
 
-/** Who reads each kind, as the API's issue list decides it: the Kind filter offers only these. */
-export const KIND_READ_BY: Record<IssueKind, string> = {
-  router_offline: "issue.network.read",
-  router_setup: "issue.network.read",
-  venue_package: "issue.network.read",
-  venue_setup: "issue.network.read",
-  bill_due: "issue.bill.read",
-  selling_paused: "issue.selling.read",
-  supplier_bill_due: "issue.books.read",
-};
-
 /** The plans as an owner and the team read them (ADR-0013, 2): each one goes a step further. */
 export const PLAN: Record<OnboardingPlan, { name: string; text: string; needs: string }> = {
   connect: {
@@ -96,8 +85,8 @@ export function issueTitle(i: IssueRecord): string {
       // As the prototype says it: "TSh 85,000 to TTCL is due 5 Nov".
       const b = i.bill;
       if (b === null) return open ? "A bill is due" : "A bill was paid";
-      if (!open) return `The bill from ${b.owedTo} was paid`;
-      return `${tsh(b.leftTsh)} to ${b.owedTo} ${i.overdue ? "is overdue" : b.dueOn ? `is due ${shortDate(calendarDay(b.dueOn))}` : "is due"}`;
+      if (!open) return `The bill from ${b.owedTo} was ${b.voided ? "voided" : "paid"}`;
+      return `${tsh(b.leftTsh)} to ${b.owedTo} ${billWhen(i.overdue, b.dueOn)}`;
     }
     case "selling_paused":
       return !open
@@ -106,6 +95,12 @@ export function issueTitle(i: IssueRecord): string {
           ? "Selling is paused"
           : `Selling pauses on ${i.access?.pausesOn ? fullDay(i.access.pausesOn) : "its date"}`;
   }
+}
+
+/** When a supplier's bill is owed: "is overdue", "is due 5 Nov". */
+function billWhen(overdue: boolean, dueOn: string | null): string {
+  if (overdue) return "is overdue";
+  return dueOn ? `is due ${shortDate(calendarDay(dueOn))}` : "is due";
 }
 
 /** A manager's selling-paused issue, said plainly: why, and who pays (prototype `selling-paused`). */
@@ -167,6 +162,8 @@ export function eventText(e: Event): string {
           scheduled: "Agreed and scheduled; its setup went to the team",
           first_guest: "The first guest got online; the issue closed",
           router_removed: "The router was removed; the issue closed",
+          paid: "The bill was paid; the issue closed",
+          void: "The bill was voided; the issue closed",
         }[String(d.reason)] ?? "Resolved"
       );
     case "step":

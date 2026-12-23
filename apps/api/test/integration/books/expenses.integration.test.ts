@@ -3,6 +3,7 @@ import type {
   AuditList,
   BillingAccount,
   ExpenseList,
+  IssueDetail,
   IssueList,
   MoneyAccountList,
 } from "@hashinet/types";
@@ -135,7 +136,7 @@ describe("expenses", () => {
     expect((await daudi.request("GET", "/api/money-accounts/choices")).status).toBe(200);
     expect((await daudi.request("GET", "/api/money-accounts")).status).toBe(403);
     // Someone else's expense is out of reach.
-    const lodgeLine = (await listOf(owner, "?venue=" + lodge)).lines[0]?.id ?? "";
+    const lodgeLine = (await listOf(owner, `?venue=${lodge}`)).lines[0]?.id ?? "";
     expect(
       (await daudi.request("POST", `/api/expenses/${lodgeLine}/void`, { reason: "No" })).status,
     ).toBe(404);
@@ -315,6 +316,14 @@ describe("I've paid", () => {
       ...body,
     });
 
+  test("a claim dated after today is refused", async () => {
+    const { owner, bank, invoice } = await owed();
+    const tomorrow = addDays(today(), 1);
+    expect((await claim(owner, invoice.id, { accountId: bank, paidOn: tomorrow })).status).toBe(
+      400,
+    );
+  });
+
   test("the books' people tell HashiNet; once each, never more than is owed", async () => {
     const { owner, bank, invoice, cafe } = await owed();
     expect((await claim(owner, invoice.id, { accountId: bank, amountTsh: 40_001 })).status).toBe(
@@ -412,6 +421,137 @@ describe("a bill falling due", () => {
       accountId: bank,
     });
     expect(((await upendo.request("GET", "/api/issues")).body as IssueList).issues).toEqual([]);
+  });
+});
+
+describe("a bill's issue", () => {
+  const all = async (c: Client) =>
+    ((await c.request("GET", "/api/issues?status=all")).body as IssueList).issues.filter(
+      (i) => i.kind === "supplier_bill_due",
+    );
+  const reasonOf = async (c: Client, id: string) =>
+    ((await c.request("GET", `/api/issues/${id}`)).body as IssueDetail).events.find(
+      (e) => e.action === "resolved",
+    )?.data?.reason;
+
+  test("turns overdue, follows its venue, and closes when voided, saying so", async () => {
+    const { owner, lodge, cafe } = await setUp();
+    await owner.request("POST", "/api/expenses", {
+      ...FIBRE,
+      venueId: lodge,
+      on: today(),
+      dueOn: addDays(today(), 1),
+    });
+    const bills = api.app.get(SupplierBillIssues);
+    await bills.sync();
+    const [due] = await all(owner);
+    expect(due).toMatchObject({ status: "open", overdue: false, venue: { name: "Lodge" } });
+
+    // Three days on, it is overdue.
+    await bills.sync(new Date(Date.now() + 3 * 86_400_000));
+    expect((await all(owner))[0]).toMatchObject({ overdue: true });
+
+    const [line] = (await listOf(owner, "?owed=true")).lines;
+    await owner.request("POST", `/api/expenses/${line?.id}/correct`, {
+      what: FIBRE.what,
+      category: "internet",
+      venueId: cafe,
+      amountTsh: 85_000,
+      reason: "The café's line",
+    });
+    await bills.sync();
+    expect(await all(owner)).toEqual([
+      expect.objectContaining({
+        status: "open",
+        overdue: false,
+        venue: expect.objectContaining({ name: "Café" }),
+      }),
+    ]);
+
+    const [moved] = (await listOf(owner, "?owed=true")).lines;
+    await owner.request("POST", `/api/expenses/${moved?.id}/void`, { reason: "Entered twice" });
+    const [closed] = await all(owner);
+    expect(closed).toMatchObject({ status: "resolved", bill: { voided: true } });
+    expect(await reasonOf(owner, closed?.id ?? "")).toBe("void");
+  });
+
+  test("closes when corrected down to what was paid, and on the hour when its bill went away", async () => {
+    const { owner, bank, lodge } = await setUp();
+    for (const what of ["Fibre", "Water"]) {
+      await owner.request("POST", "/api/expenses", {
+        ...FIBRE,
+        what,
+        venueId: lodge,
+        on: today(),
+        dueOn: addDays(today(), 1),
+      });
+    }
+    const bills = api.app.get(SupplierBillIssues);
+    await bills.sync();
+    expect(await all(owner)).toHaveLength(2);
+
+    const lines = (await listOf(owner, "?owed=true")).lines;
+    const fibre = lines.find((l) => l.what === "Fibre");
+    await owner.request("POST", `/api/expenses/${fibre?.id}/payments`, {
+      amountTsh: 30_000,
+      on: today(),
+      reference: "",
+      accountId: bank,
+    });
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${fibre?.id}/correct`, {
+          what: "Fibre",
+          category: "internet",
+          venueId: lodge,
+          amountTsh: 30_000,
+          reason: "A discount",
+        })
+      ).status,
+    ).toBe(204);
+    const fibreIssue = (await all(owner)).find((i) => i.bill?.what === "Fibre");
+    expect(fibreIssue).toMatchObject({ status: "resolved", bill: { voided: false } });
+    expect(await reasonOf(owner, fibreIssue?.id ?? "")).toBe("paid");
+
+    // Voided behind the books' back: the hourly run still closes it, as voided.
+    const water = lines.find((l) => l.what === "Water");
+    await t.db.expense.update({
+      where: { id: water?.id ?? "" },
+      data: { voidedAt: new Date(), voidReason: "Entered twice" },
+    });
+    await bills.sync();
+    const waterIssue = (await all(owner)).find((i) => i.bill?.what === "Water");
+    expect(waterIssue).toMatchObject({ status: "resolved" });
+    expect(await reasonOf(owner, waterIssue?.id ?? "")).toBe("void");
+  });
+
+  test("an expense, a payment or a claim dated after today is refused", async () => {
+    const { owner, bank, lodge } = await setUp();
+    const tomorrow = addDays(today(), 1);
+    const add = (on: string) =>
+      owner.request("POST", "/api/expenses", { ...FIBRE, venueId: lodge, on });
+    expect((await add(tomorrow)).status).toBe(400);
+    expect((await add(today())).status).toBe(204);
+    const [line] = (await listOf(owner, "?owed=true")).lines;
+    const pay = (on: string) =>
+      owner.request("POST", `/api/expenses/${line?.id}/payments`, {
+        amountTsh: 1_000,
+        on,
+        reference: "",
+        accountId: bank,
+      });
+    expect((await pay(tomorrow)).status).toBe(400);
+    expect((await pay(today())).status).toBe(204);
+    expect(
+      (
+        await owner.request("POST", "/api/expenses", {
+          ...FIBRE,
+          venueId: lodge,
+          on: today(),
+          amountTsh: 2_147_483_648,
+        })
+      ).status,
+    ).toBe(400);
   });
 });
 

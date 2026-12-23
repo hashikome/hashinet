@@ -142,7 +142,7 @@ export class ServiceAccessService {
       (
         await this.db.issue.findMany({
           where: { kind: "selling_paused", status: "open", ...(businessId ? { businessId } : {}) },
-          select: { id: true, businessId: true, cause: true },
+          select: { id: true, businessId: true, cause: true, venueId: true },
         })
       ).map((i) => [i.businessId, i]),
     );
@@ -286,7 +286,7 @@ export class ServiceAccessService {
     });
     const open = await this.db.issue.findFirst({
       where: { businessId, kind: "selling_paused", status: "open" },
-      select: { id: true, cause: true },
+      select: { id: true, cause: true, venueId: true },
     });
     await Promise.all([
       this.ownerMail.send(businessId, (to, letterhead) =>
@@ -371,7 +371,7 @@ export class ServiceAccessService {
     businessId: string,
     access: ServiceAccess,
     pausesOn: string | null,
-    open: { id: string; cause: string | null } | null,
+    open: { id: string; cause: string | null; venueId: string | null } | null,
   ): Promise<void> {
     const wanted = sellingStopped(access) || pausesOn !== null;
     return this.issues.keep(

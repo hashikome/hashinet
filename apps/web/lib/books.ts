@@ -33,9 +33,12 @@ export function paidFromText(e: ExpenseLine): string {
   const from = e.paidFrom;
   if (from === null) return "";
   if (from.kind === "hashinet") return "to HashiNet";
-  if (from.kind === "own_money") return `by ${from.who.split(" ")[0]}, own money`;
+  if (from.kind === "own_money")
+    return from.who === null
+      ? "by someone who has left, own money"
+      : `by ${from.who.split(" ")[0]}, own money`;
   return `from ${from.name}`;
 }
 
-/** What is still owed on a bill, said once: "TSh 35,000 left of TSh 85,000". */
-export const paidOn = (e: ExpenseLine) => e.amountTsh - e.leftTsh;
+/** What has been paid on it so far. */
+export const paidTsh = (e: ExpenseLine) => e.amountTsh - e.leftTsh;

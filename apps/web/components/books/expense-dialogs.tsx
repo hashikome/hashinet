@@ -9,7 +9,7 @@ import {
 } from "@hashinet/types";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { CATEGORY_NAME, paidOn } from "@/lib/books";
+import { CATEGORY_NAME, paidTsh } from "@/lib/books";
 import { todayIso, writtenDay } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
@@ -329,7 +329,7 @@ export function CorrectExpense({
     clear(id);
     setD((was) => ({ ...was, [key]: value }));
   };
-  const paid = paidOn(expense);
+  const paid = paidTsh(expense);
   return (
     <Dialog label="Correct" onClose={onClose}>
       <DialogClose onClose={onClose} />
@@ -515,7 +515,7 @@ export function PayBill({
     clear(id);
     setD((was) => ({ ...was, [key]: value }));
   };
-  const paid = paidOn(bill);
+  const paid = paidTsh(bill);
   const to = bill.owedTo ?? "the supplier";
   return (
     <Dialog label="Record a payment" onClose={onClose}>

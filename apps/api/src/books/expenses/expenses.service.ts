@@ -15,18 +15,15 @@ import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { oneLine, optionalLine, parseInput } from "../../core/http/validation.js";
+import { oneLine, optionalLine, parseInput, shillings } from "../../core/http/validation.js";
 import { businessDayOf, dateOf, monthBefore } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
+import { tsh } from "../../platform/billing/invoice-emails.js";
 import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { GROUP_OF, hashinetLine } from "./costs.js";
 
-const shillings = z
-  .number("must be a number")
-  .int("must be whole shillings")
-  .positive("must be above zero");
 const day = z.iso.date("must be a date");
 
 const expenseInput = z
@@ -35,7 +32,7 @@ const expenseInput = z
     category: z.enum(EXPENSE_CATEGORIES, "choose a category"),
     /** Null: the whole business. */
     venueId: z.uuid().nullable(),
-    amountTsh: shillings,
+    amountTsh: shillings(),
     on: day,
     paid: z.enum(EXPENSE_PAID),
     accountId: z.uuid().nullable().default(null),
@@ -56,14 +53,14 @@ const correctInput = z.object({
   what: oneLine(160).min(1, "is required"),
   category: z.enum(EXPENSE_CATEGORIES, "choose a category"),
   venueId: z.uuid().nullable(),
-  amountTsh: shillings,
+  amountTsh: shillings(),
   reason: oneLine(240).min(1, "is required"),
 });
 
 const voidInput = z.object({ reason: oneLine(240).min(1, "is required") });
 
 const payInput = z.object({
-  amountTsh: shillings,
+  amountTsh: shillings(),
   on: day,
   reference: optionalLine(80),
   accountId: z.uuid("choose an account"),
@@ -112,24 +109,27 @@ type PaymentRow = Prisma.ExpensePaymentGetPayload<{
 /** The first row of a correction chain: the bill its payments hang on. */
 const firstOf = (row: { id: string; firstId: string | null }) => row.firstId ?? row.id;
 
+/** Where its money came from: its account, someone's own pocket, or the account that paid the bill off. */
+function paidFromOf(
+  row: Row,
+  payer: string | null,
+  lastPayment: PaymentRow | null,
+): ExpenseLine["paidFrom"] {
+  if (row.paid === "business" && row.account) return { kind: "account", name: row.account.name };
+  if (row.paid === "own_money") return { kind: "own_money", who: payer };
+  return lastPayment ? { kind: "account", name: lastPayment.account.name } : null;
+}
+
 /**
  * One expense as the reader sees it. `payer` is whoever paid it with their own money: the first row's
  * recorder, whoever corrected it since.
  */
-function lineOf(row: Row, paid: PaymentRow[], payer: string, today: string): ExpenseLine {
+function lineOf(row: Row, paid: PaymentRow[], payer: string | null, today: string): ExpenseLine {
   const paidTsh = paid.reduce((sum, p) => sum + p.amountTsh, 0);
   const owed = row.paid === "owed";
   const leftTsh = owed ? Math.max(0, row.amountTsh - paidTsh) : 0;
   const dueOn = row.dueOn === null ? null : dateOf(row.dueOn);
-  const last = paid.at(-1);
-  const paidFrom: ExpenseLine["paidFrom"] =
-    row.paid === "business" && row.account
-      ? { kind: "account", name: row.account.name }
-      : row.paid === "own_money"
-        ? { kind: "own_money", who: payer }
-        : leftTsh === 0 && last
-          ? { kind: "account", name: last.account.name }
-          : null;
+  const paidFrom = paidFromOf(row, payer, leftTsh === 0 ? (paid.at(-1) ?? null) : null);
   return {
     id: row.id,
     on: dateOf(row.on),
@@ -196,14 +196,14 @@ export class ExpensesService {
         select: { id: true, recordedBy: { select: { user: { select: { name: true } } } } },
       }),
     ]);
-    // A person who has since left is still who paid: their name stays on the row once they are gone.
+    // Null once the person who paid has left and their membership is gone; the web says so.
     const payerOf = (r: Row) =>
-      firsts.find((f) => f.id === firstOf(r))?.recordedBy?.user.name ?? "Someone who has left";
+      firsts.find((f) => f.id === firstOf(r))?.recordedBy?.user.name ?? null;
     const entered = rows.map((r) =>
       lineOf(
         r,
         payments.filter((p) => p.expenseId === firstOf(r)),
-        r.paid === "own_money" ? payerOf(r) : "",
+        r.paid === "own_money" ? payerOf(r) : null,
         today,
       ),
     );
@@ -336,7 +336,8 @@ export class ExpensesService {
               on: input.on,
               paid,
               ...(account ? { account: account.name } : {}),
-              ...(expense.owedTo ? { owedTo: expense.owedTo } : {}),
+              // The supplier owed; a person paid back with their own money is no name for the log.
+              ...(expense.owedToId === null && expense.owedTo ? { owedTo: expense.owedTo } : {}),
             },
           },
         },
@@ -484,7 +485,7 @@ export class ExpensesService {
       const left = row.amountTsh - paidTsh;
       if (left <= 0) throw new ConflictException(apiError("CONFLICT", "It is paid."));
       if (input.amountTsh > left) {
-        throw invalid({ amountTsh: `is more than is left: TSh ${left.toLocaleString("en-US")}` });
+        throw invalid({ amountTsh: `is more than is left: ${tsh(left)}` });
       }
       const account = await this.accountFor(tx, businessId, input.accountId);
       const on = new Date(`${input.on}T00:00:00Z`);

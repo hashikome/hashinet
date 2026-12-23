@@ -131,7 +131,7 @@ export function InvoicesPanel({
   const can = useCan();
   const [correcting, setCorrecting] = useState<Correction | null>(null);
   const [claiming, setClaiming] = useState<InvoiceRecord | null>(null);
-  // A business pays from Bills to pay: "I've paid" tells HashiNet, which confirms it (owner, 13 December 2026).
+  // A business pays from Bills to pay: "I've paid" tells HashiNet, which confirms it.
   const pays = claims !== null && can("bill.claim");
   const told = (i: InvoiceRecord) => claims?.find((c) => c.invoiceNumber === i.number) ?? null;
   const payOwn = (i: InvoiceRecord) => {

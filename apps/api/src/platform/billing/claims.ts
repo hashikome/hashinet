@@ -10,7 +10,7 @@ import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
-import { oneLine, parseInput } from "../../core/http/validation.js";
+import { oneLine, parseInput, shillings } from "../../core/http/validation.js";
 import { businessDayOf, dateOf } from "../../core/time/business-day.js";
 import type { MoneyAccountKind } from "../../generated/prisma/enums.js";
 import { lockBusiness } from "./business-lock.js";
@@ -19,10 +19,7 @@ import { leftOn, SETTLED_SELECT } from "./invoice-state.js";
 import { BillPayments } from "./payments.js";
 
 const claimInput = z.object({
-  amountTsh: z
-    .number("must be a number")
-    .int("must be whole shillings")
-    .positive("must be above zero"),
+  amountTsh: shillings(),
   accountId: z.uuid("choose an account"),
   reference: oneLine(80).min(1, "is required"),
   paidOn: z.iso.date("must be a date"),

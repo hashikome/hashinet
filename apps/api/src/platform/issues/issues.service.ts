@@ -144,6 +144,7 @@ export class IssuesService {
     const bills = await this.billsOf(rows);
     return {
       issues: rows.map((row) => this.record(staff, row, bills)),
+      kinds: (Object.keys(KINDS) as IssueKind[]).filter((k) => !hiddenFrom(staff.role).includes(k)),
       openCount: count.openCount,
     };
   }
@@ -307,14 +308,14 @@ export class IssuesService {
   }
 
   /**
-   * Keeps an issue that follows a state in step with it: opens it, updates its cause, or resolves
+   * Keeps an issue that follows a state in step with it: opens it, updates its cause and venue, or resolves
    * it with `why` when `wanted` is null. `open` is the open issue for its key, read by the caller
    * (once for many businesses, as the billing runs do).
    */
   async keep(
     workspace: Workspace,
     key: string,
-    open: { id: string; cause: string | null } | null,
+    open: { id: string; cause: string | null; venueId: string | null } | null,
     wanted: Omit<IssueOpening, keyof Workspace | "key"> | null,
     why: IssueEventData,
   ): Promise<void> {
@@ -323,8 +324,11 @@ export class IssuesService {
       return;
     }
     if (!open) await this.open({ ...workspace, key, ...wanted });
-    else if (open.cause !== wanted.cause) {
-      await this.db.issue.update({ where: { id: open.id }, data: { cause: wanted.cause } });
+    else if (open.cause !== wanted.cause || open.venueId !== wanted.venueId) {
+      await this.db.issue.update({
+        where: { id: open.id },
+        data: { cause: wanted.cause, venueId: wanted.venueId },
+      });
     }
   }
 
@@ -543,6 +547,7 @@ export class IssuesService {
           invoiceNo: true,
           amountTsh: true,
           dueOn: true,
+          voidedAt: true,
         },
       }),
       this.db.expensePayment.groupBy({
@@ -563,6 +568,7 @@ export class IssuesService {
             invoiceNo: b.invoiceNo,
             leftTsh: Math.max(0, b.amountTsh - paidTsh),
             dueOn: b.dueOn ? dateOf(b.dueOn) : null,
+            voided: b.voidedAt !== null,
           },
         ];
       }),

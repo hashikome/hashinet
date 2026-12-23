@@ -13,7 +13,7 @@ import { RowMenu } from "@/components/ui/row-menu";
 import { Button, Figs, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { CATEGORY_NAME, GROUP_NAME, paidFromText, STATUS } from "@/lib/books";
-import { monthName, shortDate } from "@/lib/dates";
+import { calendarDay, monthName, shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
@@ -26,7 +26,7 @@ const STATUSES: [string, string][] = [
   ["overdue", "Overdue"],
   ["investment", "Investment"],
 ];
-const day = (on: string) => shortDate(`${on}T12:00:00+03:00`);
+const day = (on: string) => shortDate(calendarDay(on));
 
 /**
  * Finance › Expenses (prototype `expenses`): what the business spends, HashiNet's invoices among them by
