@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { when } from "@/lib/dates";
-import { issuePill, issueTitle, issueWhere, KIND_NAME } from "@/lib/issues";
+import { issuePill, issueTitle, issueWhere, KIND_NAME, KIND_READ_BY } from "@/lib/issues";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
@@ -82,6 +82,7 @@ export default function IssuesPage() {
               >
                 <option value="">All kinds</option>
                 {(Object.keys(KIND_NAME) as IssueKind[])
+                  .filter((k) => can(KIND_READ_BY[k]))
                   .filter((k) => k !== "venue_package" || can("onboarding.manage"))
                   .map((k) => (
                     <option key={k} value={k}>
@@ -155,8 +156,8 @@ export default function IssuesPage() {
                     <span className="num nowrap" key="s">
                       {when(i.openedAt)}
                     </span>,
-                    // A bill is the owner's, who is the only one who sees it.
-                    i.kind === "bill_due" ? (
+                    // A bill is the business's books' people's, who alone see it: nobody holds it.
+                    i.kind === "bill_due" || i.kind === "supplier_bill_due" ? (
                       "You"
                     ) : i.holder ? (
                       i.mine ? (

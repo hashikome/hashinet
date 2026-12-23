@@ -1,20 +1,29 @@
 "use client";
 
-import type { BillingAccount } from "@hashinet/types";
+import type { BillingAccount, ExpenseLine, ExpenseList } from "@hashinet/types";
+import { useState } from "react";
+import { PayBill } from "@/components/books/expense-dialogs";
 import { InvoicesPanel, percent } from "@/components/platform/billing";
-import { Attention, Head, Panel, Table } from "@/components/ui/ui";
+import { Attention, Button, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { fullDay, METHOD_NAME, owedText, owedTitle } from "@/lib/billing";
+import { paidOn, STATUS } from "@/lib/books";
+import { shortDate } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
-import { useSession } from "@/lib/session";
+import { useCan, useSession } from "@/lib/session";
 
 /**
  * Finance › Bills to pay (prototype `ownerBilling`): what the business owes, HashiNet's invoices among
- * them: its terms, what is due and its invoices, each a PDF that says how to pay. For whoever keeps the
- * whole business's books.
+ * them: its terms, what is due, its suppliers' bills and its invoices, each a PDF that says how to pay.
+ * A venue manager sees their venues' bills alone (prototype `venueBills`).
  */
 export default function BillsPage() {
+  const can = useCan();
+  return can("billing.read") ? <WholeBills /> : <VenueBills />;
+}
+
+function WholeBills() {
   const { me } = useSession();
   const load = useLoad("billing-account", () => api.get<BillingAccount>("/api/billing/account"), [
     me.active.id,
@@ -50,6 +59,7 @@ export default function BillsPage() {
           </p>
         </Panel>
       )}
+      <SupplierBills title="Other bills" empty={null} />
       <Panel title={`${percent(a.terms.rateBp)} of each venue's sales`}>
         <p className="muted">
           At least {tsh(a.terms.minimumTsh)} a month per venue, and {percent(a.terms.lowerRateBp)}{" "}
@@ -59,6 +69,7 @@ export default function BillsPage() {
       <InvoicesPanel
         invoices={a.invoices}
         ownerName={a.owner?.name ?? null}
+        claims={a.claims}
         onChanged={load.reload}
       />
       {a.payments.length ? (
@@ -78,5 +89,81 @@ export default function BillsPage() {
         </Panel>
       ) : null}
     </>
+  );
+}
+
+function VenueBills() {
+  return (
+    <>
+      <Head title="Bills to pay" sub="What your venues owe" />
+      <SupplierBills title="Bills" empty="Nothing owed for your venues." />
+      <p className="muted small">HashiNet's invoices are the owner's, in their Bills to pay.</p>
+    </>
+  );
+}
+
+const day = (on: string) => shortDate(`${on}T12:00:00+03:00`);
+
+/**
+ * The bills owed to suppliers, and the business's own people paid back, oldest due first: each paid in
+ * parts or all at once. With `empty` null, the panel is left out while nothing is owed.
+ */
+function SupplierBills({ title, empty }: { title: string; empty: string | null }) {
+  const { me } = useSession();
+  const list = useLoad("expenses-owed", () => api.get<ExpenseList>("/api/expenses?owed=true"), [
+    me.active.id,
+  ]);
+  const [paying, setPaying] = useState<ExpenseLine | null>(null);
+  if (list.error) return <LoadFailed error={list.error} retry={list.reload} />;
+  const bills = list.data?.lines;
+  if (!bills || (!bills.length && empty === null)) return null;
+  return (
+    <Panel title={`${title} · ${bills.length}`}>
+      {bills.length ? (
+        <Table
+          cols={[["Bill"], ["Due"], ["Amount", true], ["Status"], [""]]}
+          rows={bills.map((e) => {
+            const [label, kind] = STATUS[e.status];
+            return {
+              key: e.id,
+              cells: [
+                <span key="b">
+                  <span className="name">{e.what}</span>
+                  <div className="sub">
+                    {e.owedTo}
+                    {e.invoiceNo ? ` · ${e.invoiceNo}` : ""}
+                  </div>
+                </span>,
+                <span className="nowrap" key="d">
+                  {e.dueOn ? day(e.dueOn) : ""}
+                </span>,
+                <span key="a">
+                  <span className="nowrap">{tsh(e.leftTsh)}</span>
+                  {paidOn(e) ? <div className="sub nowrap">of {tsh(e.amountTsh)}</div> : null}
+                </span>,
+                <Pill kind={kind} key="s">
+                  {label}
+                </Pill>,
+                <Button key="p" onClick={() => setPaying(e)}>
+                  Record payment
+                </Button>,
+              ],
+            };
+          })}
+        />
+      ) : (
+        <p className="muted">{empty}</p>
+      )}
+      {paying ? (
+        <PayBill
+          bill={paying}
+          onClose={() => setPaying(null)}
+          onDone={() => {
+            setPaying(null);
+            void list.reload();
+          }}
+        />
+      ) : null}
+    </Panel>
   );
 }

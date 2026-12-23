@@ -93,7 +93,7 @@ export interface ExpenseLine {
 
 /** `GET /api/expenses`: the lines in view, newest first, and the figures above them. */
 export interface ExpenseList {
-  /** The month the figures are for, YYYY-MM. */
+  /** The month the figures are for, YYYY-MM: the one asked, else the last whole month. */
   month: string;
   figures: {
     costsTsh: number;

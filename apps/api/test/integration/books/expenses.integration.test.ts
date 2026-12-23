@@ -101,7 +101,7 @@ describe("expenses", () => {
       (await add(owner, { paid: "business", accountId: bank, on: addDays(today(), 1) })).status,
     ).toBe(400);
 
-    const { lines, figures } = await listOf(owner);
+    const { lines, figures } = await listOf(owner, `?month=${today().slice(0, 7)}`);
     expect(lines.map((l) => [l.what, l.status, l.paidFrom, l.owedTo])).toEqual([
       ["Boda to the café", "due", null, "grace"],
       ["Receipt printer paper", "paid", { kind: "own_money", who: "neema" }, null],
@@ -230,12 +230,13 @@ describe("expenses", () => {
       accountId: bank,
     });
     const twice = (await listOf(owner)).lines.find((l) => l.what === "Entered twice");
-    const before = (await listOf(owner)).figures.costsTsh;
+    const thisMonth = `?month=${today().slice(0, 7)}`;
+    const before = (await listOf(owner, thisMonth)).figures.costsTsh;
     expect(
       (await owner.request("POST", `/api/expenses/${twice?.id}/void`, { reason: "Entered twice" }))
         .status,
     ).toBe(204);
-    expect((await listOf(owner)).figures.costsTsh).toBe(before - 10_000);
+    expect((await listOf(owner, thisMonth)).figures.costsTsh).toBe(before - 10_000);
     expect(await t.db.expense.count({ where: { voidedAt: { not: null } } })).toBe(1);
   });
 
@@ -709,5 +710,29 @@ describe("deleting the business", () => {
     expect(await t.db.moneyAccount.count({ where: { businessId } })).toBe(0);
     expect(await t.db.invoice.count({ where: { businessId } })).toBe(1);
     expect(await t.db.billPayment.count({ where: { businessId } })).toBe(1);
+  });
+});
+
+describe("the figures", () => {
+  test("unasked, are the last whole month's, for the venue in view", async () => {
+    const { owner, bank, lodge, cafe } = await setUp();
+    const lastMonth = new Date(`${today().slice(0, 7)}-01T12:00:00Z`);
+    lastMonth.setUTCDate(0);
+    const on = lastMonth.toISOString().slice(0, 10);
+    for (const venueId of [lodge, cafe]) {
+      await owner.request("POST", "/api/expenses", {
+        what: "Fibre",
+        category: "internet",
+        venueId,
+        amountTsh: 85_000,
+        on,
+        paid: "business",
+        accountId: bank,
+      });
+    }
+    const all = await listOf(owner);
+    expect(all.month).toBe(on.slice(0, 7));
+    expect(all.figures.costsTsh).toBe(170_000);
+    expect((await listOf(owner, `?venue=${cafe}`)).figures.costsTsh).toBe(85_000);
   });
 });

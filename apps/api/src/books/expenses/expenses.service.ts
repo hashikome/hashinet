@@ -16,7 +16,7 @@ import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { oneLine, optionalLine, parseInput } from "../../core/http/validation.js";
-import { businessDayOf, dateOf } from "../../core/time/business-day.js";
+import { businessDayOf, dateOf, monthBefore } from "../../core/time/business-day.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { lockBusiness } from "../../platform/billing/business-lock.js";
 import { INVOICE_INCLUDE } from "../../platform/billing/invoice-record.js";
@@ -218,8 +218,13 @@ export class ExpensesService {
   async list(staff: Principal, query: unknown): Promise<ExpenseList> {
     const q = parseInput(listQuery, query);
     const now = new Date();
-    const all = await this.lines(staff, now);
-    const month = q.month || businessDayOf(now).slice(0, 7);
+    const every = await this.lines(staff, now);
+    // The figures follow the venue in view, as the lines do; month, status and words narrow only the lines.
+    const all = every.filter(
+      (l) => !q.venue || (q.venue === "business" ? l.venue === null : l.venue?.id === q.venue),
+    );
+    // Unasked, the last whole month, as the prototype reads it: its HashiNet fees are invoiced by then.
+    const month = q.month || monthBefore(businessDayOf(now)).slice(0, 7);
     const inMonth = all.filter((l) => l.on.startsWith(month) && l.group !== "investment");
     const owed = all.filter((l) => l.leftTsh > 0);
     const figures = {
@@ -238,7 +243,6 @@ export class ExpensesService {
     const shown = all.filter(
       (l) =>
         (!q.month || l.on.startsWith(q.month)) &&
-        (!q.venue || (q.venue === "business" ? l.venue === null : l.venue?.id === q.venue)) &&
         (!q.status ||
           (q.status === "investment" ? l.group === "investment" : l.status === q.status)) &&
         (!words ||
@@ -253,7 +257,7 @@ export class ExpensesService {
     return {
       month,
       figures,
-      months: [...new Set(all.map((l) => l.on.slice(0, 7)))].sort().reverse(),
+      months: [...new Set(every.map((l) => l.on.slice(0, 7)))].sort().reverse(),
       lines,
     };
   }

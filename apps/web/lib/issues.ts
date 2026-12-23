@@ -26,6 +26,17 @@ export const KIND_NAME: Record<IssueKind, string> = {
   selling_paused: "Selling",
 };
 
+/** Who reads each kind, as the API's issue list decides it: the Kind filter offers only these. */
+export const KIND_READ_BY: Record<IssueKind, string> = {
+  router_offline: "issue.network.read",
+  router_setup: "issue.network.read",
+  venue_package: "issue.network.read",
+  venue_setup: "issue.network.read",
+  bill_due: "issue.bill.read",
+  selling_paused: "issue.selling.read",
+  supplier_bill_due: "issue.books.read",
+};
+
 /** The plans as an owner and the team read them (ADR-0013, 2): each one goes a step further. */
 export const PLAN: Record<OnboardingPlan, { name: string; text: string; needs: string }> = {
   connect: {

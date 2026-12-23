@@ -23,9 +23,11 @@ import { RouterSetupSteps, RouterSteps } from "./router-steps";
 export default function IssuePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { me } = useSession();
+  const can = useCan();
   const data = useLoad("issue", async () => {
     const detail = await api.get<IssueDetail>(`/api/issues/${id}`);
-    const onboards = detail.issue.kind !== "router_offline" && detail.issue.kind !== "router_setup";
+    // Only a venue's package and setup issues follow its onboarding.
+    const onboards = detail.issue.kind === "venue_package" || detail.issue.kind === "venue_setup";
     const venueId = onboards ? detail.issue.venue?.id : null;
     const onboarding = venueId
       ? await api.get<VenueOnboarding>(`/api/venues/${venueId}/onboarding`)
@@ -56,10 +58,15 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
   const open = issue.status === "open";
   const sub = (
     <>
+      {/* Its venue opens for whoever reads its router; a supplier's bill names it, no more. */}
       {issue.venue ? (
-        <Link className="link" href={`/venues/${issue.venue.id}/router`}>
-          {issueWhere(issue)}
-        </Link>
+        can("router.read") ? (
+          <Link className="link" href={`/venues/${issue.venue.id}/router`}>
+            {issueWhere(issue)}
+          </Link>
+        ) : (
+          issueWhere(issue)
+        )
       ) : null}
       {` · opened ${when(issue.openedAt)}`}
       {issue.resolvedAt ? ` · resolved ${when(issue.resolvedAt)}` : ""}
@@ -88,7 +95,9 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
               : owedText(account)
             : issue.kind === "selling_paused" && open
               ? sellingText(issue)
-              : sub
+              : issue.bill
+                ? `${issue.bill.what}${issue.bill.invoiceNo ? `, invoice ${issue.bill.invoiceNo}` : ""}.`
+                : sub
         }
         crumb={crumb}
         actions={open && workable(issue) ? <Holder detail={detail} reload={data.reload} /> : null}
@@ -100,6 +109,25 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
               <div>
                 <b>Pay what is due</b>
                 <span className="sub">This closes once HashiNet records your payment.</span>
+              </div>
+              <Link className="btn primary" href="/bills">
+                <span>Open Bills to pay</span>
+              </Link>
+            </li>
+          </ul>
+        </Panel>
+      ) : null}
+      {issue.kind === "supplier_bill_due" && open ? (
+        // A supplier's bill reminds inside HashiNet only: the supplier hears nothing.
+        <Panel title="What to do">
+          <ul className="rows">
+            <li>
+              <div>
+                <b>Pay it</b>
+                <span className="sub">
+                  Record the payment in Bills to pay, a part or all of it. This closes once it is
+                  paid.
+                </span>
               </div>
               <Link className="btn primary" href="/bills">
                 <span>Open Bills to pay</span>

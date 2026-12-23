@@ -34,7 +34,10 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   design) on the same branch; released 2026-12-23 (4558d8c), Paul's live acceptance pending.
 - [ ] B2 Expenses and Bills to pay. On `books-b2`: (2026-12-23) the API: expenses with Correct and
   Void, supplier bills paid in parts, "I've paid" and HashiNet's Confirm, Verify identity's third
-  fact, the `supplier_bill_due` issue; 315 integration tests pass. Remaining: the screens.
+  fact, the `supplier_bill_due` issue; (2026-12-23) the screens: Finance › Expenses, Bills to pay's
+  other bills and "I've paid", a venue manager's Bills to pay, the platform's "Told as paid", the bill's
+  issue; seeded expenses; 321 integration tests; walked at 390 and 1440 as every business role.
+  Remaining: finish-work.
 - [ ] B3 Cash in people's hands.
 - [ ] B4 Cash and loans, and statement checks.
 - [ ] B5 Reports › Financial and closing months.

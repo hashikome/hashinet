@@ -1,14 +1,16 @@
 "use client";
 
-import type { BillingAccount } from "@hashinet/types";
+import type { BillClaimRecord, BillingAccount } from "@hashinet/types";
 import Link from "next/link";
-import { use, useEffect } from "react";
+import { use, useEffect, useState } from "react";
 import { BillActions, BilledTo, feeNote, InvoicesPanel } from "@/components/platform/billing";
 import { BusinessMark } from "@/components/ui/business-mark";
-import { api } from "@/lib/api";
-import { owesLine } from "@/lib/billing";
+import { Button, Panel, Table, useToast } from "@/components/ui/ui";
+import { api, messageOf } from "@/lib/api";
+import { fullDay, owesLine } from "@/lib/billing";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
+import { useCan } from "@/lib/session";
 
 /**
  * A business's bill, as HashiNet's team sees it (prototype `bill`): who it is billed to, what it
@@ -76,12 +78,72 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
           />
         </div>
       </aside>
+      <ToldAsPaid claims={a.claims} businessName={a.business.name} onConfirmed={load.reload} />
       <InvoicesPanel
         invoices={a.invoices}
         ownerName={a.owner?.name ?? null}
+        claims={null}
         onChanged={load.reload}
       />
       <p className="muted small">{feeNote(a.terms)}</p>
     </>
+  );
+}
+
+/**
+ * What the business told HashiNet it paid, waiting for the money to arrive (prototype `bill`, "Told as
+ * paid"): HashiNet's admin or a manager confirms it, which records the payment on its invoice.
+ */
+function ToldAsPaid({
+  claims,
+  businessName,
+  onConfirmed,
+}: {
+  claims: BillClaimRecord[];
+  businessName: string;
+  onConfirmed: () => void;
+}) {
+  const can = useCan();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!claims.length || !can("bill.confirm")) return null;
+  const confirm = async (c: BillClaimRecord) => {
+    setBusy(c.id);
+    try {
+      await api.post(`/api/billing/claims/${c.id}/confirm`, {});
+      toast(`${tsh(c.amountTsh)} confirmed for ${businessName}.`);
+      onConfirmed();
+    } catch (e) {
+      toast(messageOf(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Panel title="Told as paid">
+      <Table
+        cols={[["Invoice"], ["Paid from"], ["Reference"], ["Amount", true], [""]]}
+        rows={claims.map((c) => ({
+          key: c.id,
+          cells: [
+            <span key="i">
+              <span className="name nowrap">{c.invoiceNumber}</span>
+              <div className="sub">
+                {fullDay(c.paidOn)}
+                {c.by ? `, by ${c.by}` : ""}
+              </div>
+            </span>,
+            c.from,
+            c.reference,
+            tsh(c.amountTsh),
+            <span className="actions" key="a">
+              <Button kind="primary" busy={busy === c.id} onClick={() => confirm(c)}>
+                Confirm
+              </Button>
+            </span>,
+          ],
+        }))}
+      />
+    </Panel>
   );
 }

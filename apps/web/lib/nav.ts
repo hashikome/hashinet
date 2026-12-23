@@ -133,7 +133,11 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
   if (can("books.read")) {
     const finance = [
       ...(can("payment.read") ? [{ href: "/sales", label: "Sales" }] : []),
-      ...(can("billing.read") ? [{ href: "/bills", label: "Bills to pay" }] : []),
+      ...(can("expense.read") ? [{ href: "/finance/expenses", label: "Expenses" }] : []),
+      // A venue manager's Bills to pay is their venues' bills; HashiNet's invoices are the owner's.
+      ...(can("billing.read") || can("expense.read")
+        ? [{ href: "/bills", label: "Bills to pay" }]
+        : []),
       ...(can("money_account.read") ? [{ href: "/finance/accounts", label: "Accounts" }] : []),
     ];
     entries.push({ label: "Finance", icon: "payments", links: finance });

@@ -243,6 +243,149 @@ if ((await db.paymentWay.count({ where: { businessId: neema.id } })) === 0) {
   await db.venue.update({ where: { id: cafe.id }, data: { paymentWayId: till.id } });
 }
 
+// The books' expenses, invented (prototype money.js): each venue's fibre for the last three months, the
+// third venue's this month still owed to TTCL and falling due, Musa's allowance, a UPS for the café's
+// router (an investment), paper the owner paid for, the loan's interest and a boda ride. Dated from
+// today, so the page always has its months and one bill falling due.
+if ((await db.expense.count({ where: { businessId: neema.id } })) === 0) {
+  const accounts = await db.moneyAccount.findMany({ where: { businessId: neema.id } });
+  // By kind, so a database whose accounts came from the ways to be paid seeds too.
+  const account = (kind: "mobile_money_wallet" | "bank_account") => {
+    const found = accounts.find((a) => a.kind === kind);
+    if (!found) throw new Error(`The seed's business has no ${kind}.`);
+    return found.id;
+  };
+  const wallet = account("mobile_money_wallet");
+  const bank = account("bank_account");
+  const memberOf = async (email: string) =>
+    (
+      await db.membership.findFirstOrThrow({
+        where: { businessId: neema.id, user: { email } },
+        select: { id: true },
+      })
+    ).id;
+  const owner = await memberOf("neema@example.com");
+  const grace = await memberOf("grace@example.com");
+  const daudi = await memberOf("daudi@example.com");
+  const rock = neema.venues.find((v) => v.name === "Rock City Hostel");
+  if (!lodge || !cafe || !rock) throw new Error("The seed's venues are missing.");
+  const today = new Date();
+  const dayOf = (monthsBack: number, d: number) => {
+    const at = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - monthsBack, d));
+    return at > today ? new Date(`${today.toISOString().slice(0, 10)}T00:00:00Z`) : at;
+  };
+  const inDays = (n: number) =>
+    new Date(`${new Date(today.getTime() + n * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`);
+  type Seeded = Parameters<typeof db.expense.create>[0]["data"];
+  const rows: Seeded[] = [];
+  for (const back of [3, 2, 1]) {
+    for (const v of [lodge, cafe, rock]) {
+      rows.push({
+        businessId: neema.id,
+        venueId: v.id,
+        on: dayOf(back, 5),
+        bookedOn: dayOf(back, 5),
+        what: "Fibre internet, 20 Mbps",
+        category: "internet",
+        amountTsh: 85_000,
+        paid: "business",
+        accountId: wallet,
+        recordedById: owner,
+      });
+    }
+    rows.push({
+      businessId: neema.id,
+      venueId: cafe.id,
+      on: dayOf(back, 28),
+      bookedOn: dayOf(back, 28),
+      what: "Musa's allowance for selling vouchers",
+      category: "labour",
+      amountTsh: 50_000,
+      paid: "business",
+      accountId: wallet,
+      recordedById: grace,
+    });
+  }
+  for (const v of [lodge, cafe]) {
+    rows.push({
+      businessId: neema.id,
+      venueId: v.id,
+      on: dayOf(0, 2),
+      bookedOn: dayOf(0, 2),
+      what: "Fibre internet, 20 Mbps",
+      category: "internet",
+      amountTsh: 85_000,
+      paid: "business",
+      accountId: wallet,
+      recordedById: owner,
+    });
+  }
+  rows.push(
+    {
+      businessId: neema.id,
+      venueId: rock.id,
+      on: dayOf(0, 2),
+      bookedOn: dayOf(0, 2),
+      what: "Fibre internet, 20 Mbps",
+      category: "internet",
+      amountTsh: 85_000,
+      paid: "owed",
+      owedTo: "TTCL",
+      invoiceNo: "TTCL-88403",
+      dueOn: inDays(2),
+      recordedById: owner,
+    },
+    {
+      businessId: neema.id,
+      venueId: cafe.id,
+      on: dayOf(2, 14),
+      bookedOn: dayOf(2, 14),
+      what: "UPS for the café's router",
+      category: "buildings_equipment",
+      amountTsh: 180_000,
+      paid: "business",
+      accountId: bank,
+      recordedById: owner,
+    },
+    {
+      businessId: neema.id,
+      venueId: null,
+      on: dayOf(1, 9),
+      bookedOn: dayOf(1, 9),
+      what: "Receipt printer paper, 20 rolls",
+      category: "general",
+      amountTsh: 24_000,
+      paid: "own_money",
+      recordedById: owner,
+    },
+    {
+      businessId: neema.id,
+      venueId: null,
+      on: dayOf(1, 10),
+      bookedOn: dayOf(1, 10),
+      what: "Interest on the CRDB loan",
+      category: "loan_interest",
+      amountTsh: 18_750,
+      paid: "business",
+      accountId: bank,
+      recordedById: owner,
+    },
+    {
+      businessId: neema.id,
+      venueId: lodge.id,
+      on: dayOf(1, 21),
+      bookedOn: dayOf(1, 21),
+      what: "Boda to Rock City with the spare router",
+      category: "transport",
+      amountTsh: 6_000,
+      paid: "business",
+      accountId: wallet,
+      recordedById: daudi,
+    },
+  );
+  for (const data of rows) await db.expense.create({ data });
+}
+
 /**
  * A venue already serving, as one with a sales history is: its package agreed and its setup done
  * before the history starts, and a router set up and online. The router has no API account, so the

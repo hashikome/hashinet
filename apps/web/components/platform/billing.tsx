@@ -1,6 +1,6 @@
 "use client";
 
-import type { BillingProfile, FeeTerms, InvoiceRecord } from "@hashinet/types";
+import type { BillClaimRecord, BillingProfile, FeeTerms, InvoiceRecord } from "@hashinet/types";
 import { useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import { fullDay, invoiceWhat, STATE } from "@/lib/billing";
@@ -8,6 +8,7 @@ import { longDate } from "@/lib/dates";
 import { tsh } from "@/lib/money";
 import { matchesSearch } from "@/lib/search";
 import { useCan } from "@/lib/session";
+import { ClaimPaid } from "../books/expense-dialogs";
 import { RowMenu } from "../ui/row-menu";
 import { Button, CopyText, Panel, Pill, Table, useToast } from "../ui/ui";
 import { IssueCreditNote, VoidInvoice } from "./invoice-corrections";
@@ -118,14 +119,42 @@ function InvoiceActions({
 export function InvoicesPanel({
   invoices,
   ownerName,
+  claims,
   onChanged,
 }: {
   invoices: InvoiceRecord[];
   ownerName: string | null;
+  /** The business's own "I've paid" waiting for HashiNet; null on HashiNet's side. */
+  claims: BillClaimRecord[] | null;
   onChanged: () => void;
 }) {
   const can = useCan();
   const [correcting, setCorrecting] = useState<Correction | null>(null);
+  const [claiming, setClaiming] = useState<InvoiceRecord | null>(null);
+  // A business pays from Bills to pay: "I've paid" tells HashiNet, which confirms it (owner, 13 December 2026).
+  const pays = claims !== null && can("bill.claim");
+  const told = (i: InvoiceRecord) => claims?.find((c) => c.invoiceNumber === i.number) ?? null;
+  const payOwn = (i: InvoiceRecord) => {
+    const claim = told(i);
+    if (claim) {
+      return (
+        <span key="w">
+          <Pill kind="wait">Waiting for HashiNet</Pill>
+          <div className="sub nowrap">
+            {tsh(claim.amountTsh)} on {fullDay(claim.paidOn)}
+          </div>
+        </span>
+      );
+    }
+    return (
+      <span className="actions" key="c">
+        <Button kind="primary" onClick={() => setClaiming(i)}>
+          I've paid
+        </Button>
+        <DownloadPdf path={invoicePdf(i)} name={i.number} />
+      </span>
+    );
+  };
   const corrected = () => {
     setCorrecting(null);
     onChanged();
@@ -156,6 +185,8 @@ export function InvoicesPanel({
       <InvoiceStatus invoice={i} key="s" />,
       can("billing.correct") && i.correctable.credit ? (
         <InvoiceActions invoice={i} correct={setCorrecting} key="a" />
+      ) : pays && i.dueTsh > 0 ? (
+        payOwn(i)
       ) : (
         <DownloadPdf path={invoicePdf(i)} name={i.number} key="pdf" />
       ),
@@ -237,6 +268,16 @@ export function InvoicesPanel({
           No invoices yet. The first is issued when a month with sales closes.
         </p>
       )}
+      {claiming ? (
+        <ClaimPaid
+          invoice={claiming}
+          onClose={() => setClaiming(null)}
+          onDone={() => {
+            setClaiming(null);
+            onChanged();
+          }}
+        />
+      ) : null}
       {correcting?.kind === "credit" ? (
         <IssueCreditNote
           invoice={correcting.invoice}
