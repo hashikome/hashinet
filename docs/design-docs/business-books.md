@@ -13,8 +13,8 @@ How a business keeps its books in HashiNet. Why they are records with every figu
 | Role | Books |
 | --- | --- |
 | Owner | the whole business's; alone adds accounts and ways to be paid |
-| Business manager | the whole business's; reads Accounts |
-| Accountant | the whole business's; reads Accounts; never sells, refunds, or reaches vouchers, sessions or devices |
+| Business manager | the whole business's; reads Accounts and the ways to be paid |
+| Accountant | the whole business's; reads Accounts and the ways to be paid; never sells, refunds, or reaches vouchers, sessions or devices |
 | Venue manager | their venues' Sales; never Accounts or HashiNet's bills |
 | Venue operator | none: their day is on Today |
 
@@ -52,4 +52,6 @@ with where it is used and the account it lands in. Add a way to be paid is two s
 details and its account; then what whoever sells reads out, to check before saving.
 
 The migration that added accounts made one per existing way: a mobile number or bank way became an
-account of its own details, and a Lipa namba an account named after it, opened at TSh 0.
+account of its own details, and a Lipa namba an account named after it, opened at TSh 0. A name two ways
+shared was suffixed " (2)"; an old sale was linked to an account only where one account had the number
+it was paid to.

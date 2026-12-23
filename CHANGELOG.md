@@ -8,9 +8,10 @@
   Payments, whose routes are gone; a venue manager's Finance holds their venues' Sales. Finance ›
   Accounts lists where the money sits, each with its opening balance; every way to be paid lands in one
   account, and the owner adds it in two steps, checking what's read out before saving. A counter sale
-  records the account it landed in. Only the owner changes the ways to be paid. HashiNet's team never
-  sees a business's accounts, nor their lines in the Audit log. Emails about HashiNet's bills link to
-  Bills to pay.
+  records the account it landed in. Only the owner changes the ways to be paid. Each existing way became
+  an account opened at TSh 0, for the owner to correct. HashiNet's team and venue managers never see a
+  business's accounts, nor their lines in the Audit log. Emails about HashiNet's bills link to Bills to
+  pay.
 - The platform's Finance: Billing (what businesses owe HashiNet, formerly Payments) and Costs, what running
   HashiNet costs (hosting, texts, payment charges, email), which its admin and managers record and nobody
   edits. The Audit log stands on its own at the end of every menu. From 1400px a table wraps only the

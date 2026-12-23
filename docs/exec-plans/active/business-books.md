@@ -30,8 +30,8 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   18 December, business-money.md and the code as it is.
 - [x] (2026-12-23) Paul's answers; the prototype amended for the venue manager's books.
 - [x] (2026-12-23) B1 The accountant, the menus and Accounts: built on `books-b1`, `bun run verify`
-  and the 306 integration tests passing, screens checked at 390 and 1440. Not yet reviewed, released
-  or accepted.
+  and the 306 integration tests passing, screens checked at 390 and 1440. Reviewed (code, security,
+  design) on the same branch; not yet released or accepted.
 - [ ] B2 Expenses and Bills to pay.
 - [ ] B3 Cash in people's hands.
 - [ ] B4 Cash and loans, and statement checks.
@@ -84,6 +84,12 @@ Each slice records, separately:
   selling, which the accountant never does; the accountant's says what protection keeps safe for them,
   the books. To confirm with Paul.
   Evidence: `apps/web/components/people/protect.tsx`.
+- Observation: B1's migration, as first written, cleared a way's number before lifting its NOT NULL,
+  and named accounts after ways without making the names unique: it would have stopped the release on
+  any business with a mobile-number or bank way, or two ways of one name. Fixed before release; a probe
+  database with such ways (every earlier migration, then this one) shows names suffixed " (2)" and an
+  old payment linked only to the one account with its number.
+  Evidence: the review commit after `fef29d7`; the test database migrated from empty.
 - Observation: the business deletion job names every table it clears
   (`apps/api/src/platform/businesses/business-deletion.ts`). It doesn't rely on cascades, so each
   new table has to be added to it.
@@ -192,6 +198,8 @@ mutation:
 - **Migration backfill:**
   - Each bank or mobile-number way becomes an account built from its own details.
   - Each Lipa namba lands in a new account named after it, opened at TSh 0 on the migration day.
+  - A name two ways share is suffixed " (2)" and on; an old payment is linked to an account only
+    where exactly one has the number it was paid to.
   - Production's rows are read first; none are discarded.
 - **Access:**
   - The accountant joins the books' and readers' sets in `policy.ts`, `ROLE_NAME` and

@@ -38,7 +38,7 @@ backend sells packages, issues vouchers, configures each router and tracks sessi
 - Vouchers made by their sale at the counter (cash or mobile money paid to the venue), with QR codes
   to scan, send or print; refunds while unused, and release for a guest's new phone
 - Router onboarding: a generated bootstrap script, then automated, verifiable setup
-- Live sessions, automatic expiry, analytics and revenue
+- Live sessions, automatic expiry, reports, and a business's books
 - Platform and business roles by invitation, with an audit log
 
 Mobile-money payments are planned after vouchers.
