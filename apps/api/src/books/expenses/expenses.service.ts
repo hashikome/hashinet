@@ -368,11 +368,16 @@ export class ExpensesService {
         .reduce((sum, l) => sum + l.amountTsh, 0),
     };
     const words = q.q.toLowerCase();
+    // A bill's lines as booked in an earlier month keep its state then, but only its current line owes.
+    const owes = (l: ExpenseLine) =>
+      (l.status === "due" || l.status === "overdue") === l.leftTsh > 0;
     const shown = all.filter(
       (l) =>
         (!q.month || l.bookedOn.startsWith(q.month)) &&
         (!q.status ||
-          (q.status === "investment" ? l.group === "investment" : l.status === q.status)) &&
+          (q.status === "investment"
+            ? l.group === "investment"
+            : l.status === q.status && owes(l))) &&
         (!words ||
           [l.what, l.owedTo ?? "", l.invoiceNo ?? ""].join(" ").toLowerCase().includes(words)),
     );

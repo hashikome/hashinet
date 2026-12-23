@@ -394,6 +394,15 @@ describe("Reports › Financial", () => {
       leftTsh: 20_000,
       fixable: true,
     });
+    // It is owed once: only its current line has anything left, under Overdue and in Bills to pay.
+    const owing = async (query: string) =>
+      ((await owner.request("GET", `/api/expenses?${query}`)).body as ExpenseList).lines
+        .filter((l) => l.what.startsWith("Water"))
+        .map((l) => l.what);
+    expect(await owing("status=overdue")).toEqual(["Water tank"]);
+    // Its lines as booked before read "due" for the month they were due in, but none of them owes now.
+    expect(await owing("status=due")).toEqual([]);
+    expect(await owing("owed=true")).toEqual(["Water tank"]);
     // Paying the rest of it now is booked now.
     const tank = late.lines.find((l) => l.what === "Water tank")?.id ?? "";
     expect(
@@ -508,6 +517,77 @@ describe("Reports › Financial", () => {
     expect(view.venues.reduce((s, v) => s + v.profitTsh, 0) - (view.sharedTsh ?? 0)).toBe(
       view.figures.profitTsh,
     );
+  });
+
+  test("a cost paid from own money or from cash keeps its closed month when voided or corrected", async () => {
+    const { owner, lodge, month, businessId } = await setUp();
+    expect(
+      (
+        await owner.request("POST", "/api/expenses", {
+          venueId: lodge,
+          on: dayIn(month, 15),
+          category: "transport",
+          what: "Taxi from own money",
+          amountTsh: 4_000,
+          paid: "own_money",
+        })
+      ).status,
+    ).toBe(204);
+    const own = await t.db.expense.findFirstOrThrow({ where: { what: "Taxi from own money" } });
+    // A cost from cash is recorded on the day it is paid: one from that month, approved then.
+    const neema = await t.db.membership.findFirstOrThrow({ where: { businessId, role: "owner" } });
+    const on = new Date(`${dayIn(month, 15)}T00:00:00Z`);
+    const cash = await t.db.expense.create({
+      data: {
+        businessId,
+        venueId: lodge,
+        what: "Taxi from cash",
+        category: "transport",
+        amountTsh: 4_000,
+        on,
+        bookedOn: on,
+        paid: "cash",
+        heldById: neema.id,
+        approvedAt: on,
+        approvedById: neema.id,
+      },
+    });
+    const before = (await financialOf(owner, month)).figures;
+    const beforeFlow = (await financialOf(owner, month)).cashFlow?.month;
+    expect((await owner.request("POST", `/api/books/months/${month}/close`)).status).toBe(204);
+
+    expect(
+      (await owner.request("POST", `/api/expenses/${own.id}/void`, { reason: "Mistake" })).status,
+    ).toBe(204);
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${cash.id}/correct`, {
+          venueId: lodge,
+          category: "transport",
+          what: "Taxi from cash",
+          amountTsh: 3_000,
+          reason: "Less than written",
+        })
+      ).status,
+    ).toBe(204);
+    // The closed month still paid both, from where they were paid.
+    const after = await financialOf(owner, month);
+    expect(after.figures).toEqual(before);
+    expect(after.cashFlow?.month).toEqual(beforeFlow);
+    // The open month takes them back and books the corrected one again.
+    const now = (
+      (await owner.request("GET", `/api/expenses?month=${thisMonth()}`)).body as ExpenseList
+    ).lines
+      .filter((l) => l.what.startsWith("Taxi"))
+      .map((l) => [l.what, l.amountTsh]);
+    expect(now).toEqual(
+      expect.arrayContaining([
+        ["Taxi from own money, reversed (recorded late)", -4_000],
+        ["Taxi from cash, reversed (recorded late)", -4_000],
+        ["Taxi from cash", 3_000],
+      ]),
+    );
+    expect(now).toHaveLength(3);
   });
 
   test("a closed month keeps its figures: a record dated in it is booked in the open month", async () => {
