@@ -228,7 +228,8 @@ export class BillClaims {
           businessId,
           venueId: null,
           target: { type: "bill_payment", id: payment.id },
-          change: { before: {}, after: { amountTsh: payment.amountTsh, from: account.name } },
+          // Under `account`, which the audit log hides from whoever doesn't read the books.
+          change: { before: {}, after: { amountTsh: payment.amountTsh, account: account.name } },
         },
         tx,
       );

@@ -755,6 +755,10 @@ describe("a payment HashiNet recorded with no claim", () => {
     expect((await name(bank)).status).toBe(404);
     expect(await inAccounts()).toBe(before - 40_000);
     expect(await issues()).toEqual([]);
+    // Which account is the business's books: HashiNet's team never sees it named.
+    const seen = JSON.stringify((await manager.request("GET", "/api/audit")).body);
+    expect(seen).not.toContain("bill_payment.account");
+    expect(seen).not.toContain("CRDB");
   });
 });
 

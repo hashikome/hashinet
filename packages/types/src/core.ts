@@ -144,7 +144,7 @@ export const AUDIT_KINDS = {
   people: ["membership.", "invitation.", "team.", "profile."],
   sales: ["voucher.", "sale.", "payment", "billing.", "bill_claim.", "customer.", "cost."],
   // A business's books: never shown to HashiNet's team (workspace business-money.md, 9).
-  books: ["money_account.", "expense.", "cash.", "month."],
+  books: ["money_account.", "expense.", "cash.", "month.", "bill_payment."],
   packages: ["package."],
   routers: ["router.", "device."],
   venues: ["venue.", "portal.", "brand.", "business.profile", "business.logo"],
