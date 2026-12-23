@@ -69,6 +69,7 @@ beforeEach(() => {
   onNetwork = true;
   deviceIp = "10.5.50.20";
   signedIn = 0;
+  signedInAt = "";
   smsFails = false;
   remote = null;
   const gateway = activeGateway();
@@ -390,7 +391,11 @@ describe("buying on the portal", () => {
     smsFails = true;
     const { paymentId, secret } = await started();
     await report(completed(paymentId));
-    await settled();
+    // The sign-in and the text run after the report is answered.
+    await until(
+      () => t.db.payment.findFirstOrThrow({ include: { sms: true } }),
+      (p) => p.signedInAt !== null && p.sms?.status === "failed",
+    );
     await t.db.payment.update({ where: { id: paymentId }, data: { lastCheckedAt: new Date() } });
     const seen = (await status(paymentId, secret)).body as Record<string, unknown>;
     expect(seen).toMatchObject({ online: true, sms: "failed" });
@@ -403,9 +408,17 @@ describe("when things take a while", () => {
     const { paymentId } = await started();
     deviceIp = "10.5.50.77";
     await report(completed(paymentId));
-    await settled();
+    // An earlier test's sign-in can still land: wait for this one's, at the address it has now.
+    await until(
+      async () => signedInAt,
+      (ip) => ip === "10.5.50.77",
+    );
     expect(signedInAt).toBe("10.5.50.77");
-    expect((await t.db.payment.findFirstOrThrow()).signedInAt).not.toBeNull();
+    const paid = await until(
+      () => t.db.payment.findFirstOrThrow(),
+      (p) => p.signedInAt !== null,
+    );
+    expect(paid.signedInAt).not.toBeNull();
   });
 
   test("a device that has left keeps its code", async () => {
