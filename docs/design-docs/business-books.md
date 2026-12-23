@@ -115,11 +115,12 @@ account, since guests may have seen it.
 
 A payment's account is the payment's own (`bill_payments.account_id`): a confirmed claim gives it its
 account. One HashiNet records with no claim is **unnamed** (no account, no claim: `UNNAMED` in
-`claims.ts`, the one rule every reader uses) and opens "Which account paid INV-…?" (`payment_account`,
+`platform/billing/unnamed.ts`, the one rule every reader uses) and opens "Which account paid INV-…?" (`payment_account`,
 keyed `payment:<id>`) for whoever may say a bill is paid (`bill.claim`). Bills to pay offers **Name the
 account** on the invoice it paid, and Cash and loans on its row; naming it resolves the issue. Which
 account paid is the business's books: its audit line keeps the account under `account` and is filed
-with the books, so HashiNet's team never reads it.
+with the books, and the billing account says whether a payment is unnamed only to the business, so
+HashiNet's team never reads it.
 
 ## Cash in people's hands
 

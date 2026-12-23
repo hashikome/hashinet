@@ -83,8 +83,11 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   account. From the advisor and the automated security reviews: a cost voided after its close still
   counts as paid in it; counting in another's place only for someone you outrank; naming an account is
   the business's books in the audit log; Due lists only a line with something left. 355 integration
-  tests. Screens at 390, 768 and 1440 as Neema and Musa (Cash, Bills to pay, Today). Left for Paul:
-  the receipts bucket (decision 5's private bucket).
+  tests. Screens at 390, 768 and 1440 as Neema and Musa (Cash, Bills to pay, Today). Reviewed
+  (finish-work, code and security): a bill paid in its closed month and corrected later is paid once,
+  and Void is decided by the API (`voidable`); whether a payment is unnamed is the business's alone; the
+  portal payment tests poll instead of sleeping. Dark theme checked against the prototype. 356
+  integration tests. Left for Paul: the receipts bucket (decision 5's private bucket).
 
 Each slice records, separately:
 - built, with `bun run verify` and the integration tests passing;
