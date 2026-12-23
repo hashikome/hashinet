@@ -11,6 +11,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
+import { allows } from "../../core/access/policy.js";
 import type { Principal } from "../../core/access/principal.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
@@ -409,16 +410,17 @@ export class ExpensesService {
             amountTsh: `is more than its payer holds: ${tsh(Math.max(0, free))} more`,
           });
         }
-        // Above the petty-cash limit it needs someone else's approval, as paying it would have: whoever
-        // corrects it approves the new amount, never its payer for their own cash (the owner aside).
+        // Above the petty-cash limit it needs approval, as paying it would have: whoever corrects it
+        // approves the new amount, so they must be one who approves, and never its payer for their own
+        // cash (the owner aside).
         const { pettyLimitTsh } = await tx.business.findUniqueOrThrow({
           where: { id: businessId },
           select: { pettyLimitTsh: true },
         });
         if (
           input.amountTsh > pettyLimitTsh &&
-          row.heldById === staff.membershipId &&
-          staff.role !== "owner"
+          (!allows(staff.role, "cash.approve") ||
+            (row.heldById === staff.membershipId && staff.role !== "owner"))
         ) {
           throw invalid({
             amountTsh: `is above the ${tsh(pettyLimitTsh)} limit: someone else corrects it`,

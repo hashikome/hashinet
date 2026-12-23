@@ -378,6 +378,9 @@ describe("cash in people's hands", () => {
         reason: "The receipt says more",
       });
     expect((await correct(daudi, 25_000)).status).toBe(400);
+    // Nor by one who keeps the books but doesn't approve costs.
+    const upendo = await person("accountant", "upendo@example.com");
+    expect((await correct(upendo, 25_000)).status).toBe(400);
     expect((await correct(owner, 25_000)).status).toBe(204);
     const fixed = await t.db.expense.findFirstOrThrow({ where: { correctsId: line?.id } });
     expect(fixed.approvedById).toBe(await idOf("neema@example.com"));
