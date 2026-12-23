@@ -435,3 +435,279 @@ describe("the Audit log", () => {
     expect(await actions(manager)).not.toContain("expense.create");
   });
 });
+
+describe("out of reach", () => {
+  test("another business's expense, account and invoice are refused; a venue manager corrects only into their venues", async () => {
+    const { owner, bank, lodge, cafe } = await setUp();
+    const other = await testBusinessId(t.db, "Other Business");
+    const theirAccount = await t.db.moneyAccount.create({
+      data: {
+        businessId: other,
+        name: "Their box",
+        kind: "cash_box",
+        openingOn: new Date("2026-08-01"),
+      },
+    });
+    const theirs = await t.db.expense.create({
+      data: {
+        businessId: other,
+        on: new Date(`${today()}T00:00:00Z`),
+        bookedOn: new Date(`${today()}T00:00:00Z`),
+        category: "general",
+        what: "Theirs",
+        amountTsh: 1_000,
+        paid: "owed",
+        owedTo: "TTCL",
+      },
+    });
+    for (const [path, body] of [
+      [`/api/expenses/${theirs.id}/void`, { reason: "No" }],
+      [
+        `/api/expenses/${theirs.id}/payments`,
+        { amountTsh: 1_000, on: today(), reference: "", accountId: bank },
+      ],
+      [
+        `/api/expenses/${theirs.id}/correct`,
+        { what: "Mine", category: "general", venueId: null, amountTsh: 2_000, reason: "Mine now" },
+      ],
+    ] as const) {
+      expect((await owner.request("POST", path, body)).status).toBe(404);
+    }
+    const theirInvoice = await t.db.invoice.create({
+      data: {
+        number: "INV-2026-11-0999",
+        businessId: other,
+        kind: "monthly_fees",
+        period: new Date("2026-10-01T00:00:00Z"),
+        issuedAt: new Date("2026-11-01T06:00:00Z"),
+        dueOn: new Date("2026-11-07T00:00:00Z"),
+        totalTsh: 40_000,
+        lines: { create: [{ position: 0, label: "Theirs", amountTsh: 40_000 }] },
+      },
+    });
+    const claim = (invoiceId: string, accountId: string) =>
+      owner.request("POST", `/api/billing/invoices/${invoiceId}/claims`, {
+        amountTsh: 1_000,
+        accountId,
+        reference: "FT1",
+        paidOn: today(),
+      });
+    expect((await claim(theirInvoice.id, bank)).status).toBe(404);
+
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    await daudi.request("POST", "/api/expenses", {
+      what: "Boda",
+      category: "transport",
+      venueId: cafe,
+      amountTsh: 6_000,
+      on: today(),
+      paid: "business",
+      accountId: bank,
+    });
+    const [mine] = (await listOf(daudi)).lines;
+    for (const venueId of [lodge, null]) {
+      const moved = await daudi.request("POST", `/api/expenses/${mine?.id}/correct`, {
+        what: "Boda",
+        category: "transport",
+        venueId,
+        amountTsh: 6_000,
+        reason: "Wrong venue",
+      });
+      expect(moved.status).toBe(400);
+    }
+    const ours = (
+      await t.db.invoice.findMany({ where: { businessId: await testBusinessId(t.db) } })
+    )[0];
+    if (ours) expect((await claim(ours.id, theirAccount.id)).status).toBe(400);
+  });
+});
+
+describe("issues by who keeps what", () => {
+  test("the accountant sees a bill falling due, never a router's; the managers still see a router's", async () => {
+    await setUp();
+    const businessId = await testBusinessId(t.db);
+    await t.db.issue.create({
+      data: {
+        scope: "business",
+        businessId,
+        kind: "router_offline",
+        key: "router:1",
+        cause: "offline",
+      },
+    });
+    const upendo = await person("accountant", "upendo@example.com");
+    const grace = await person("business_manager", "grace@example.com");
+    const kinds = async (c: Client) =>
+      ((await c.request("GET", "/api/issues")).body as IssueList).issues.map((i) => i.kind);
+    expect(await kinds(upendo)).toEqual([]);
+    expect(await kinds(grace)).toEqual(["router_offline"]);
+  });
+});
+
+describe("a stale claim", () => {
+  test("on an invoice paid or voided since, Confirm refuses and records nothing", async () => {
+    const { owner, bank } = await setUp();
+    const businessId = await testBusinessId(t.db);
+    const invoice = await t.db.invoice.create({
+      data: {
+        number: "INV-2026-11-0901",
+        businessId,
+        kind: "monthly_fees",
+        period: new Date("2026-10-01T00:00:00Z"),
+        issuedAt: new Date("2026-11-01T06:00:00Z"),
+        dueOn: new Date("2026-11-07T00:00:00Z"),
+        totalTsh: 40_000,
+        lines: { create: [{ position: 0, label: "Lodge", amountTsh: 40_000 }] },
+      },
+    });
+    await owner.request("POST", `/api/billing/invoices/${invoice.id}/claims`, {
+      amountTsh: 40_000,
+      accountId: bank,
+      reference: "FT1",
+      paidOn: today(),
+    });
+    const manager = await staff("manager");
+    await manager.request("POST", "/api/billing/payments", {
+      businessId,
+      invoiceId: invoice.id,
+      amountTsh: 10_000,
+      receivedOn: today(),
+      method: "cash",
+      reference: "",
+    });
+    const [waiting] = await t.db.billClaim.findMany();
+    expect(
+      (await manager.request("POST", `/api/billing/claims/${waiting?.id}/confirm`)).status,
+    ).toBe(400);
+    await t.db.invoice.update({
+      where: { id: invoice.id },
+      data: { voidedAt: new Date(), voidReason: "x" },
+    });
+    expect(
+      (await manager.request("POST", `/api/billing/claims/${waiting?.id}/confirm`)).status,
+    ).toBe(404);
+    expect(await t.db.billPayment.count()).toBe(1);
+    expect(await t.db.billClaim.findFirst()).toMatchObject({ state: "waiting" });
+    // Nothing is owed on a void invoice: nobody can say they paid it.
+    expect(
+      (
+        await owner.request("POST", `/api/billing/invoices/${invoice.id}/claims`, {
+          amountTsh: 1_000,
+          accountId: bank,
+          reference: "FT2",
+          paidOn: today(),
+        })
+      ).status,
+    ).toBe(409);
+  });
+});
+
+describe("Verify identity's digits", () => {
+  test("never from an account a way to be paid lands in, whose number guests may see", async () => {
+    const { owner, bank } = await setUp();
+    await owner.request("POST", "/api/payment-ways", {
+      kind: "bank_account",
+      label: "Bank transfer",
+      accountId: bank,
+    });
+    const businessId = await testBusinessId(t.db);
+    const invoice = await t.db.invoice.create({
+      data: {
+        number: "INV-2026-11-0901",
+        businessId,
+        kind: "monthly_fees",
+        period: new Date("2026-10-01T00:00:00Z"),
+        issuedAt: new Date("2026-11-01T06:00:00Z"),
+        dueOn: new Date("2026-11-07T00:00:00Z"),
+        totalTsh: 40_000,
+        lines: { create: [{ position: 0, label: "Lodge", amountTsh: 40_000 }] },
+      },
+    });
+    await owner.request("POST", `/api/billing/invoices/${invoice.id}/claims`, {
+      amountTsh: 40_000,
+      accountId: bank,
+      reference: "FT1",
+      paidOn: today(),
+    });
+    expect(await t.db.paymentWay.count({ where: { accountId: bank } })).toBe(1);
+    const manager = await staff("manager");
+    const [waiting] = await t.db.billClaim.findMany();
+    await manager.request("POST", `/api/billing/claims/${waiting?.id}/confirm`);
+    const neema = await t.db.user.findFirstOrThrow({ where: { email: "neema@example.com" } });
+    const check = await manager.request("POST", `/api/accounts/${neema.id}/verify`, {
+      name: "Nobody",
+      paid: "TSh 40,000",
+      digits: "420",
+    });
+    expect(check.body).toMatchObject({ matched: 1 });
+  });
+});
+
+describe("deleting the business", () => {
+  test("takes its expenses, corrections, part payments and claims; keeps HashiNet's invoices and payments", async () => {
+    const { owner, bank, lodge } = await setUp();
+    const businessId = await testBusinessId(t.db);
+    await owner.request("POST", "/api/expenses", { ...FIBRE, venueId: lodge, on: today() });
+    const [bill] = (await listOf(owner)).lines;
+    await owner.request("POST", `/api/expenses/${bill?.id}/payments`, {
+      amountTsh: 5_000,
+      on: today(),
+      reference: "",
+      accountId: bank,
+    });
+    await owner.request("POST", `/api/expenses/${bill?.id}/correct`, {
+      what: "Fibre",
+      category: "internet",
+      venueId: lodge,
+      amountTsh: 90_000,
+      reason: "Receipt",
+    });
+    const invoice = await t.db.invoice.create({
+      data: {
+        number: "INV-2026-11-0901",
+        businessId,
+        kind: "monthly_fees",
+        period: new Date("2026-10-01T00:00:00Z"),
+        issuedAt: new Date("2026-11-01T06:00:00Z"),
+        dueOn: new Date("2026-11-07T00:00:00Z"),
+        totalTsh: 40_000,
+        lines: { create: [{ position: 0, label: "Lodge", amountTsh: 40_000 }] },
+      },
+    });
+    await owner.request("POST", `/api/billing/invoices/${invoice.id}/claims`, {
+      amountTsh: 40_000,
+      accountId: bank,
+      reference: "FT1",
+      paidOn: today(),
+    });
+    const manager = await staff("manager");
+    const [waiting] = await t.db.billClaim.findMany();
+    await manager.request("POST", `/api/billing/claims/${waiting?.id}/confirm`);
+
+    const DAY = 24 * 60 * 60 * 1000;
+    const closedAt = new Date(Date.now() - 31 * DAY);
+    await t.db.business.update({
+      where: { id: businessId },
+      data: { status: "closed", closedAt, deletesAt: new Date(Date.now() - DAY) },
+    });
+    const period = new Date(`${businessDayOf(closedAt).slice(0, 7)}-01T00:00:00Z`);
+    await t.db.invoiceRun.upsert({
+      where: { period },
+      create: { period, completedAt: new Date() },
+      update: {},
+    });
+    const { BusinessDeletion } = await import(
+      "../../../src/platform/businesses/business-deletion.js"
+    );
+    await api.app.get(BusinessDeletion).sweep();
+    expect(await t.db.business.findUniqueOrThrow({ where: { id: businessId } })).toMatchObject({
+      deletedAt: expect.any(Date),
+    });
+    expect(await t.db.expense.count()).toBe(0);
+    expect(await t.db.expensePayment.count()).toBe(0);
+    expect(await t.db.billClaim.count()).toBe(0);
+    expect(await t.db.moneyAccount.count({ where: { businessId } })).toBe(0);
+    expect(await t.db.invoice.count({ where: { businessId } })).toBe(1);
+    expect(await t.db.billPayment.count({ where: { businessId } })).toBe(1);
+  });
+});

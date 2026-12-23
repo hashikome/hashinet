@@ -173,10 +173,14 @@ export class VerifyIdentity {
       this.db.billClaim.findFirst({
         where: { businessId: { in: ids }, state: "confirmed" },
         orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }],
-        select: { account: { select: { number: true } } },
+        select: { account: { select: { number: true, ways: { select: { id: true }, take: 1 } } } },
       }),
     ]);
-    const number = claim?.account.number?.replace(/\D/g, "") ?? "";
+    // An account a way to be paid lands in may show its number to guests: its digits prove nothing.
+    const number =
+      claim && claim.account.ways.length === 0
+        ? (claim.account.number?.replace(/\D/g, "") ?? "")
+        : "";
     const facts: Facts = {
       names: businesses
         .flatMap((b) => [b.name, ...b.venues.map((v) => v.name)])

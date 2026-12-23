@@ -112,7 +112,11 @@ type PaymentRow = Prisma.ExpensePaymentGetPayload<{
 /** The first row of a correction chain: the bill its payments hang on. */
 const firstOf = (row: { id: string; firstId: string | null }) => row.firstId ?? row.id;
 
-function lineOf(row: Row, paid: PaymentRow[], today: string): ExpenseLine {
+/**
+ * One expense as the reader sees it. `payer` is whoever paid it with their own money: the first row's
+ * recorder, whoever corrected it since.
+ */
+function lineOf(row: Row, paid: PaymentRow[], payer: string, today: string): ExpenseLine {
   const paidTsh = paid.reduce((sum, p) => sum + p.amountTsh, 0);
   const owed = row.paid === "owed";
   const leftTsh = owed ? Math.max(0, row.amountTsh - paidTsh) : 0;
@@ -122,7 +126,7 @@ function lineOf(row: Row, paid: PaymentRow[], today: string): ExpenseLine {
     row.paid === "business" && row.account
       ? { kind: "account", name: row.account.name }
       : row.paid === "own_money"
-        ? { kind: "own_money", who: row.recordedBy?.user.name ?? "The owner" }
+        ? { kind: "own_money", who: payer }
         : leftTsh === 0 && last
           ? { kind: "account", name: last.account.name }
           : null;
@@ -180,15 +184,26 @@ export class ExpensesService {
         include: INVOICE_INCLUDE,
       }),
     ]);
-    const payments = await this.db.expensePayment.findMany({
-      where: { expenseId: { in: rows.map(firstOf) } },
-      include: { account: { select: { name: true } } },
-      orderBy: [{ on: "asc" }, { createdAt: "asc" }],
-    });
+    const ownMoney = rows.filter((r) => r.paid === "own_money");
+    const [payments, firsts] = await Promise.all([
+      this.db.expensePayment.findMany({
+        where: { expenseId: { in: rows.map(firstOf) } },
+        include: { account: { select: { name: true } } },
+        orderBy: [{ on: "asc" }, { createdAt: "asc" }],
+      }),
+      this.db.expense.findMany({
+        where: { id: { in: ownMoney.map(firstOf) } },
+        select: { id: true, recordedBy: { select: { user: { select: { name: true } } } } },
+      }),
+    ]);
+    // A person who has since left is still who paid: their name stays on the row once they are gone.
+    const payerOf = (r: Row) =>
+      firsts.find((f) => f.id === firstOf(r))?.recordedBy?.user.name ?? "Someone who has left";
     const entered = rows.map((r) =>
       lineOf(
         r,
         payments.filter((p) => p.expenseId === firstOf(r)),
+        r.paid === "own_money" ? payerOf(r) : "",
         today,
       ),
     );
@@ -403,6 +418,15 @@ export class ExpensesService {
         },
         tx,
       );
+      // Corrected down to what was paid, a bill is owed no more: its issue closes now.
+      if (row.paid === "owed" && input.amountTsh === paidTsh) {
+        await this.issues.resolve(
+          { scope: "business", businessId },
+          `bill:${firstOf(row)}`,
+          { reason: "paid" },
+          tx,
+        );
+      }
     });
   }
 
