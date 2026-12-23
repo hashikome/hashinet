@@ -520,7 +520,8 @@ export class ExpensesService {
             before: { leftTsh: left },
             after: {
               what: row.what,
-              owedTo: row.owedTo ?? "",
+              // The supplier paid; a person paid back is no name for the log.
+              ...(row.owedToId === null && row.owedTo ? { owedTo: row.owedTo } : {}),
               amountTsh: input.amountTsh,
               on: input.on,
               account: account.name,

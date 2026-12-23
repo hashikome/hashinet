@@ -91,7 +91,9 @@ and status, each with Record payment, Correct and Void. The API is `/api/expense
 ## Bills to pay
 
 Bills to pay holds HashiNet's invoices (for those who read the business's billing) and the other bills,
-oldest first, each with Record payment. A venue manager's lists their venues' bills alone.
+oldest first, each with Record payment; while anything is owed to HashiNet, How to pay HashiNet lists
+where to pay it (Fees' "Where businesses pay"), each detail to copy. A venue manager's lists their
+venues' bills alone.
 
 A bill due within 3 days, or overdue, is an issue (`supplier_bill_due`, one per bill, keyed by the
 chain's first row) for whoever keeps the whole business's books (`issue.books.read`); an hourly job

@@ -110,6 +110,25 @@ describe("expenses", () => {
     ]);
     expect(figures).toMatchObject({ costsTsh: 72_000, owedTsh: 24_000, owedBills: 1 });
     expect(await t.db.auditLog.count({ where: { action: "expense.create" } })).toBe(3);
+
+    // Paid back: the log says what and how much, never the name of whoever was paid back.
+    const boda = lines.find((l) => l.what === "Boda to the café");
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${boda?.id}/payments`, {
+          amountTsh: 24_000,
+          on: today(),
+          reference: "",
+          accountId: bank,
+        })
+      ).status,
+    ).toBe(204);
+    const changes = await t.db.auditLog.findMany({
+      where: { action: { startsWith: "expense." } },
+      select: { change: true },
+    });
+    expect(changes).toHaveLength(4);
+    expect(JSON.stringify(changes)).not.toContain("grace");
   });
 
   test("a venue manager keeps their venues' alone", async () => {

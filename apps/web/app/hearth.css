@@ -1354,8 +1354,10 @@ pre.csv {
 }
 /* On a touch screen the legal links' tap area reaches 44px without moving the text around them. */
 @media (pointer: coarse) {
-  /* A row menu's items are tapped by managers on a phone: a thumb's 44px each. */
+  /* Menu items (a row's, the account menu's) are tapped on a phone: a thumb's 44px each, label centred. */
   .menu-item {
+    display: flex;
+    align-items: center;
     min-height: 44px;
   }
   .auth-links-row a,
