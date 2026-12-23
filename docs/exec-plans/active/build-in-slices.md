@@ -825,6 +825,16 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     1400px table rule and `.who-gone` in `hearth.css`; `TeamMember.state` and the audit actor's `state`.
     `bun run verify`; 300 database tests; Costs, its dialog and the menus seen at 390 and 1440.
   - [ ] Released; accepted live.
+- [ ] HashiNet's own books (Paul, 24 December 2026): Reports › Financial for the platform's admin and
+  managers, read from Billing and Costs with nothing entered there, and never a business's own books. Tabs:
+  Overview (what needs attention, profit or loss by month), Profit and loss (billed by kind, credit notes,
+  costs by kind, against the month before), Businesses (what each was billed, paid in the month and owes now)
+  and Cash flow (what arrived less costs). A month's fees count in the month they are for, a one-off charge
+  in the month Billing files it under, a credit note and a cost in the month they are dated.
+  - [x] (2026-12-24) Prototype: `pfinancial` in `money.js`, the walkthrough chapter "Paul reads HashiNet's
+    own month", `checks/platform-books.journey.mjs` (12 checks); 19 journeys pass; crawl 0 problems on 247
+    routes at 1440, 768 and 390.
+  - [ ] Paul's review of the prototype; then built in one slice (API `platform/financial`, the web page).
 - [ ] The business's books (prototype AMENDMENTS of 8 December: Financial, Cash and loans, Bills to pay,
   money accounts, statement checks, the accountant's role). In the prototype, approved with the rest on 18
   December 2026. Planned in [business-books](business-books.md) (23 December 2026): five slices, B1 the
