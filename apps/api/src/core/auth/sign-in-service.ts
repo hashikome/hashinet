@@ -6,7 +6,7 @@ import type { SignInConfig } from "../config/config.js";
  * Auth's sign-in service (ADR-0019), as HashiNet's API calls it: `POST /v1/<endpoint>` on HashiNet's
  * private network to it, with HashiNet's key and the visitor the edge saw. Every answer is a step or
  * one of a closed set of refusals; this is the one place that reads them, so the rest of HashiNet
- * sees typed answers only. The service's code (auth `deploy/signin/`) is the contract.
+ * sees typed answers only. The service's code (auth `signin/service.go` and `signin/settings.go`) is the contract.
  */
 
 export const SIGN_IN_SERVICE = Symbol("SIGN_IN_SERVICE");

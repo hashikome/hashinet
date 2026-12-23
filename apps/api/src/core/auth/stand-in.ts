@@ -17,7 +17,7 @@ import {
 /**
  * A stand-in for auth's sign-in service and HashiNet's OIDC application, in memory, for tests and
  * for local development without auth (`SIGNIN_STAND_IN`, refused in production). It follows the
- * service's steps and refusals (auth `deploy/signin/service.py`) closely enough for HashiNet's
+ * service's steps and refusals (auth `signin/service.go` and `signin/settings.go`) closely enough for HashiNet's
  * routes, but checks no passkey's signature and keeps no limits: it is never a sign-in for real.
  *
  * In `open` mode (development) every address has an account with the development password and
