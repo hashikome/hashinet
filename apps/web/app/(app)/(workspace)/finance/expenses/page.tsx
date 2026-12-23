@@ -25,6 +25,8 @@ const STATUSES: [string, string][] = [
   ["paid", "Paid"],
   ["due", "Due"],
   ["overdue", "Overdue"],
+  ["credited", "Credited"],
+  ["void", "Void"],
   ["investment", "Investment"],
 ];
 const day = (on: string) => shortDate(calendarDay(on));
@@ -86,8 +88,11 @@ export default function ExpensesPage() {
                 `Costs in ${shownMonth}`,
                 tsh(f.costsTsh),
                 // HashiNet's fees are the whole business's: a venue manager's costs never hold them.
+                // A credit from HashiNet after a month closed can leave its fees below nothing.
                 can("billing.read")
-                  ? `${tsh(f.hashinetFeesTsh)} of them HashiNet's fees`
+                  ? f.hashinetFeesTsh < 0
+                    ? `after ${tsh(-f.hashinetFeesTsh)} credited by HashiNet`
+                    : `${tsh(f.hashinetFeesTsh)} of them HashiNet's fees`
                   : "at your venues",
               ],
               [

@@ -515,6 +515,12 @@ ul {
   font-size: 13px;
   font-weight: 500;
 }
+/* "Open" at the end of a row: a finger-sized target without making the row taller. */
+.open-link {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+}
 .link:hover,
 .crumb a:hover {
   text-decoration-thickness: 2px;
@@ -2387,21 +2393,28 @@ pre.csv {
   }
   /* A total stays one line, its label opposite its figure, under one heavier rule. */
   table.stack tfoot tr.total {
+    border-top: 2px solid var(--border);
+    border-bottom: 0;
+  }
+  table.stack tfoot tr.total td {
+    border-top: 0;
+    padding-top: 2px;
+  }
+  /* A total of one figure is one line; a total of several stacks like the rows, each figure labelled. */
+  table.stack tfoot tr.total:not(:has(> td:nth-child(3))) {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-    border-top: 2px solid var(--border);
-    border-bottom: 0;
   }
-  table.stack tfoot tr.total td,
-  table.stack tfoot tr.total td:first-child {
+  table.stack tfoot tr.total:not(:has(> td:nth-child(3))) td,
+  table.stack tfoot tr.total:not(:has(> td:nth-child(3))) td:first-child {
     width: auto;
     margin: 0;
     padding: 0;
     border: 0;
   }
-  table.stack tfoot tr.total td[data-l]::before {
+  table.stack tfoot tr.total:not(:has(> td:nth-child(3))) td[data-l]::before {
     content: none;
   }
 }

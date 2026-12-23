@@ -41,7 +41,8 @@ const TAB_NAME: Record<FinancialTab, string> = {
 const signed = (n: number) => (n < 0 ? `−${tsh(-n)}` : tsh(n));
 const short = (m: string) => monthName(m).slice(0, 3);
 /** A bar's figure where columns are narrow: in thousands, "251k". */
-const thousands = (n: number) => `${n < 0 ? "−" : ""}${Math.round(Math.abs(n) / 1000)}k`;
+const thousands = (n: number) =>
+  n === 0 ? "0" : `${n < 0 ? "−" : ""}${Math.round(Math.abs(n) / 1000)}k`;
 const day = (d: string) => shortDate(calendarDay(d));
 
 /**
@@ -312,7 +313,11 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
             label="The business's cash at each month's end"
           />
           <p className="muted small">
-            Money is added and taken out in <Link href="/finance/cash">Cash and loans</Link>.
+            Money is added and taken out in{" "}
+            <Link className="link" href="/finance/cash">
+              Cash and loans
+            </Link>
+            .
           </p>
         </Panel>
       </>
@@ -343,7 +348,9 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                   key: "accounts",
                   cells: [
                     <div key="w">
-                      <Link href="/finance/cash">Cash in the business's accounts</Link>
+                      <Link className="link" href="/finance/cash">
+                        Cash in the business's accounts
+                      </Link>
                       <div className="sub">{o.accounts.join(", ")}</div>
                     </div>,
                     amt(o.inAccountsTsh),
@@ -353,7 +360,9 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                   key: "hands",
                   cells: [
                     <div key="w">
-                      <Link href="/finance/cash">Cash in people's hands</Link>
+                      <Link className="link" href="/finance/cash">
+                        Cash in people's hands
+                      </Link>
                       <div className="sub">From cash sales, until handed over</div>
                     </div>,
                     amt(o.inHandsTsh),
@@ -374,7 +383,7 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                 {
                   key: "bills",
                   cells: [
-                    <Link key="w" href="/bills">
+                    <Link key="w" className="link" href="/bills">
                       Bills not yet paid
                     </Link>,
                     amt(o.billsTsh),
@@ -383,7 +392,7 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
                 {
                   key: "loans",
                   cells: [
-                    <Link key="w" href="/finance/cash">
+                    <Link key="w" className="link" href="/finance/cash">
                       Loans
                     </Link>,
                     amt(o.loansTsh),
@@ -459,7 +468,7 @@ function NeedsAttention({ items, month }: { items: FinancialAttention[]; month: 
                   <Pill kind={kind}>{tag}</Pill>
                   <span>{text}</span>
                 </span>
-                <Link className="small" href={to}>
+                <Link className="link open-link" href={to}>
                   Open
                 </Link>
               </li>
@@ -558,7 +567,9 @@ function ProfitAndLoss({
       .map((c) => ({
         key: c.category,
         cells: cells(
-          <Link href="/finance/expenses">{CATEGORY_NAME[c.category]}</Link>,
+          <Link className="link" href="/finance/expenses">
+            {CATEGORY_NAME[c.category]}
+          </Link>,
           -c.amountTsh,
           q ? -of(q, c.category) : null,
         ),
@@ -566,7 +577,13 @@ function ProfitAndLoss({
   const rows = [
     {
       key: "sold",
-      cells: cells(<Link href="/sales">Vouchers sold</Link>, p.salesTsh, q?.salesTsh ?? null),
+      cells: cells(
+        <Link className="link" href="/sales">
+          Vouchers sold
+        </Link>,
+        p.salesTsh,
+        q?.salesTsh ?? null,
+      ),
     },
     ...(p.refundsTsh || q?.refundsTsh
       ? [{ key: "refunds", cells: cells("Refunds", -p.refundsTsh, q ? -q.refundsTsh : null) }]

@@ -76,7 +76,7 @@ const listQuery = z.object({
     .default(""),
   /** A venue's id, `business` for the whole business, or empty for all. */
   venue: z.string().default(""),
-  status: z.enum(["", "paid", "due", "overdue", "investment"]).default(""),
+  status: z.enum(["", "paid", "due", "overdue", "credited", "void", "investment"]).default(""),
   q: z.string().trim().max(80).default(""),
   /** Only the bills still owed, oldest due first (Bills to pay). */
   owed: z.enum(["", "true"]).default(""),
