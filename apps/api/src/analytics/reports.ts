@@ -46,8 +46,8 @@ function seriesOf(period: AnalyticsPeriod, rows: { key: string; value: number }[
 }
 
 /**
- * Analytics' reports (prototype `usage`, `businessSales`, `platformAnalytics`), computed from
- * recorded rows only: sales from `revenue_events`, so they agree with Payments and Overview; usage
+ * The reports (prototype `usage`, `businessSales`, `platformAnalytics`), computed from
+ * recorded rows only: sales from `revenue_events`, so they agree with Sales and the Overview; usage
  * from the sessions the routers report. Periods are business days in Africa/Dar_es_Salaam.
  */
 @Injectable()

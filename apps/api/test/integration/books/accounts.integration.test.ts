@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { AuditList, MoneyAccountList } from "@hashinet/types";
+import type { AuditList, MoneyAccountList, PaymentWayList } from "@hashinet/types";
 import { browser, type Client, enrollAuthenticatorFor, signIn, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
 import { businessMember, platformMember, sellingVenue } from "../people.js";
@@ -70,7 +70,13 @@ describe("a business's accounts (Finance › Accounts)", () => {
 
   test("a venue manager, an operator and HashiNet's team never see them, nor their Audit log rows", async () => {
     const owner = await person("owner", "neema@example.com");
-    await owner.request("POST", "/api/money-accounts", WALLET);
+    const [wallet] = accountsOf((await owner.request("POST", "/api/money-accounts", WALLET)).body);
+    // A way landing in it names the account in its own Audit log row.
+    await owner.request("POST", "/api/payment-ways", {
+      kind: "mobile_number",
+      label: "Lodge reception",
+      accountId: wallet?.id,
+    });
     const venue = await t.db.venue.create({
       data: {
         businessId: (await t.db.business.findFirstOrThrow()).id,
@@ -84,15 +90,27 @@ describe("a business's accounts (Finance › Accounts)", () => {
     for (const c of [daudi, musa]) {
       expect((await c.request("GET", "/api/money-accounts")).status).toBe(403);
     }
+    // The venue manager reads the ways to choose one, but not where their money lands.
+    const ways = (await daudi.request("GET", "/api/payment-ways")).body as PaymentWayList;
+    expect(ways.ways.length).toBe(1);
+    expect(ways.ways.every((w) => w.account === null)).toBe(true);
+    const owners = (await owner.request("GET", "/api/payment-ways")).body as PaymentWayList;
+    expect(owners.ways[0]?.account?.name).toBe(WALLET.name);
     await platformMember(t.db, { email: "paul@example.com", name: "Paul", role: "admin" });
     const paul = browser(api);
     await enrollAuthenticatorFor(api, paul, "paul@example.com");
     expect((await paul.request("GET", "/api/money-accounts")).status).toBe(403);
     // The platform's Audit log leaves out a business's books (workspace business-money.md, 9).
     const theirs = (await paul.request("GET", "/api/audit")).body as AuditList;
+    const ours = async () => (await owner.request("GET", "/api/audit")).body as AuditList;
     expect(theirs.entries.some((e) => e.action.startsWith("money_account."))).toBe(false);
-    const ours = (await owner.request("GET", "/api/audit")).body as AuditList;
-    expect(ours.entries.some((e) => e.action === "money_account.create")).toBe(true);
+    // A way's row shows them what is read out, never the account it lands in.
+    const wayRow = theirs.entries.find((e) => e.action === "payment_way.create");
+    expect(wayRow?.change?.after).toBeDefined();
+    expect(wayRow?.change?.after).not.toHaveProperty("account");
+    const ownWayRow = ours().then((l) => l.entries.find((e) => e.action === "payment_way.create"));
+    expect((await ownWayRow)?.change?.after).toHaveProperty("account", WALLET.name);
+    expect((await ours()).entries.some((e) => e.action === "money_account.create")).toBe(true);
   });
 
   test("each account says what it needs", async () => {

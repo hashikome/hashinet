@@ -61,7 +61,7 @@ export class BillingAccounts {
     };
   }
 
-  /** A business's account: a bill for HashiNet's staff, or the owner's own Billing. */
+  /** A business's account: a bill for HashiNet's staff, or the business's own Bills to pay. */
   async account(staff: Principal, businessId: string | null): Promise<BillingAccount> {
     const id = this.businessOf(staff, businessId);
     const now = new Date();

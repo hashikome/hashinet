@@ -20,7 +20,7 @@ const PERIODS: Record<"last" | "current", PeriodName[]> = {
 };
 const OPENS_ON: Record<"last" | "current", PeriodName> = { last: "7d", current: "month" };
 
-/** What Analytics' filter sends (prototype `anFilters`), plus a venue to narrow to. */
+/** What Reports' filter sends (prototype `anFilters`), plus a venue to narrow to. */
 export const periodQuery = z.object({
   range: z.enum(["last", "current", "custom"]).default("last"),
   /** Null opens the range on its usual period. */

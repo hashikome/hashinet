@@ -28,7 +28,7 @@ export default function VenuePage({ params }: { params: Promise<{ id: string }> 
   const can = useCan();
   const { reload: reloadVenues } = useVenues();
   const [editing, setEditing] = useState(false);
-  // A business's own figures: HashiNet's team reads a venue's sales from Analytics.
+  // A business's own figures: HashiNet's team reads a venue's sales from Reports.
   const money = me.active.scope === "business" && can("analytics.read");
   const data = useLoad("venue", async () => {
     const detail = await api.get<VenueDetail>(`/api/venues/${id}`);

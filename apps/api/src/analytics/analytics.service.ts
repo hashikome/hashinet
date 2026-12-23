@@ -56,7 +56,7 @@ export const todayQuery = z.object({ venueId: z.uuid().nullable().default(null) 
 
 /**
  * A business's day, each venue's takings and what guests paid, computed here rather than in the
- * web (ADR-0003), by the business calendar of Africa/Dar_es_Salaam. Analytics' period reports are
+ * web (ADR-0003), by the business calendar of Africa/Dar_es_Salaam. Reports' period figures are
  * `AnalyticsReports`.
  */
 @Injectable()

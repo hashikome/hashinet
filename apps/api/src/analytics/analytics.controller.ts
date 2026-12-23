@@ -50,7 +50,7 @@ export class AnalyticsController {
     return this.reports.usage(staff, parseInput(periodQuery, query));
   }
 
-  /** Every business role sees its own day: the Overview is each one's home, as Payments is. */
+  /** Every business role sees its own day: the Overview is each one's home, as Sales is. */
   @Get("today")
   @Can("payment.read")
   today(@CurrentPrincipal() staff: Principal, @Query() query: unknown): Promise<TodaySummary> {

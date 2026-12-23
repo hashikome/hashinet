@@ -13,7 +13,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, messageOf } from "@/lib/api";
 import { shortDate } from "@/lib/dates";
-import { LoadFailed, useLoad } from "@/lib/load";
+import { LoadFailed, useLoad, useRefreshAll } from "@/lib/load";
+import { useCan } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
 import { Dialog, StepDialog } from "../ui/dialog";
 import { Button, Field, Panel, Pill, Table, useToast } from "../ui/ui";
@@ -76,6 +77,10 @@ export function PaymentWays({ edit }: { edit: boolean }) {
   const [open, setOpen] = useState<PaymentWayRecord | "new" | null>(null);
   const [removing, setRemoving] = useState<PaymentWayRecord | null>(null);
   const list = ways.data?.ways ?? [];
+  const lands = useCan()("money_account.read");
+  // A way saved or removed changes what Accounts lists as landing in each account too.
+  const refreshAll = useRefreshAll();
+  const changed = async () => refreshAll();
   const add = edit ? (
     <Button kind={list.length ? "secondary" : "primary"} icon="plus" onClick={() => setOpen("new")}>
       {list.length ? "Add a way" : "Add a way to be paid"}
@@ -96,7 +101,8 @@ export function PaymentWays({ edit }: { edit: boolean }) {
                 ["Way to be paid"],
                 ["Number and name"],
                 ["Used at"],
-                ["Lands in"],
+                // Where each lands, for whoever reads the business's accounts (by scope).
+                ...(lands ? ([["Lands in"]] as [string][]) : []),
                 ["Added"],
                 ...(edit ? ([[""]] as [string][]) : []),
               ]}
@@ -128,7 +134,7 @@ export function PaymentWays({ edit }: { edit: boolean }) {
                       No venue
                     </span>
                   ),
-                  w.account.name,
+                  ...(lands ? [w.account?.name ?? ""] : []),
                   <span key="a">
                     <span className="nowrap">{shortDate(w.addedAt)}</span>
                     {w.addedBy ? <div className="sub">{w.addedBy}</div> : null}
@@ -158,7 +164,7 @@ export function PaymentWays({ edit }: { edit: boolean }) {
           way={open === "new" ? null : open}
           first={list.length === 0}
           onClose={() => setOpen(null)}
-          onSaved={ways.reload}
+          onSaved={changed}
         />
       ) : null}
       {removing ? (
@@ -166,7 +172,7 @@ export function PaymentWays({ edit }: { edit: boolean }) {
           way={removing}
           fallback={list.find((w) => w.isDefault) ?? null}
           onClose={() => setRemoving(null)}
-          onSaved={ways.reload}
+          onSaved={changed}
         />
       ) : null}
     </Panel>
@@ -232,7 +238,7 @@ function WayDialog({
     number: way?.kind === "lipa_namba" ? way.number : "",
     name: way?.kind === "lipa_namba" ? way.name : "",
     label: way?.label ?? "",
-    accountId: way?.account.id ?? "",
+    accountId: way?.account?.id ?? "",
     makeDefault: false,
   });
   const { busy, errors, missing, check, clear, run } = useSubmit();

@@ -11,6 +11,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
+import { allows } from "../../core/access/policy.js";
 import type { Principal } from "../../core/access/principal.js";
 import { venueScope } from "../../core/access/venue-scope.js";
 import { AuditLog } from "../../core/audit/audit-log.js";
@@ -156,10 +157,12 @@ export class PaymentWaysService {
       }),
     ]);
     const defaultId = business.defaultPaymentWayId;
+    // Which account a way lands in is the books': a venue manager sees what is read out, not where it goes.
+    const readsAccounts = allows(staff.role, "money_account.read");
     const records: PaymentWayRecord[] = ways.map((w) => ({
       ...wayOf(w),
       id: w.id,
-      account: { id: w.account.id, name: w.account.name },
+      account: readsAccounts ? { id: w.account.id, name: w.account.name } : null,
       isDefault: w.id === defaultId,
       addedAt: w.createdAt.toISOString(),
       addedBy: w.addedBy?.user.name ?? null,

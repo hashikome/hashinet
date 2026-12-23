@@ -27,8 +27,8 @@ A business's menu (prototype `NAV`):
 
 - **Finance:** Sales (`/sales`), Bills to pay (`/bills`, HashiNet's invoices), Accounts
   (`/finance/accounts`). A venue manager's Finance holds Sales.
-- **Reports:** Takings (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own menu keeps
-  Analytics, with Sales across businesses.
+- **Reports:** Takings (`/reports/sales`) and Usage (`/reports/usage`). HashiNet's own Reports have
+  Sales across businesses in place of Takings.
 - **Business:** Venues and People. **Manage:** Routers and Devices.
 
 ## Accounts

@@ -308,7 +308,7 @@ export class ServiceAccessService {
   }
 
   /**
-   * Its access now, with its bills' facts: what its owner's Billing says. `money` false leaves out
+   * Its access now, with its bills' facts: what the business's Bills to pay says. `money` false leaves out
    * the amount, for a reader who doesn't see money.
    */
   async state(businessId: string, money: boolean, now = new Date()): Promise<ServiceAccessState> {

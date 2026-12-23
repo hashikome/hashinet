@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { monthName, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
-import { useSession } from "@/lib/session";
+import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
 
 const METHOD: Record<RevenueSource, string> = {
@@ -51,6 +51,7 @@ export default function PaymentsPage() {
   const scope = shown.length === 1 ? shown[0]?.name : "All venues";
   const rows = data ? [...data.payments, ...more] : [];
   const showsVenue = all.length > 1;
+  const sells = useCan()("sale.record");
 
   return (
     <>
@@ -70,7 +71,16 @@ export default function PaymentsPage() {
                     : ""
                 }`,
               ],
-              ["Your cash", tsh(today.data?.yourCashTsh ?? 0), "to hand over today"],
+              // Only whoever sells holds cash to hand over; the accountant never does.
+              ...(sells
+                ? [
+                    [
+                      "Your cash",
+                      tsh(today.data?.yourCashTsh ?? 0),
+                      "to hand over today",
+                    ] satisfies [string, string, string],
+                  ]
+                : []),
             ]}
           />
           {data.months.length > 1 ? (

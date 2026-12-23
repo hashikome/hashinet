@@ -150,7 +150,7 @@ export class AuditController {
         business: row.business,
         venue: row.venueId === null ? null : (venueOf.get(row.venueId) ?? null),
         outcome: row.outcome,
-        change: changeOf(row.change),
+        change: changeOf(row.change, principal),
         reason: row.reason,
       })),
       nextBefore: rows.length > q.limit ? (page.at(-1)?.id ?? null) : null,
@@ -317,16 +317,21 @@ function scopeOf(principal: Principal): AuditLogWhereInput {
   };
 }
 
-function changeOf(value: unknown): AuditEntry["change"] {
+/** What a change names of the books, such as the account a way lands in: HashiNet's readers never see it (ADR-0021). */
+const BOOKS_VALUES = new Set(["account"]);
+
+function changeOf(value: unknown, principal: Principal): AuditEntry["change"] {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const { before, after } = value as { before?: unknown; after?: unknown };
-  return { before: valuesOf(before), after: valuesOf(after) };
+  const hide = principal.scope === "platform" ? BOOKS_VALUES : new Set<string>();
+  return { before: valuesOf(before, hide), after: valuesOf(after, hide) };
 }
 
-function valuesOf(value: unknown): AuditChange {
+function valuesOf(value: unknown, hide: Set<string>): AuditChange {
   const out: AuditChange = {};
   if (typeof value !== "object" || value === null) return out;
   for (const [key, v] of Object.entries(value)) {
+    if (hide.has(key)) continue;
     if (v === null || ["string", "number", "boolean"].includes(typeof v)) {
       out[key] = v as string | number | boolean | null;
     }

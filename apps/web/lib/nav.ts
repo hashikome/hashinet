@@ -95,10 +95,7 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
       ...issues,
       // Finance: what businesses owe HashiNet, and what running HashiNet costs.
       ...(finance.length ? [{ label: "Finance", icon: "payments" as const, links: finance }] : []),
-      // HashiNet's own menu keeps the name Analytics (prototype `PLATFORM_COMMON`).
-      ...(reports.length
-        ? [{ label: "Analytics", icon: "analytics" as const, links: reports }]
-        : []),
+      ...(reports.length ? [{ label: "Reports", icon: "analytics" as const, links: reports }] : []),
       ...(manage.length ? [{ label: "Manage", icon: "manage" as const, links: manage }] : []),
       {
         label: "Platform",

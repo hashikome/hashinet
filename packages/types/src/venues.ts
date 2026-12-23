@@ -50,8 +50,8 @@ export interface PaymentWay {
 /** A business's way to be paid, as Finance › Accounts lists it. */
 export interface PaymentWayRecord extends PaymentWay {
   id: string;
-  /** The account its money lands in. */
-  account: { id: string; name: string };
+  /** The account its money lands in; null for whoever doesn't read the business's accounts. */
+  account: { id: string; name: string } | null;
   /** Venues with no choice of their own read it out; it can't be removed while it is. */
   isDefault: boolean;
   addedAt: string;
