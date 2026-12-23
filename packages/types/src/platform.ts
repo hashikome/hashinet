@@ -56,7 +56,9 @@ export interface BillingSettingsResponse {
 }
 
 /** What a business owes HashiNet for: a month's fees, or a venue's onboarding. */
-export type InvoiceKind = "monthly_fees" | "onboarding" | "site_slot";
+/** What HashiNet bills, in its statement's order. */
+export const INVOICE_KINDS = ["monthly_fees", "onboarding", "site_slot"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
 
 /**
  * Where an invoice stands (ADR-0013, 6): `overdue` once its due date has passed with anything left,

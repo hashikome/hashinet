@@ -5,10 +5,11 @@ import type {
   PlatformFinancialView,
   PlatformMonth,
 } from "@hashinet/types";
-import { PLATFORM_COST_KINDS } from "@hashinet/types";
+import { INVOICE_KINDS, PLATFORM_COST_KINDS } from "@hashinet/types";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { monthsBetween } from "../../books/money/flow.js";
+import { Tally } from "../../books/money/tally.js";
 import { monthKey } from "../../books/months/closed.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
@@ -26,19 +27,6 @@ const viewInput = z.object({
     .default(null),
 });
 
-/** What HashiNet bills, in the statement's order. */
-const KINDS: InvoiceKind[] = ["monthly_fees", "onboarding", "site_slot"];
-
-/** Amounts by key, added to. */
-class Tally {
-  private readonly sums = new Map<string, number>();
-  add(key: string, n: number) {
-    this.sums.set(key, (this.sums.get(key) ?? 0) + n);
-  }
-  of(key: string) {
-    return this.sums.get(key) ?? 0;
-  }
-}
 const at = (...parts: string[]) => parts.join(":");
 
 /**
@@ -129,18 +117,21 @@ export class PlatformFinancialService {
     const ids = businesses.map((b) => b.id);
     const total = (f: (id: string) => number) => ids.reduce((s, id) => s + f(id), 0);
     const netOf = (id: string, m: string) =>
-      KINDS.reduce((s, k) => s + billed.of(at(id, k, m)), 0) - credited.of(at(id, m));
+      INVOICE_KINDS.reduce((s, k) => s + billed.of(at(id, k, m)), 0) - credited.of(at(id, m));
     const monthOf = (m: string): PlatformMonth => {
       const billedTsh = (k: InvoiceKind) => total((id) => billed.of(at(id, k, m)));
-      const gross = KINDS.reduce((s, k) => s + billedTsh(k), 0);
+      const gross = INVOICE_KINDS.reduce((s, k) => s + billedTsh(k), 0);
       const creditsTsh = total((id) => credited.of(at(id, m)));
       const costsTsh = PLATFORM_COST_KINDS.reduce((s, k) => s + spent.of(at(k, m)), 0);
       return {
         month: m,
-        billed: KINDS.map((kind) => ({ kind, amountTsh: billedTsh(kind) })),
+        billed: INVOICE_KINDS.map((kind) => ({ kind, amountTsh: billedTsh(kind) })),
         creditsTsh,
         netTsh: gross - creditsTsh,
-        costs: PLATFORM_COST_KINDS.map((kind) => ({ kind, amountTsh: spent.of(at(kind, m)) })),
+        costs: PLATFORM_COST_KINDS.map((kind) => ({
+          kind,
+          amountTsh: spent.of(at(kind, m)),
+        })),
         costsTsh,
         costCount: recorded.of(m),
         profitTsh: gross - creditsTsh - costsTsh,

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { BillingOverview, PlatformFinancialView } from "@hashinet/types";
 import { businessDayOf } from "../../../src/core/time/business-day.js";
+import { estimateFees } from "../../../src/platform/billing/month-fees.js";
 import { browser, type Client, enrollAuthenticatorFor, useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
-import { businessMember, platformMember, testBusinessId } from "../people.js";
+import { businessMember, platformMember, sellingVenue, testBusinessId } from "../people.js";
 
 const t = useTestDatabase();
 const api = useApi();
@@ -165,6 +166,88 @@ describe("HashiNet's own books", () => {
       await admin.request("GET", `/api/billing/overview?from=${lastMonth()}&to=${lastMonth()}`)
     ).body as BillingOverview;
     expect(last.totals.carriedTsh).toBe(0);
+  });
+
+  test("the month in progress counts a business's fee to date once: estimated, or as invoiced", async () => {
+    const businessId = await testBusinessId(t.db);
+    const venue = await t.db.venue.create({
+      data: { businessId, name: "Lodge", region: "Mwanza", area: "Kirumba" },
+    });
+    await sellingVenue(t.db, venue.id);
+    await t.db.payment.create({
+      data: {
+        provider: "cash",
+        status: "paid",
+        paidAt: new Date(),
+        amountTsh: 200_000,
+        venueId: venue.id,
+      },
+    });
+    const admin = await staff("admin");
+    const fees = async () =>
+      (
+        (await admin.request("GET", `/api/platform/financial?month=${thisMonth()}`))
+          .body as PlatformFinancialView
+      ).figures.billed.find((b) => b.kind === "monthly_fees")?.amountTsh ?? 0;
+    // Its sales so far are priced as the run would price them.
+    const estimate = [
+      ...(await estimateFees(t.db, businessId, `${thisMonth()}-01`, new Date())).values(),
+    ].reduce((s, n) => s + n, 0);
+    expect(estimate).toBeGreaterThan(0);
+    expect(await fees()).toBe(estimate);
+    // Once its fees for the month are invoiced, the invoice counts and the estimate doesn't.
+    await t.db.invoice.create({
+      data: {
+        number: "INV-T-0101",
+        businessId,
+        kind: "monthly_fees",
+        period: day(thisMonth(), 1),
+        issuedAt: new Date(),
+        dueOn: day(thisMonth(), 28),
+        totalTsh: 7_777,
+        lines: { create: [{ position: 0, label: "Lodge", amountTsh: 7_777 }] },
+      },
+    });
+    expect(await fees()).toBe(7_777);
+  });
+
+  test("a charge or credit issued late on a month's last night in UTC counts in Dar es Salaam's month", async () => {
+    const businessId = await testBusinessId(t.db);
+    // 22:00 UTC on last month's last day is 01:00 on this month's first in Dar es Salaam.
+    const lateNight = new Date(day(thisMonth(), 1).getTime() - 2 * 3_600_000);
+    const charge = await t.db.invoice.create({
+      data: {
+        number: "INV-T-0201",
+        businessId,
+        kind: "site_slot",
+        issuedAt: lateNight,
+        dueOn: day(thisMonth(), 8),
+        totalTsh: 10_000,
+        lines: { create: [{ position: 0, label: "Extra site", amountTsh: 10_000 }] },
+      },
+    });
+    await t.db.creditNote.create({
+      data: {
+        number: "CN-T-0201",
+        businessId,
+        invoiceId: charge.id,
+        amountTsh: 2_000,
+        reason: "Opened late",
+        issuedAt: lateNight,
+      },
+    });
+    const admin = await staff("admin");
+    const of = async (m: string) =>
+      (
+        (await admin.request("GET", `/api/platform/financial?month=${m}`))
+          .body as PlatformFinancialView
+      ).figures;
+    const now = await of(thisMonth());
+    expect(now.billed.find((b) => b.kind === "site_slot")?.amountTsh).toBe(10_000);
+    expect(now.creditsTsh).toBe(2_000);
+    const before = await of(lastMonth());
+    expect(before.billed.find((b) => b.kind === "site_slot")?.amountTsh ?? 0).toBe(0);
+    expect(before.creditsTsh).toBe(0);
   });
 
   test("a month outside the books is refused", async () => {

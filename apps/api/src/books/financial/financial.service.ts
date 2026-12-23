@@ -29,6 +29,7 @@ import { ExpensesService } from "../expenses/expenses.service.js";
 import { accountsOf } from "../money/accounts.js";
 import { booksBegin, cashFlowOf, flowRecords, monthsBetween, sumFlows } from "../money/flow.js";
 import { balanceOn } from "../money/ledger.js";
+import { Tally } from "../money/tally.js";
 import { bookedFor, closedMonths, monthKey, monthWords } from "../months/closed.js";
 import { statementsPdf } from "./statements-pdf.js";
 
@@ -51,16 +52,6 @@ const invalid = (fields: Record<string, string>) =>
 /** The month before, YYYY-MM. */
 const prior = (m: string) => monthKey(monthBefore(`${m}-01`));
 
-/** Amounts by key, added to. */
-class Tally {
-  private readonly sums = new Map<string, number>();
-  add(key: string, n: number) {
-    this.sums.set(key, (this.sums.get(key) ?? 0) + n);
-  }
-  of(key: string) {
-    return this.sums.get(key) ?? 0;
-  }
-}
 const at = (venueId: string, month: string) => `${venueId}:${month}`;
 /** Fees on an invoice line whose venue was removed: the whole business's. */
 const BUSINESS = "business";

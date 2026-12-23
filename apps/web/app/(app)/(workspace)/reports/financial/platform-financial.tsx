@@ -180,8 +180,8 @@ export function PlatformFinancial({
         ...(q ? [""] : []),
       ],
     });
-    const before = <K extends string>(list: { kind: K; amountTsh: number }[] | undefined, k: K) =>
-      list?.find((x) => x.kind === k)?.amountTsh ?? 0;
+    const before = <K extends string>(list: { kind: K; amountTsh: number }[], k: K) =>
+      list.find((x) => x.kind === k)?.amountTsh ?? 0;
     const rows = [
       headRow("billed", "Billed"),
       ...p.billed.map((b) => ({
