@@ -75,6 +75,17 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   own lines count as its fees. 347 integration tests, a clean full run. Walked against the prototype at
   390, 768 and 1440, light and dark, as Neema and Daudi; Upendo closes, a manager can't, Neema reopens.
 
+- [ ] B6 The open questions after B5 (decision 5). On `books-b6`: (2026-12-23) built: corrections and
+  voids booked in the open month once their month is closed; reopening reopens every later month, with a
+  confirm naming them; self-approval shown; Decline with a reason; returned handovers, count in another's
+  place, notices on Cash and Today, and the warning in Team › Remove; receipt photos shrunk on the phone,
+  5 MB at most; a HashiNet payment without a claim and a mobile money refund of a cash sale name their
+  account. From the advisor and the automated security reviews: a cost voided after its close still
+  counts as paid in it; counting in another's place only for someone you outrank; naming an account is
+  the business's books in the audit log; Due lists only a line with something left. 355 integration
+  tests. Screens at 390, 768 and 1440 as Neema and Musa (Cash, Bills to pay, Today). Left for Paul:
+  the receipts bucket (decision 5's private bucket).
+
 Each slice records, separately:
 - built, with `bun run verify` and the integration tests passing;
 - screens checked at 390 and 1440;
@@ -122,7 +133,8 @@ Each slice records, separately:
    - **Close waits for HashiNet's monthly run**, and **a void after a close is a reversal line**: kept.
    - **A waiting cash cost can be declined** with a reason; its cash is free again and the payer is told.
    - **A handover to someone who leaves before counting it** returns to the giver, unless a manager
-     counts it in their place.
+     counts it in their place: at once on a removal or Deactivate, on the deletion day for someone who
+     left HashiNet (they may cancel until then).
    - **Self-approval**: only the owner approves their own cost, and it is shown as such.
    - **Receipt photos** are shrunk on the phone before upload; the server keeps re-encoding them and
      takes at most 5 MB.

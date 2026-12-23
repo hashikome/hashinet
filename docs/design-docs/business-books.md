@@ -113,6 +113,14 @@ or voided since, and records nothing. The last confirmed claim's account gives V
 fact (ADR-0020, 6): the last 3 digits of its number, never counted while a way to be paid lands in that
 account, since guests may have seen it.
 
+A payment's account is the payment's own (`bill_payments.account_id`): a confirmed claim gives it its
+account. One HashiNet records with no claim is **unnamed** (no account, no claim: `UNNAMED` in
+`claims.ts`, the one rule every reader uses) and opens "Which account paid INV-…?" (`payment_account`,
+keyed `payment:<id>`) for whoever may say a bill is paid (`bill.claim`). Bills to pay offers **Name the
+account** on the invoice it paid, and Cash and loans on its row; naming it resolves the issue. Which
+account paid is the business's books: its audit line keeps the account under `account` and is filed
+with the books, so HashiNet's team never reads it.
+
 ## Cash in people's hands
 
 Cash stays with whoever took it, across days, until it is handed over and counted or paid into an
@@ -138,9 +146,21 @@ until the owner changes it in Settings › General) it counts at once; above it,
 books and is kept back from the payer's free cash until the owner, or a manager at its venue other
 than the payer, approves it (`cost_to_approve`: an issue for those who may approve it, never its payer
 unless they are the owner). Raising one above the limit by Correct needs the
-same approval, given by whoever corrects it. Voiding a cost from cash gives the cash back.
+same approval, given by whoever corrects it. Voiding a cost from cash gives the cash back. The owner's own
+cost above the limit is approved by the owner and shown "self-approved by the owner"; no one else
+approves their own. Whoever may approve a waiting cost may **Decline** it instead, with a reason: it never
+enters the books (a void before approval), its cash is free again, and the payer is told.
 
-**Receipts** are re-encoded as WebP, at most 1600px, without the phone's metadata, and kept in the
+Cash handed to someone who goes before counting it goes back to its giver (`books/cash/returns.ts`):
+counted at nothing and settled `returned`, at once on a removal or Deactivate, and on the day a person
+who left HashiNet is deleted (leaving can be cancelled for 30 days, so until then it is theirs to count).
+Before that, a manager who outranks the receiver and reaches all their venues may **count it for them**
+(`counted_by_id`): the cash is then theirs. The giver is told on Cash, and an operator on Today, until
+they dismiss it (`return_seen_at`; a declined cost's `decline_seen_at`); nothing is emailed. Team ›
+Remove says what would go back.
+
+**Receipts** are shrunk to about 1600px on the phone before upload (`apps/web/lib/photo.ts`); the API
+takes at most 5 MB, re-encodes them as WebP, at most 1600px, without the phone's metadata, and keeps them in the
 private file store (`core/files/`, shared with the logos: Cloudflare R2 in production) under
 `receipts/<business>/`. They are read only through `GET /api/cash/receipts/:expenseId`, by the payer
 or by whoever reads that venue's expenses or approves its costs; a daily job removes a photo no cost
@@ -159,9 +179,11 @@ Nothing stores a balance. `books/money/ledger.ts` reads every movement through t
 accounts from the records, in one query:
 
 - mobile money sales by the account they landed in, a line a venue a business day, and mobile money
-  refunds from the same account;
+  refunds by the account they left (`refunds.account_id`): the account the sale landed in, or, for a
+  cash sale paid back by mobile money, the account behind the way to be paid it went back through, which
+  the refund asks for;
 - expenses paid from an account, and payments on bills;
-- HashiNet's invoices paid from an account, once HashiNet confirmed the claim;
+- HashiNet's invoices paid from an account: the payment's own account, from its claim or named later;
 - cash paid in, as counted;
 - money added and taken out (`money_moves`), and transfers between accounts (`account_transfers`).
 
@@ -180,8 +202,9 @@ Finance › Cash and loans, for whoever reads the business's accounts, adds to C
   expense the owner paid with their own money among it, less drawings); **Loans owed**; and
   **Runway**: trading costs a month over the last three whole months, and how many months the cash
   lasts at that rate. While sales cover those costs it reads "Not shrinking".
-- **Where the cash is**: each account, with its balance and the day it was checked to, then each
-  person's cash, and the total.
+- **Where the cash is**: each account, with its balance and the day it was checked to; each unnamed
+  payment to HashiNet ("Paid to HashiNet, account not named"), which the money in the accounts is
+  already less by; then each person's cash, and the total.
 - **Cash flow**: this month to date, and since the books began (the first account's opening month, or
   the first record before it). Sales in, less refunds; trading costs as they were paid, a bill by its
   payments and HashiNet's invoices by what was paid on them, on the day it arrived; investment; money added and taken out; the change in cash.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The books' open questions, settled (B6). Correcting or voiding a record of a closed month books the
+  difference in the open month, and the closed month keeps its figures; reopening a month reopens every
+  later closed month, which the confirmation names. A cost waiting for approval can be declined with a
+  reason, and its payer is told on Cash and Today; the owner's own approval is shown as self-approved.
+  Cash handed to someone who leaves before counting it goes back to whoever handed it, unless a manager
+  counts it for them first, and Team › Remove says so. Receipt photos are made smaller on the phone
+  before they upload, up to 5 MB. A payment HashiNet records without an "I've paid" asks which account
+  paid, as an issue, in Bills to pay and in Where the cash is; a mobile money refund of a cash sale asks
+  which way to be paid it went back through.
+
 - Reports › Financial and closing months (B5). Financial shows a month's accounts for running the
   business: what needs attention, profit or loss by month, where the money went, the profit and loss
   against the month before, each venue's sales, costs and profit, the cash flow with the accounts at
