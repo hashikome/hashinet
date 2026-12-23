@@ -409,6 +409,21 @@ export class ExpensesService {
             amountTsh: `is more than its payer holds: ${tsh(Math.max(0, free))} more`,
           });
         }
+        // Above the petty-cash limit it needs someone else's approval, as paying it would have: whoever
+        // corrects it approves the new amount, never its payer for their own cash (the owner aside).
+        const { pettyLimitTsh } = await tx.business.findUniqueOrThrow({
+          where: { id: businessId },
+          select: { pettyLimitTsh: true },
+        });
+        if (
+          input.amountTsh > pettyLimitTsh &&
+          row.heldById === staff.membershipId &&
+          staff.role !== "owner"
+        ) {
+          throw invalid({
+            amountTsh: `is above the ${tsh(pettyLimitTsh)} limit: someone else corrects it`,
+          });
+        }
       }
       const fixed = await tx.expense.create({
         data: {
@@ -427,8 +442,13 @@ export class ExpensesService {
           dueOn: row.dueOn,
           heldById: row.heldById,
           receiptKey: row.receiptKey,
-          approvedAt: row.approvedAt,
-          approvedById: row.approvedById,
+          // Raised above what was approved, it is approved again by whoever raised it.
+          approvedAt:
+            row.paid === "cash" && input.amountTsh > row.amountTsh ? new Date() : row.approvedAt,
+          approvedById:
+            row.paid === "cash" && input.amountTsh > row.amountTsh
+              ? staff.membershipId
+              : row.approvedById,
           recordedById: staff.membershipId,
           correctsId: row.id,
           firstId: firstOf(row),

@@ -548,6 +548,15 @@ export class CashService {
     }
     return this.db.$transaction(async (tx) => {
       await lockBusiness(tx, businessId);
+      // One photo, one cost: a correction carries it on, nothing else names it again.
+      if (
+        await tx.expense.findFirst({
+          where: { receiptKey: input.receiptKey },
+          select: { id: true },
+        })
+      ) {
+        throw invalid({ receiptKey: "is already on another cost: take a photo of this one" });
+      }
       const venue = await tx.venue.findFirst({
         where: { id: input.venueId, businessId },
         select: { id: true },

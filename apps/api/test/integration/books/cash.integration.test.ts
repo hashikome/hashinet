@@ -85,9 +85,18 @@ const kindsOf = async (c: Client) =>
     .filter((i) => i.status === "open")
     .map((i) => i.kind);
 
+// Each photo its own, as two receipts are: a receipt's file is named by what it shows.
+let shot = 0;
 const photo = async () =>
   new Uint8Array(
-    await sharp({ create: { width: 900, height: 1400, channels: 3, background: "#fff" } })
+    await sharp({
+      create: {
+        width: 900,
+        height: 1400,
+        channels: 3,
+        background: { r: 255, g: 255, b: shot++ % 256 },
+      },
+    })
       .withExif({ IFD0: { Copyright: "where-it-was-taken" } })
       .jpeg()
       .toBuffer(),
@@ -224,10 +233,13 @@ describe("cash in people's hands", () => {
     const ownersPhoto = await receipt(owner);
     expect((await pay(musa, 6000, ownersPhoto)).status).toBe(400);
     expect((await pay(musa, 6000, "receipts/not-a-key.webp")).status).toBe(400);
-    const paid = await pay(musa, 6000);
+    const musaPhoto = await receipt(musa);
+    const paid = await pay(musa, 6000, musaPhoto);
     expect(paid.status).toBe(201);
     expect(paid.body).toEqual({ waiting: false });
     expect((await cashOf(musa)).me).toMatchObject({ heldTsh: 9000, freeTsh: 9000 });
+    // One photo, one cost.
+    expect((await pay(musa, 1000, musaPhoto)).status).toBe(400);
 
     // In the books, paid from Musa's cash, its receipt readable by the books and by Musa, not by HashiNet.
     const line = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines.find(
@@ -342,5 +354,33 @@ describe("cash in people's hands", () => {
     const audit = (await owner.request("GET", "/api/audit")).body as AuditList;
     const handed = audit.entries.find((e) => e.action === "cash.hand_over");
     expect(JSON.stringify(handed?.change)).not.toMatch(/Daudi|Musa/);
+  });
+
+  test("a cost from cash corrected above the limit is approved by whoever corrects it, never by its payer", async () => {
+    const { owner, cafe, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    await sell(daudi, cafe, 20);
+    const paid = await daudi.request("POST", "/api/cash/costs", {
+      what: "Boda to the market",
+      category: "transport",
+      venueId: cafe,
+      amountTsh: 15_000,
+      receiptKey: await receipt(daudi),
+    });
+    expect(paid.body).toEqual({ waiting: false });
+    const [line] = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines;
+    const correct = (c: Client, amountTsh: number) =>
+      c.request("POST", `/api/expenses/${line?.id}/correct`, {
+        what: "Boda to the market",
+        category: "transport",
+        venueId: cafe,
+        amountTsh,
+        reason: "The receipt says more",
+      });
+    expect((await correct(daudi, 25_000)).status).toBe(400);
+    expect((await correct(owner, 25_000)).status).toBe(204);
+    const fixed = await t.db.expense.findFirstOrThrow({ where: { correctsId: line?.id } });
+    expect(fixed.approvedById).toBe(await idOf("neema@example.com"));
+    expect((await cashOf(daudi)).me?.heldTsh).toBe(30_000 - 25_000);
   });
 });
