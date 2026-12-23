@@ -95,7 +95,7 @@ export class CashService {
 
   async view(staff: Principal, now = new Date()): Promise<CashView> {
     const businessId = businessOf(staff);
-    const sellsHimself = allows(staff.role, "cash.hand_over");
+    const holdsCash = allows(staff.role, "cash.hand_over");
     const seesPeople = allows(staff.role, "books.read");
     const [business, held, members, waitingHandovers] = await Promise.all([
       this.db.business.findUniqueOrThrow({
@@ -154,17 +154,18 @@ export class CashService {
       .filter((h) => h.toId === staff.membershipId)
       .map((h) => ({
         id: h.id,
+        fromId: h.fromId,
         from: nameOf(h.fromId),
         amountTsh: h.amountTsh,
         at: h.createdAt.toISOString(),
       }));
     const [toApprove, movements, targets] = await Promise.all([
       allows(staff.role, "cash.approve") ? this.toApprove(staff, businessId) : null,
-      seesPeople ? this.movements(businessId, members, inViewIds, now) : null,
-      sellsHimself ? this.targets(staff, businessId, members) : [],
+      seesPeople ? this.movements(businessId, members, inViewIds, staff.venueIds, now) : null,
+      holdsCash ? this.targets(staff, businessId, members) : [],
     ]);
     return {
-      me: sellsHimself ? holder(staff.membershipId) : null,
+      me: holdsCash ? holder(staff.membershipId) : null,
       toCount,
       toApprove,
       people: peopleIds === null ? null : peopleIds.map(holder),
@@ -237,14 +238,24 @@ export class CashService {
     businessId: string,
     members: { id: string; user: { name: string } }[],
     peopleIds: string[],
+    venueIds: string[] | null,
     now: Date,
   ): Promise<CashMovement[]> {
     const since = businessDayStart(businessDayOf(now));
+    // A venue manager reads what happened at their venues: a person shared with another venue keeps
+    // that venue's sales and costs to themselves. The cash itself, and its handovers, are the person's.
+    const atVenues = venueIds === null ? {} : { venueId: { in: venueIds } };
     const nameOf = (id: string | null) => members.find((m) => m.id === id)?.user.name ?? "";
+    // Read only where it is set: a movement without its moment is a broken query, never "now".
+    const stamped = (at: Date | null) => {
+      if (at === null) throw new Error("A cash movement was read without its time.");
+      return at.toISOString();
+    };
     const [sales, refunds, costs, handovers] = await Promise.all([
       this.db.payment.findMany({
         where: {
           recordedById: { in: peopleIds },
+          ...atVenues,
           status: "paid",
           provider: { in: ["cash", "manual"] },
           paidAt: { gte: since },
@@ -257,7 +268,12 @@ export class CashService {
         },
       }),
       this.db.refund.findMany({
-        where: { refundedById: { in: peopleIds }, method: "cash", createdAt: { gte: since } },
+        where: {
+          refundedById: { in: peopleIds },
+          ...atVenues,
+          method: "cash",
+          createdAt: { gte: since },
+        },
         select: {
           createdAt: true,
           refundedById: true,
@@ -270,8 +286,11 @@ export class CashService {
           businessId,
           paid: "cash",
           heldById: { in: peopleIds },
+          ...atVenues,
           approvedAt: { gte: since },
           voidedAt: null,
+          // As it stands now: a corrected cost is its correction.
+          correctedBy: null,
         },
         select: { approvedAt: true, heldById: true, what: true, amountTsh: true },
       }),
@@ -293,7 +312,7 @@ export class CashService {
     ]);
     const moves: CashMovement[] = [
       ...sales.map((p) => ({
-        at: (p.paidAt ?? since).toISOString(),
+        at: stamped(p.paidAt),
         who: nameOf(p.recordedById),
         kind: "sale" as const,
         what: `Sold ${p.package?.name ?? "a voucher"}`,
@@ -307,7 +326,7 @@ export class CashService {
         amountTsh: -Number(r.amountTsh),
       })),
       ...costs.map((e) => ({
-        at: (e.approvedAt ?? since).toISOString(),
+        at: stamped(e.approvedAt),
         who: nameOf(e.heldById),
         kind: "cost" as const,
         what: e.what,
@@ -600,7 +619,7 @@ export class CashService {
             key: `approve:${cost.id}`,
             venueId: input.venueId,
             routerId: null,
-            holderId: null,
+            holderId: staff.membershipId,
             cause: null,
           },
           tx,

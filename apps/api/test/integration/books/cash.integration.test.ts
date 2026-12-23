@@ -94,7 +94,7 @@ const photo = async () =>
         width: 900,
         height: 1400,
         channels: 3,
-        background: { r: 255, g: 255, b: shot++ % 256 },
+        background: { r: 255, g: 255, b: (shot++ * 41) % 256 },
       },
     })
       .withExif({ IFD0: { Copyright: "where-it-was-taken" } })
@@ -385,5 +385,66 @@ describe("cash in people's hands", () => {
     const fixed = await t.db.expense.findFirstOrThrow({ where: { correctsId: line?.id } });
     expect(fixed.approvedById).toBe(await idOf("neema@example.com"));
     expect((await cashOf(daudi)).me?.heldTsh).toBe(30_000 - 25_000);
+  });
+
+  test("a venue manager reads their venues' movements; a corrected cost moves once; no one is asked to approve their own cost", async () => {
+    const { owner, cafe, lodge, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    const asha = await person("venue_manager", "asha@example.com", [lodge]);
+    const musa = await person("venue_operator", "musa@example.com", [cafe, lodge]);
+    await sell(musa, cafe, 4);
+    await sell(musa, lodge, 2);
+    const pay = async (c: Client, venueId: string, what: string, amountTsh: number) =>
+      c.request("POST", "/api/cash/costs", {
+        what,
+        category: "general",
+        venueId,
+        amountTsh,
+        receiptKey: await receipt(c),
+      });
+    const soap = await pay(musa, lodge, "Soap for the lodge", 1000);
+    expect(soap.body).toEqual({ waiting: false });
+    expect((await pay(musa, cafe, "Sugar for the café", 2000)).body).toEqual({ waiting: false });
+
+    // Each manager sees what Musa did at their own venue, never at the other.
+    const whatOf = async (c: Client) => ((await cashOf(c)).movements ?? []).map((m) => m.what);
+    const daudis = await whatOf(daudi);
+    expect(daudis.filter((w) => w.startsWith("Sold"))).toHaveLength(4);
+    expect(daudis).toContain("Sugar for the café");
+    expect(daudis).not.toContain("Soap for the lodge");
+    const ashas = await whatOf(asha);
+    expect(ashas.filter((w) => w.startsWith("Sold"))).toHaveLength(2);
+    expect(ashas).toContain("Soap for the lodge");
+    expect(ashas).not.toContain("Sugar for the café");
+
+    // Corrected the same day, a cost moves once, at what it is now.
+    const sugar = ((await owner.request("GET", "/api/expenses")).body as ExpenseList).lines.find(
+      (l) => l.what === "Sugar for the café",
+    );
+    expect(
+      (
+        await owner.request("POST", `/api/expenses/${sugar?.id}/correct`, {
+          what: "Sugar for the café",
+          category: "general",
+          venueId: cafe,
+          amountTsh: 1500,
+          reason: "The receipt says less",
+        })
+      ).status,
+    ).toBe(204);
+    const sugars = ((await cashOf(owner)).movements ?? []).filter(
+      (m) => m.what === "Sugar for the café",
+    );
+    expect(sugars.map((m) => m.amountTsh)).toEqual([-1500]);
+
+    // Daudi's own cost above the limit asks the owner, never Daudi himself.
+    await sell(daudi, cafe, 50);
+    expect((await pay(daudi, cafe, "A new kettle", 24_000)).body).toEqual({ waiting: true });
+    expect(await kindsOf(daudi)).not.toContain("cost_to_approve");
+    expect(await kindsOf(owner)).toContain("cost_to_approve");
+    const asked = ((await owner.request("GET", "/api/issues")).body as IssueList).issues.find(
+      (i) => i.kind === "cost_to_approve",
+    );
+    expect(asked?.holder).toBeNull();
   });
 });

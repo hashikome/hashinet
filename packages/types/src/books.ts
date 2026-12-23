@@ -146,6 +146,8 @@ export interface CashHolder {
 /** A handover waiting for the reader to count it. */
 export interface HandoverToCount {
   id: string;
+  /** Who handed it over: their membership, and their name. */
+  fromId: string;
   from: string;
   amountTsh: number;
   /** When it was handed over, ISO. */

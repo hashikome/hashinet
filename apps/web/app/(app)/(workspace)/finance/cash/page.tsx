@@ -83,7 +83,7 @@ export default function CashPage() {
   /** Where one person's cash stands, and what the reader can do about it from here. */
   const stateOf = (p: CashHolder): [string, React.ReactNode] => {
     if (p.state === "handed_out") {
-      const counting = data.toCount.find((h) => h.from === p.name);
+      const counting = data.toCount.find((h) => h.fromId === p.membershipId);
       return [
         `Handed to ${first(p.handedTo ?? "")}, not counted yet`,
         counting ? (

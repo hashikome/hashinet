@@ -29,6 +29,5 @@ class CashJobs extends ScheduledJobs {
   imports: [IssuesModule],
   controllers: [CashController],
   providers: [CashService, Receipts, CashJobs],
-  exports: [Receipts],
 })
 export class CashModule {}

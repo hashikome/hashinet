@@ -41,24 +41,34 @@ export const PLATFORM_WORKSPACE = { scope: "platform", businessId: null } as con
  * is its business's owner's alone, and paying it is what closes it (ADR-0011, 3); selling paused by
  * it is its managers' to know, the owner having the bill, and operators find out from Sell.
  */
-const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean; personal: boolean }> = {
-  router_offline: { seenBy: "issue.network.read", worked: true, personal: false },
+/**
+ * What an issue's holder is: the one working it, the one it is for (only they see it), or the one it is
+ * about (everyone in reach but them sees it).
+ */
+type HolderIs = "worker" | "for" | "about";
+const KINDS: Record<IssueKind, { seenBy: Action | null; worked: boolean; holder: HolderIs }> = {
+  router_offline: { seenBy: "issue.network.read", worked: true, holder: "worker" },
   // Opened only in the platform's workspace, so HashiNet's team alone sees it.
-  router_setup: { seenBy: "issue.network.read", worked: true, personal: false },
-  venue_package: { seenBy: "issue.network.read", worked: true, personal: false },
-  venue_setup: { seenBy: "issue.network.read", worked: true, personal: false },
-  bill_due: { seenBy: "issue.bill.read", worked: false, personal: false },
-  selling_paused: { seenBy: "issue.selling.read", worked: false, personal: false },
+  router_setup: { seenBy: "issue.network.read", worked: true, holder: "worker" },
+  venue_package: { seenBy: "issue.network.read", worked: true, holder: "worker" },
+  venue_setup: { seenBy: "issue.network.read", worked: true, holder: "worker" },
+  bill_due: { seenBy: "issue.bill.read", worked: false, holder: "worker" },
+  selling_paused: { seenBy: "issue.selling.read", worked: false, holder: "worker" },
   // Paying the bill, or voiding it, is what closes it.
-  supplier_bill_due: { seenBy: "issue.books.read", worked: false, personal: false },
+  supplier_bill_due: { seenBy: "issue.books.read", worked: false, holder: "worker" },
   // Cash handed to someone is theirs alone to count: its holder is the person it was handed to.
-  cash_to_count: { seenBy: "cash.count", worked: false, personal: true },
+  cash_to_count: { seenBy: "cash.count", worked: false, holder: "for" },
   // Settling the short, or approving the cost, is what closes them.
-  cash_short: { seenBy: "cash.settle", worked: false, personal: false },
-  cost_to_approve: { seenBy: "cash.approve", worked: false, personal: false },
+  cash_short: { seenBy: "cash.settle", worked: false, holder: "worker" },
+  // Its holder is whoever paid the cost: it is for those who may approve it, never them (the owner aside).
+  cost_to_approve: { seenBy: "cash.approve", worked: false, holder: "about" },
 };
+const holderIs = (is: HolderIs) =>
+  (Object.keys(KINDS) as IssueKind[]).filter((k) => KINDS[k].holder === is);
 /** Kinds only their holder sees. */
-const PERSONAL = (Object.keys(KINDS) as IssueKind[]).filter((k) => KINDS[k].personal);
+const PERSONAL = holderIs("for");
+/** Kinds whose holder is who they are about, not who works them. */
+const ABOUT = holderIs("about");
 /** The kinds a role doesn't see, by the policy's own actions. */
 const hiddenFrom = (role: MembershipRole) =>
   (Object.keys(KINDS) as IssueKind[]).filter((k) => {
@@ -294,11 +304,12 @@ export class IssuesService {
   }
 
   private async releaseHeld(holder: Prisma.IssueWhereInput, by: Principal, db: Db): Promise<void> {
-    // A personal issue stays with its person: nobody else may count cash handed to them.
+    // A personal issue stays with its person (nobody else may count cash handed to them), and one about a
+    // person keeps naming them.
     const where = {
       ...holder,
       status: "open",
-      kind: { notIn: PERSONAL },
+      kind: { notIn: [...PERSONAL, ...ABOUT] },
     } satisfies Prisma.IssueWhereInput;
     // Cleared on the same facts it was found by, in one statement: an issue claimed or resolved meanwhile
     // keeps its new holder, and only what was released gets an event.
@@ -432,6 +443,10 @@ export class IssuesService {
           ? {}
           : { OR: [{ venueId: null }, { venueId: { in: staff.venueIds } }] },
         { OR: [{ kind: { notIn: PERSONAL } }, { holderId: staff.membershipId }] },
+        // The owner approves their own costs; nobody else sees a cost of theirs waiting to be approved.
+        staff.role === "owner"
+          ? {}
+          : { NOT: { kind: { in: ABOUT }, holderId: staff.membershipId } },
       ],
       kind: { notIn: hiddenFrom(staff.role) },
     };
@@ -646,7 +661,8 @@ export class IssuesService {
   private record(staff: Principal, row: Row, facts: Facts): IssueRecord {
     const lastActivity = row.events[0]?.at ?? row.openedAt;
     const open = row.status === "open";
-    const mine = row.holderId === staff.membershipId;
+    const about = KINDS[row.kind].holder === "about";
+    const mine = !about && row.holderId === staff.membershipId;
     const held = open && KINDS[row.kind].worked;
     return {
       id: row.id,
@@ -672,7 +688,7 @@ export class IssuesService {
               pausesOn: row.business.accessPausesOn ? dateOf(row.business.accessPausesOn) : null,
             }
           : null,
-      holder: row.holder ? person(row.holder) : null,
+      holder: row.holder && !about ? person(row.holder) : null,
       mine,
       canClaim: held && row.holderId === null,
       canTakeOver: held && row.holder !== null && !mine && outranks(staff.role, row.holder.role),
@@ -710,7 +726,13 @@ export async function openIssue(db: Db | PrismaClient, input: IssueOpening): Pro
         venueId: input.venueId,
         routerId: input.routerId,
         holderId: input.holderId,
-        events: { create: { action: "opened", toId: input.holderId } },
+        // Opened for its holder, unless the holder is only who it is about.
+        events: {
+          create: {
+            action: "opened",
+            toId: KINDS[input.kind].holder === "about" ? null : input.holderId,
+          },
+        },
       },
     });
   } catch (err) {
