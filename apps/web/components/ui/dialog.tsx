@@ -143,6 +143,22 @@ export function StepDialog({
 }) {
   const [leaving, setLeaving] = useState(false);
   const stay = () => setLeaving(false);
+  // Moving to another step keeps focus inside: on its first field, else on the back arrow, never on
+  // an action a stray Enter would take.
+  const body = useRef<HTMLDivElement>(null);
+  const at = step ? step.at : 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
+  useEffect(() => {
+    if (at < 2) return;
+    const root = body.current?.closest<HTMLElement>(".dialog");
+    (
+      root?.querySelector<HTMLElement>(
+        ".step-body input, .step-body select, .step-body textarea",
+      ) ??
+      root?.querySelector<HTMLElement>(".icon-back") ??
+      root?.querySelector<HTMLElement>(".dialog-close")
+    )?.focus();
+  }, [at]);
   const close = leaving ? stay : leave ? () => setLeaving(true) : onClose;
   return (
     <Dialog label={title} className={`step-dialog ${className}`.trim()} onClose={close}>
@@ -182,7 +198,7 @@ export function StepDialog({
         </div>
       )}
       {/* Kept while the question shows, so Keep going returns to the step as it was. */}
-      <div className="step-body" hidden={leaving}>
+      <div ref={body} className="step-body" hidden={leaving}>
         {children}
       </div>
     </Dialog>

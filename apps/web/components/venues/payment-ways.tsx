@@ -17,7 +17,7 @@ import { LoadFailed, useLoad, useRefreshAll } from "@/lib/load";
 import { useCan } from "@/lib/session";
 import { useSubmit } from "@/lib/submit";
 import { Dialog, StepDialog } from "../ui/dialog";
-import { Button, Field, Panel, Pill, Table, useToast } from "../ui/ui";
+import { Button, Field, Panel, Pill, Table, Tabs, useToast } from "../ui/ui";
 
 const KINDS: [PaymentWayKind, string][] = [
   ["lipa_namba", "Lipa namba"],
@@ -87,7 +87,10 @@ export function PaymentWays({ edit }: { edit: boolean }) {
     </Button>
   ) : null;
   return (
-    <Panel title={`Ways to be paid · ${list.length}`} right={ways.data ? add : null}>
+    <Panel
+      title={ways.data ? `Ways to be paid · ${list.length}` : "Ways to be paid"}
+      right={ways.data ? add : null}
+    >
       {ways.error ? <LoadFailed error={ways.error} retry={ways.reload} /> : null}
       {ways.data ? (
         list.length ? (
@@ -353,27 +356,23 @@ function WayDialog({
           next();
         }}
       >
-        <fieldset className="field" aria-labelledby="w-kind">
-          <span className="lbl" id="w-kind">
+        {/* One row that scrolls sideways on a phone, never wrapping. */}
+        <div className="field">
+          <span className="lbl" aria-hidden="true">
             Type
           </span>
-          <div className="segs">
-            {KINDS.map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                className={`seg${k === d.kind ? " on" : ""}`}
-                aria-pressed={k === d.kind}
-                onClick={() => {
-                  clear("w-account");
-                  setD({ ...d, kind: k });
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+          <Tabs
+            label="Type"
+            options={KINDS.map(([, label]) => label)}
+            value={KIND_NAME[d.kind]}
+            onChange={(label) => {
+              const chosen = KINDS.find(([, l]) => l === label);
+              if (!chosen) return;
+              clear("w-account");
+              setD({ ...d, kind: chosen[0] });
+            }}
+          />
+        </div>
         {d.kind === "lipa_namba" ? (
           <>
             {input("provider", "Provider", "Whose Lipa namba it is, a network or a bank")}

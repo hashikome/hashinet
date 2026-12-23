@@ -7,7 +7,7 @@ import { shortDate, todayIso, writtenDay } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogClose } from "../ui/dialog";
 import { Button, Field, Panel, Table } from "../ui/ui";
 
 const ACCOUNT_KIND_NAME: Record<MoneyAccountKind, string> = {
@@ -31,7 +31,7 @@ export function MoneyAccounts({ edit }: { edit: boolean }) {
   const accounts = list.data?.accounts ?? [];
   return (
     <Panel
-      title={`Accounts · ${accounts.length}`}
+      title={list.data ? `Accounts · ${accounts.length}` : "Accounts"}
       right={
         edit && list.data ? (
           <Button kind="secondary" icon="plus" onClick={() => setAdding(true)}>
@@ -114,15 +114,14 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: () => vo
     key: "name" | "provider" | "number" | "holder" | "branch",
     id: string,
     label: string,
-    placeholder: string,
+    hint: string | null = null,
     numeric = false,
   ) => (
-    <Field label={label} id={id} error={missing[id] ?? errors[key]}>
+    <Field label={label} id={id} error={missing[id] ?? errors[key]} hint={hint}>
       <input
         id={id}
         className="input"
         inputMode={numeric ? "numeric" : undefined}
-        placeholder={placeholder}
         value={d[key]}
         onChange={edit(key, id)}
       />
@@ -130,6 +129,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   );
   return (
     <Dialog label="Add an account" onClose={onClose}>
+      <DialogClose onClose={onClose} />
       <h2>Add an account</h2>
       <form
         className="form"
@@ -164,7 +164,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: () => vo
           if (sent) onDone();
         }}
       >
-        {text("name", "an", "Name", "NMB savings account")}
+        {text("name", "an", "Name")}
         <Field
           label="Kind"
           id="ak"
@@ -183,22 +183,16 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: () => vo
           "provider",
           "ap",
           paidTo ? "Bank, network or provider" : "Bank, network or provider (optional)",
-          "NMB Bank",
         )}
         {text(
           "number",
           "ar",
           paidTo ? "Number" : "Number (optional)",
-          "The account number, or the wallet's phone number",
+          "The account number, or the wallet's phone number.",
           true,
         )}
-        {text(
-          "holder",
-          "ah",
-          paidTo ? "In the name of" : "In the name of (optional)",
-          "NEEMA HOSPITALITY LTD",
-        )}
-        {d.kind === "bank_account" ? text("branch", "ab", "Branch (optional)", "Mwanza") : null}
+        {text("holder", "ah", paidTo ? "In the name of" : "In the name of (optional)")}
+        {d.kind === "bank_account" ? text("branch", "ab", "Branch (optional)") : null}
         <Field
           label="Opening balance (TSh)"
           id="ao"
