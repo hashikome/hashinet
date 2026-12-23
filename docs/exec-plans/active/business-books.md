@@ -37,7 +37,9 @@ A business's books are its own. HashiNet's team never sees a business's expenses
   fact, the `supplier_bill_due` issue; (2026-12-23) the screens: Finance › Expenses, Bills to pay's
   other bills and "I've paid", a venue manager's Bills to pay, the platform's "Told as paid", the bill's
   issue; seeded expenses; 321 integration tests; walked at 390 and 1440 as every business role.
-  Remaining: finish-work.
+  (2026-12-23) Reviewed (code, security, design) on the same branch: a bill's issue follows its venue
+  and says a void, amounts within Int, no person's name in the audit change; 325 integration tests.
+  Not merged: waits for Paul's acceptance of B1 live and his word.
 - [ ] B3 Cash in people's hands.
 - [ ] B4 Cash and loans, and statement checks.
 - [ ] B5 Reports › Financial and closing months.

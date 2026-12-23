@@ -3,7 +3,8 @@
 Status: accepted, 17 December 2026, by the owner, for every Hashikome product (relayed by the workspace
 session; workspace `plans/shared-identity/tasks/sign-in-service.md`, "Decided (Paul, 17 December 2026): each
 product runs its own people's lifecycle", 03c839a, revised the same day in 9126219). Widens
-[ADR-0014](0014-service-access-and-venue-lifecycle.md)'s archiving (5). To be built by
+[ADR-0014](0014-service-access-and-venue-lifecycle.md)'s archiving (5). Widened 23 December 2026: Verify
+identity's digits come from the last confirmed "I've paid" (6). To be built by
 [build-in-slices](../exec-plans/active/build-in-slices.md) ("People's lifecycle"), after a prototype round.
 
 ## Context
@@ -63,7 +64,9 @@ let a platform admin end someone's access, and nothing undid either.
    15 December): the caller writes to support with three answers (their business or one of its venues,
    their business's last payment to HashiNet, the last 3 digits of the number it pays from; the facts
    settled on 14 December), the platform admin or a manager types them, and the API answers only how many
-   matched, never the records. Two must match; 3 checks per account a day, each audited. Someone with fewer
+   matched, never the records. The digits are read from the account named on the business's last
+confirmed "I've paid", and don't count while a way to be paid lands in that account, since guests may
+have seen its number. Two must match; 3 checks per account a day, each audited. Someone with fewer
    than two of these on record (HashiNet's own team, a business that hasn't paid yet) is confirmed in
    person or by a call back.
 

@@ -11,8 +11,9 @@
   paid in parts or all at once; one due within 3 days or overdue is an issue for whoever keeps the whole
   books. "I've paid" tells HashiNet an invoice is paid, from which account and with what reference;
   HashiNet's admin or a manager confirms it on the business's bill page, which records the payment, and
-  Verify identity then reads the last 3 digits of the number paid from. The accountant reads the books'
-  issues, never a router's or a venue's.
+  Verify identity then reads the last 3 digits of the number paid from. A bill's issue follows the bill to
+  its venue and, once closed, says whether it was paid or voided. The accountant reads the books' issues,
+  never a router's or a venue's.
 - A business's books begin (ADR-0021). A new role, the accountant, keeps the whole business's books and
   changes nothing else; only the owner invites them. A business's menu has Finance (Sales, Bills to pay,
   Accounts) and Reports (Takings, Usage) in place of Payments, Billing, Analytics and Settings ›

@@ -274,7 +274,7 @@ in error, with nothing paid or credited on it, or issues a credit note, its own 
 and PDF, taking up to what is left off any invoice, each with a reason the owner is emailed; a
 credit is never a refund, and one that clears a charge counts as paid for what it buys (ADR-0013,
 6). The owner sees their terms, what is due and their invoices and credit notes on Finance › Bills to pay, each a
-PDF that says how to pay, and what they owe as an issue at the top of theirs; the owner is reminded on a due date
+PDF that says how to pay, with "I've paid" to tell HashiNet, from which account and with what reference, which HashiNet's admin or a manager confirms to record the payment, and what they owe as an issue at the top of theirs; the owner is reminded on a due date
 left unpaid, and on request. HashiNet's team sees every business's bill on Payments.
 
 Overdue fees set a business's service access by themselves (ADR-0014, 2): a grace period from the
