@@ -13,7 +13,7 @@ import { calendarDay, dayName, shortDate } from "./dates";
 import { formatDuration } from "./duration";
 import { tsh } from "./money";
 import { ROLE_NAME } from "./nav";
-import { Whose, whose } from "./words";
+import { firstName, Whose, whose } from "./words";
 
 /** How each kind reads in a list's Kind column and filter. */
 export const KIND_NAME: Record<IssueKind, string> = {
@@ -136,10 +136,9 @@ export function issueTitle(i: IssueRecord): string {
 export function cashText(i: IssueRecord): string | null {
   const c = i.cash;
   if (c === null) return null;
-  const first = (name: string) => name.split(" ")[0] ?? name;
   if (i.kind === "cash_to_count") return "Count it and confirm: until you do, it is still theirs.";
   if (i.kind === "cash_short") {
-    return `${c.from} handed ${c.to ?? "someone"} ${tsh(c.amountTsh)}; ${first(c.to ?? "they")} counted ${tsh(c.gotTsh ?? 0)}. Recover it from ${first(c.from)}, or write it off as lost.`;
+    return `${c.from} handed ${c.to ?? "someone"} ${tsh(c.amountTsh)}; ${firstName(c.to ?? "they")} counted ${tsh(c.gotTsh ?? 0)}. Recover it from ${firstName(c.from)}, or write it off as lost.`;
   }
   if (i.kind === "cost_to_approve") return `${c.what ?? "A cost"}, with the receipt.`;
   return null;

@@ -13,6 +13,7 @@ import { CATEGORY_NAME } from "@/lib/books";
 import { tsh } from "@/lib/money";
 import { useSubmit } from "@/lib/submit";
 import { useVenues } from "@/lib/venues";
+import { firstName } from "@/lib/words";
 import { Dialog, DialogClose } from "../ui/dialog";
 import { Button, Field, useToast } from "../ui/ui";
 
@@ -22,7 +23,6 @@ const shillings = (typed: string, zero = false): number | null => {
   return /^\d+$/.test(s) && (zero || Number(s) > 0) ? Number(s) : null;
 };
 const said = (what: string, word: string | undefined) => (word ? `${what} ${word}.` : undefined);
-const first = (name: string) => name.split(" ")[0] ?? name;
 
 /** Hand over cash (prototype `handoverDialog`): to the owner or a manager, or into an account. */
 export function HandOver({
@@ -78,7 +78,7 @@ export function HandOver({
                 amountTsh,
               }),
             person
-              ? `${tsh(amountTsh)} handed to ${target.name}. It's yours until ${first(target.name)} counts it and confirms.`
+              ? `${tsh(amountTsh)} handed to ${target.name}. It's yours until ${firstName(target.name)} counts it and confirms.`
               : `${tsh(amountTsh)} paid into ${target.name}.`,
           );
           if (sent) onDone();
@@ -166,7 +166,7 @@ export function CountCash({
               [
                 "hc",
                 gotTsh !== null && gotTsh > handover.amountTsh
-                  ? `${first(handover.from)} handed over ${tsh(handover.amountTsh)}: count again.`
+                  ? `${firstName(handover.from)} handed over ${tsh(handover.amountTsh)}: count again.`
                   : null,
               ],
             ]) ||

@@ -119,15 +119,16 @@ export class CashService {
         orderBy: { createdAt: "asc" },
       }),
     ]);
+    // Only those counted short and not settled yet: a handover counted in full is done.
     const shorts = await this.db.cashHandover.findMany({
-      where: { businessId, settled: null, gotTsh: { not: null } },
+      where: { businessId, settled: null, gotTsh: { lt: this.db.cashHandover.fields.amountTsh } },
       select: { id: true, fromId: true, amountTsh: true, gotTsh: true },
     });
     const nameOf = (id: string) => members.find((m) => m.id === id)?.user.name ?? "";
     const holder = (id: string): CashHolder => {
       const h = held.get(id) ?? NOTHING;
       const out = waitingHandovers.find((x) => x.fromId === id) ?? null;
-      const short = shorts.find((x) => x.fromId === id && (x.gotTsh ?? 0) < x.amountTsh) ?? null;
+      const short = shorts.find((x) => x.fromId === id) ?? null;
       return {
         membershipId: id,
         name: nameOf(id),

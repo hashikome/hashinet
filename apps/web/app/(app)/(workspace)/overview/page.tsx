@@ -39,7 +39,7 @@ import { tsh } from "@/lib/money";
 import { homeOf } from "@/lib/nav";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
-import { deviceOf } from "@/lib/words";
+import { deviceOf, firstName } from "@/lib/words";
 
 /** The Overview: the platform's for HashiNet's admin and managers, otherwise the business's. */
 export default function OverviewPage() {
@@ -284,8 +284,8 @@ function OperatorToday({
               </span>
             ) : held && held.handedOutTsh > 0 ? (
               <span className="muted small">
-                {tsh(held.handedOutTsh)} waiting for {held.handedTo?.split(" ")[0] ?? "them"} to
-                count
+                {tsh(held.handedOutTsh)} waiting for{" "}
+                {held.handedTo ? firstName(held.handedTo) : "them"} to count
               </span>
             ) : (
               <Link className="link" href="/vouchers">
@@ -363,7 +363,7 @@ function SettingUp({ sub }: { sub: string }) {
   const { me } = useSession();
   const can = useCan();
   const { shown } = useVenues();
-  const first = me.name.split(/\s+/)[0] ?? me.name;
+  const first = firstName(me.name);
   const venue = shown[0];
   const onboarding = useLoad(
     "onboarding",

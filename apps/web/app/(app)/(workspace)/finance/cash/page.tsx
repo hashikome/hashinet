@@ -11,9 +11,9 @@ import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { firstName } from "@/lib/words";
 
 type Open = { kind: "hand" } | { kind: "count"; handover: HandoverToCount } | null;
-const first = (name: string) => name.split(" ")[0] ?? name;
 
 /**
  * Finance › Cash (prototype `cash`, `venueCash`): the cash in people's hands, what waits to be counted or
@@ -85,7 +85,7 @@ export default function CashPage() {
     if (p.state === "handed_out") {
       const counting = data.toCount.find((h) => h.fromId === p.membershipId);
       return [
-        `Handed to ${first(p.handedTo ?? "")}, not counted yet`,
+        `Handed to ${firstName(p.handedTo ?? "")}, not counted yet`,
         counting ? (
           <button
             key="count"
@@ -113,7 +113,7 @@ export default function CashPage() {
                   short.handoverId,
                   () =>
                     api.post(`/api/cash/handovers/${short.handoverId}/settle`, { how: "recover" }),
-                  `${first(p.name)} holds ${tsh(short.shortTsh)} to bring: it shows as cash to hand over.`,
+                  `${firstName(p.name)} holds ${tsh(short.shortTsh)} to bring: it shows as cash to hand over.`,
                 )
               }
             >
@@ -229,7 +229,7 @@ export default function CashPage() {
                     act(
                       e.id,
                       () => api.post(`/api/cash/costs/${e.id}/approve`),
-                      `Approved: ${first(e.from)} pays ${tsh(e.amountTsh)} from their cash.`,
+                      `Approved: ${firstName(e.from)} pays ${tsh(e.amountTsh)} from their cash.`,
                     )
                   }
                 >

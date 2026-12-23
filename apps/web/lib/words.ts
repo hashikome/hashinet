@@ -13,3 +13,6 @@ export const Whose = (name: string, thing: string): string => {
 
 /** A device as people read it: its name, never a bare MAC address. */
 export const deviceOf = (d: { deviceName: string | null }): string => d.deviceName ?? "A device";
+
+/** The name a person goes by in a sentence: "Grace", from "Grace Wambura". */
+export const firstName = (name: string): string => name.split(/\s+/)[0] ?? name;
