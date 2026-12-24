@@ -31,7 +31,7 @@ export function NameFields({
   set: (key: keyof Names) => (e: { target: { value: string } }) => void;
 }) {
   return (
-    <div className="name-pair">
+    <>
       {FIELDS.map(({ key, label, fill }) => {
         const error = errors[key] ?? null;
         return (
@@ -55,6 +55,6 @@ export function NameFields({
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

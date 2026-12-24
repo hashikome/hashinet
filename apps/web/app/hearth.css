@@ -1516,12 +1516,6 @@ pre.csv {
   font-size: 13px;
   padding: 0;
 }
-.name-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  align-items: start;
-}
 /* Several invitations waiting: each its sentence and its button, a line between. */
 .invites {
   list-style: none;

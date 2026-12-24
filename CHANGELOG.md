@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accepting an invitation and starting a business ask for the first name and the last name each on its
+  own line, so longer names and double surnames aren't cut off.
 - Reports › Reliability for HashiNet's team: each router's uptime since it was set up, its drops and
   longest outage, failed setups, and how many codes typed at the portal signed a device in, with why the
   others failed. Router setups and portal sign-ins are now recorded for it (the outcome only, never the
