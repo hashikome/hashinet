@@ -95,6 +95,7 @@ export class RouterSetup {
         lastSetupAt: new Date(),
         setupStartedAt: null,
         setupPhase: null,
+        setups: { create: { ok: outcome.ok } },
       },
     });
     await this.keepSetupIssue(id, outcome.ok);

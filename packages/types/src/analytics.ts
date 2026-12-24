@@ -248,3 +248,47 @@ export interface UsageReport {
     onlineNow: number;
   }[];
 }
+
+/** Why a code typed at the portal didn't sign a device in. */
+export type SignInFailure = "wrong_code" | "wrong_pin" | "expired" | "router_no_answer" | "other";
+
+/**
+ * `GET /api/analytics/reliability` (HashiNet's team): whether HashiNet works, over the routers set up
+ * in the venues in view. A router's time counts from its setup to now; an outage is down time.
+ */
+export interface ReliabilityReport {
+  period: AnalyticsPeriod;
+  /** No router in view was set up during any of the period. */
+  empty: boolean;
+  /** The routers' average share of their time in the period spent serving; null with none. */
+  uptimePercent: number | null;
+  /** Outages that began in the period, offline or without internet, and the venue with the most. */
+  drops: number;
+  mostDrops: string | null;
+  /** Setups that stopped in the period, the venue with the most, and whether it has set up since. */
+  failedSetups: number;
+  mostFailedSetups: { venue: string; setUpSince: boolean } | null;
+  /** Codes typed at the portal in the period, and how many signed a device in. */
+  signIns: { tried: number; worked: number; workedPercent: number | null };
+  /** The business day the first sign-in was counted; null before any. */
+  signInsCountedFrom: BusinessDay | null;
+  /** The failed sign-ins by reason, the most first; only reasons that happened. */
+  failedSignIns: { reason: SignInFailure; count: number }[];
+  /** Drops per bucket, by when each began. */
+  series: Series;
+  /** Each venue with a router set up, least reliable first; `business` for HashiNet's team. */
+  venues: {
+    venueId: string;
+    name: string;
+    business: string | null;
+    /** Its routers set up, and how many serve now (online, with internet). */
+    routers: number;
+    serving: number;
+    uptimePercent: number | null;
+    drops: number;
+    /** The longest outage in the period, as it fell within it; null with none. */
+    longestOutageMinutes: number | null;
+    signInsTried: number;
+    signInsWorkedPercent: number | null;
+  }[];
+}

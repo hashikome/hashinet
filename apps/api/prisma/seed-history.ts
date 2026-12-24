@@ -191,3 +191,76 @@ export async function bookEachSale(
       AND day.d < ${today}::date
     GROUP BY p.recorded_by_id, d`;
 }
+
+/**
+ * Invented reliability for a business's routers, for Reports › Reliability: each router's setup (the
+ * hostel's failed once first), a few outages over the history, the hostel's the worst, and a sign-in
+ * for every session the history holds (at its venue's one router), with about one in twenty-five codes refused first. Written once.
+ */
+export async function seedReliability(
+  db: PrismaClient,
+  routers: { id: string; name: string; since: Date }[],
+  now = new Date(),
+): Promise<void> {
+  const ids = routers.map((r) => r.id);
+  if ((await db.routerSetupRun.count({ where: { routerId: { in: ids } } })) > 0) return;
+  const hours = (n: number) => n * 3_600_000;
+  const ago = (days: number, hour: number) =>
+    new Date(now.getTime() - days * 86_400_000 + hours(hour - now.getUTCHours()));
+  // Days ago, the hour (UTC) it began, and how many minutes it lasted, for each router by its order.
+  const outages: [number, number, number][][] = [
+    [[61, 14, 12]],
+    [
+      [80, 9, 9],
+      [44, 17, 24],
+      [12, 19, 14],
+    ],
+    [
+      [70, 15, 100],
+      [52, 8, 31],
+      [33, 18, 45],
+      [20, 7, 18],
+      [9, 16, 26],
+      [3, 12, 40],
+    ],
+  ];
+  for (const [i, r] of routers.entries()) {
+    const failedFirst = i === routers.length - 1;
+    await db.routerSetupRun.createMany({
+      data: [
+        ...(failedFirst ? [{ routerId: r.id, ok: false, finishedAt: r.since }] : []),
+        {
+          routerId: r.id,
+          ok: true,
+          finishedAt: new Date(r.since.getTime() + hours(failedFirst ? 2 : 0)),
+        },
+      ],
+    });
+    await db.routerOutage.createMany({
+      data: (outages[i] ?? []).map(([days, hour, minutes], n) => {
+        const startedAt = ago(days, hour);
+        return {
+          routerId: r.id,
+          kind: n % 3 === 2 ? ("no_internet" as const) : ("offline" as const),
+          startedAt,
+          endedAt: new Date(startedAt.getTime() + minutes * 60_000),
+        };
+      }),
+    });
+  }
+  await db.$executeRaw`
+    INSERT INTO portal_sign_ins (router_id, outcome, at)
+    SELECT r.id, 'worked', w.started_at FROM wifi_sessions w JOIN routers r ON r.venue_id = w.venue_id
+    WHERE r.id IN (${Prisma.join(ids)})`;
+  // Refusals before every 25th session: mistyped codes most, then PINs, expired vouchers, routers.
+  await db.$executeRaw`
+    INSERT INTO portal_sign_ins (router_id, outcome, at)
+    SELECT router_id,
+           (CASE WHEN n % 14 < 8 THEN 'wrong_code' WHEN n % 14 < 11 THEN 'wrong_pin'
+                 WHEN n % 14 < 13 THEN 'expired' ELSE 'router_no_answer' END)::sign_in_outcome,
+           started_at - interval '1 minute'
+    FROM (SELECT r.id AS router_id, w.started_at, row_number() OVER (ORDER BY w.started_at) AS n
+          FROM wifi_sessions w JOIN routers r ON r.venue_id = w.venue_id
+          WHERE r.id IN (${Prisma.join(ids)})) s
+    WHERE n % 25 = 0`;
+}

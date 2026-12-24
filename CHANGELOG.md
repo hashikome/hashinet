@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Reports › Reliability for HashiNet's team: each router's uptime since it was set up, its drops and
+  longest outage, failed setups, and how many codes typed at the portal signed a device in, with why the
+  others failed. Router setups and portal sign-ins are now recorded for it (the outcome only, never the
+  code or the device).
+
 - HashiNet's own books. On the platform, Reports › Financial shows HashiNet's admin and managers its own
   accounts, from its invoices, credit notes, payments and costs: what needs attention, profit or loss by
   month, the profit and loss against the month before, what each business was billed, paid and owes, and

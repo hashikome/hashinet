@@ -10,7 +10,7 @@ import { PHASE_TITLES } from "../src/network/provisioning/setup.js";
 import { SETUP_VERSION, type StoredSetup } from "../src/network/routers/router-journey.js";
 import { DEFAULT_PACKAGES } from "../src/platform/bootstrap/bootstrap.js";
 import { beginOnboarding, packageKey } from "../src/platform/onboarding/begin.js";
-import { bookEachSale, seedHistory } from "./seed-history.js";
+import { bookEachSale, seedHistory, seedReliability } from "./seed-history.js";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("The seed is for local development only.");
@@ -503,6 +503,20 @@ await seedHistory(
   neema.id,
   neema.venues.map((v) => v.id),
 );
+// Its routers' reliability: the lodge's, the café's, then the hostel's, the least reliable.
+{
+  const order = ["Mama Neema Lodge", "Kijiwe Café", "Rock City Hostel"];
+  const routers = await db.router.findMany({
+    where: { venueId: { in: neema.venues.map((v) => v.id) } },
+    select: { id: true, venue: { select: { name: true } } },
+  });
+  await seedReliability(
+    db,
+    routers
+      .map((r) => ({ id: r.id, name: r.venue.name, since: servingSince }))
+      .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)),
+  );
+}
 // Its history in the books: the lodge's sales are Daudi's, the café's Musa's, Rock City's Grace's.
 {
   const rock = neema.venues.find((v) => v.name === "Rock City Hostel");

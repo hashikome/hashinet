@@ -59,6 +59,10 @@ export function navOf(me: Me, venues: VenueRecord[]): NavEntry[] {
           : []),
         ...(sales ? [{ href: "/reports/sales", label: platform ? "Sales" : "Takings" }] : []),
         { href: "/reports/usage", label: "Usage" },
+        // Whether HashiNet works: HashiNet's whole team (prototype `reliability`).
+        ...(can("analytics.reliability.read")
+          ? [{ href: "/reports/reliability", label: "Reliability" }]
+          : []),
       ]
     : [];
   // The Audit log stands alone at the end of every menu that has it, never inside a section.

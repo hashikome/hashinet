@@ -1,6 +1,7 @@
 import type {
   PaymentsReceived,
   PlatformSalesReport,
+  ReliabilityReport,
   SalesReport,
   TodaySummary,
   UsageReport,
@@ -12,6 +13,7 @@ import type { Principal } from "../core/access/principal.js";
 import { parseInput } from "../core/http/validation.js";
 import { AnalyticsService, receivedQuery, todayQuery } from "./analytics.service.js";
 import { periodQuery } from "./period.js";
+import { ReliabilityReports } from "./reliability.js";
 import { AnalyticsReports } from "./reports.js";
 
 /** Usage over the caller's venues; a business's own day; revenue reports for HashiNet's staff. */
@@ -20,6 +22,7 @@ export class AnalyticsController {
   constructor(
     private readonly analytics: AnalyticsService,
     private readonly reports: AnalyticsReports,
+    private readonly reliabilityReports: ReliabilityReports,
   ) {}
 
   /** Each venue's takings, today and over 7 days: Venues and a venue's page (owners and managers). */
@@ -41,6 +44,16 @@ export class AnalyticsController {
   @Can("analytics.platform.read")
   platformSales(@Query() query: unknown): Promise<PlatformSalesReport> {
     return this.reports.platformSales(parseInput(periodQuery, query));
+  }
+
+  /** Whether HashiNet works (prototype `reliability`): routers, setups and portal sign-ins. */
+  @Get("reliability")
+  @Can("analytics.reliability.read")
+  reliability(
+    @CurrentPrincipal() staff: Principal,
+    @Query() query: unknown,
+  ): Promise<ReliabilityReport> {
+    return this.reliabilityReports.reliability(staff, parseInput(periodQuery, query));
   }
 
   /** How the WiFi was used over a period (prototype `usage`), over the reader's venues. */

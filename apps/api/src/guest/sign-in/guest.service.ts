@@ -20,7 +20,7 @@ import { apiError } from "../../core/http/error-envelope.js";
 import { countFailure, isLimited } from "../../core/http/rate-limit.js";
 import { enrichWideEvent } from "../../core/observability/wide-event.js";
 import { bytes } from "../../core/records/records.js";
-import type { Prisma, Router, Voucher } from "../../generated/prisma/client.js";
+import type { Prisma, Router, SignInOutcome, Voucher } from "../../generated/prisma/client.js";
 import { ROUTER_REACH } from "../../network/mikrotik/router-credentials.js";
 import { RouterSync } from "../../network/monitor/router-sync.js";
 import { bytesUsed } from "../../network/radius/access-decision.js";
@@ -31,6 +31,7 @@ import { BrandService } from "../brand/brand.service.js";
 import { Logos } from "../brand/logos.js";
 import { guestContext } from "./guest-context.js";
 import type { contextInput, redeemInput, sessionInput } from "./guest-input.js";
+import { signInOutcomeOf } from "./sign-in-outcome.js";
 import {
   afterVoucherWrongPin,
   afterWrongPin,
@@ -149,6 +150,27 @@ export class GuestService {
     const router = await this.routerOf(input.router);
     enrichWideEvent({ "router.id": router.id, "venue.id": router.venueId });
 
+    // Every code typed at a known router counts for Reliability, once, by how it ended.
+    try {
+      const result = await this.signIn(router, input, limits);
+      await this.countSignIn(router.id, "worked");
+      return result;
+    } catch (err) {
+      const outcome = signInOutcomeOf(err);
+      if (outcome !== null) await this.countSignIn(router.id, outcome);
+      throw err;
+    }
+  }
+
+  private async countSignIn(routerId: string, outcome: SignInOutcome): Promise<void> {
+    await this.db.portalSignIn.create({ data: { routerId, outcome } });
+  }
+
+  private async signIn(
+    router: Router,
+    input: z.infer<typeof redeemInput>,
+    limits: { key: string }[],
+  ): Promise<RedeemResult> {
     await this.refuseBlocked(input.mac, router.venueId);
     // Nothing would load: starting the voucher's time now would only lose the guest's time.
     if (!router.internetOk) {

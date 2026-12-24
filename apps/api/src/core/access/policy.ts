@@ -112,6 +112,8 @@ const POLICY = {
   // Billing are; its operators support businesses and need no money figures. A business reads its
   // own sales from scoped routes.
   "analytics.platform.read": PLATFORM_STAFF,
+  // Whether HashiNet works, for its whole team, operators included (prototype `reliability`).
+  "analytics.reliability.read": PLATFORM_ALL,
   // The captive portal (ADR-0009): what new businesses start with and the themes are the
   // platform's (ADR-0011, 3); what a business's new venues start with is changed by whoever reaches
   // the whole business; a venue's own by its owner and managers.

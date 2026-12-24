@@ -622,8 +622,21 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     A bucket the period cuts short, today or this hour is not `complete`; the chart draws the line
     into it dashed, with "So far: part of a week" under it. `daily_usage_stats` and
     `session_usage_samples`, which nothing wrote or read, are dropped (migration
-    `20261128400000_drop_unused_usage_tables`). Open: Reliability (the prototype's are sample
-    figures).
+    `20261128400000_drop_unused_usage_tables`). Reliability followed (below).
+  - [x] (2026-12-24) Reliability (prototype `reliability`; on `reliability`): `GET
+    /api/analytics/reliability` (`analytics/reliability.ts`, `analytics.reliability.read`, HashiNet's whole
+    team, operators included, as Usage is) and Reports › Reliability. A router counts from its setup
+    (`provisioned_at`), or the period's start if later, to the period's end or now; its outages
+    (`router_outages`, offline or without internet, overlaps counted once) are its down time, and its
+    uptime is rounded down, so only a router never down reads 100%; Uptime is the routers' average. A drop
+    is an outage that began in the period. Each finished setup records whether it worked
+    (`router_setup_runs`), and Failed setups counts those that stopped. Each code typed at a known router's
+    portal records how it ended (`portal_sign_ins`: worked, wrong code, wrong PIN, expired or used up, the
+    router not answering, or other), never the code, the device or its address; a request for the switch
+    PIN is a step and counts nowhere, a payment's own sign-in is no code typed. Sign-ins say from when they
+    are counted. Tests: `reliability.integration.test.ts`, the guest test's sign-in records,
+    `sign-in-outcome.test.ts`; the seed invents a history of each. Checked at 390, 768 and 1440, light
+    and dark, against the prototype's screen.
   - [ ] (g) Each role's screens reviewed at 390px first; finish-work; release; acceptance.
 - [ ] Slice 6: online (held until the providers' credentials exist).
 - [ ] Slice 7: one voucher, devices online at once, through RADIUS (ADR-0015), with its switch PIN.

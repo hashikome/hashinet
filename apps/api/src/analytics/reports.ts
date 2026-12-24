@@ -2,48 +2,23 @@ import type {
   AnalyticsPeriod,
   PlatformSalesReport,
   SalesReport,
-  Series,
   UsageReport,
 } from "@hashinet/types";
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable } from "@nestjs/common";
 import type { Principal } from "../core/access/principal.js";
 import { businessSells } from "../core/access/service-pause.js";
-import { venueScope } from "../core/access/venue-scope.js";
 import { PrismaService } from "../core/database/prisma.service.js";
 import { apiError } from "../core/http/error-envelope.js";
-import { addDays, BUSINESS_TIME_ZONE, businessNow } from "../core/time/business-day.js";
+import { BUSINESS_TIME_ZONE, businessNow } from "../core/time/business-day.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { sellingOf } from "../network/routers/router-journey.js";
 import { businessFeeTerms } from "../platform/billing/billing-settings.js";
 import { feeOnSales } from "../platform/billing/fee.js";
 import { DEVICE, onlineHours, PEAK_HOURS } from "./online-hours.js";
 import { instantsOf, type PeriodQuery, periodOf } from "./period.js";
+import { venuesInView } from "./report-venues.js";
 import { centsOf, money, REVENUE_EVENTS, shareOf, venueFilter } from "./revenue-events.js";
-
-/** `occurred_at`-style column as a bucket key: the business day, or day and hour. */
-const keySql = (column: Prisma.Sql, period: AnalyticsPeriod) =>
-  Prisma.sql`to_char(${column} AT TIME ZONE ${BUSINESS_TIME_ZONE}, ${
-    period.show === "hour" ? 'YYYY-MM-DD"T"HH24' : "YYYY-MM-DD"
-  })`;
-
-/**
- * A chart's values from keyed amounts: a figure for every past bucket, null after today. Each
- * bucket's keys (its hour, or each of its days) are mapped once.
- */
-function seriesOf(period: AnalyticsPeriod, rows: { key: string; value: number }[]): Series {
-  const out: Series = period.buckets.map((b) => (b.past ? 0 : null));
-  const index = new Map<string, number>();
-  period.buckets.forEach((b, i) => {
-    if (b.start.length > 10) index.set(b.start, i);
-    else for (let d = b.start; d <= b.last; d = addDays(d, 1)) index.set(d, i);
-  });
-  for (const r of rows) {
-    const i = index.get(r.key);
-    const at = i === undefined ? null : out[i];
-    if (i !== undefined && at !== null && at !== undefined) out[i] = at + r.value;
-  }
-  return out;
-}
+import { keySql, seriesOf } from "./series.js";
 
 /**
  * The reports (prototype `usage`, `businessSales`, `platformAnalytics`), computed from
@@ -59,7 +34,7 @@ export class AnalyticsReports {
       throw new ForbiddenException(apiError("FORBIDDEN", "These figures are a business's own."));
     }
     const period = periodOf(query, businessNow(now));
-    const venues = await this.venues(staff, query.venueId, query.businessId);
+    const venues = await venuesInView(this.db, staff, query.venueId, query.businessId);
     const rows = await this.events(
       period,
       venues.map((v) => v.id),
@@ -251,7 +226,7 @@ export class AnalyticsReports {
   async usage(staff: Principal, query: PeriodQuery, now = new Date()): Promise<UsageReport> {
     const period = periodOf(query, businessNow(now));
     const platform = staff.scope === "platform";
-    const venues = await this.venues(staff, query.venueId, query.businessId);
+    const venues = await venuesInView(this.db, staff, query.venueId, query.businessId);
     const ids = venues.map((v) => v.id);
     // Every venue only for the platform unnarrowed; a venue, or the business its picker names, by id.
     const inScope = venueFilter(
@@ -377,30 +352,5 @@ export class AnalyticsReports {
       WHERE e.occurred_at >= ${from} AND e.occurred_at < ${to}
         AND ${venueFilter(Prisma.sql`e.venue_id`, venueIds)}
       GROUP BY 1, 2, 3, 4, 5`;
-  }
-
-  /** The reader's venues, or the one asked for, which must be one of them. */
-  private async venues(
-    staff: Principal,
-    venueId: string | null,
-    businessId: string | null,
-  ): Promise<{ id: string; name: string; business: string }[]> {
-    const rows = await this.db.venue.findMany({
-      // The reader's scope is its own condition, never merged with what was asked: a business reader
-      // naming another business finds nothing. Only HashiNet's team narrows by business.
-      where: {
-        AND: [
-          venueScope(staff),
-          venueId === null ? {} : { id: venueId },
-          businessId === null || staff.scope !== "platform" ? {} : { businessId },
-        ],
-      },
-      select: { id: true, name: true, business: { select: { name: true } } },
-      orderBy: { name: "asc" },
-    });
-    if (venueId !== null && rows.length === 0) {
-      throw new NotFoundException(apiError("NOT_FOUND", "There is no such venue."));
-    }
-    return rows.map((v) => ({ id: v.id, name: v.name, business: v.business.name }));
   }
 }

@@ -153,6 +153,25 @@ describe("the guest portal", () => {
     expect(signedIn).toEqual({ user: "482716936518", ip: "10.5.50.20", mac: MAC });
   });
 
+  test("each code typed counts once for Reliability, by how it ended, and never holds the code", async () => {
+    const { router } = await setting();
+    await redeem(router.id, { code: "WRONG" });
+    const sync = api.app.get(RouterSync);
+    sync.signInDevice = async () => false;
+    await redeem(router.id);
+    sync.signInDevice = async () => true;
+    await redeem(router.id);
+    const rows = await t.db.portalSignIn.findMany({ orderBy: { at: "asc" } });
+    expect(rows.map((r) => [r.routerId, r.outcome])).toEqual([
+      [router.id, "wrong_code"],
+      [router.id, "router_no_answer"],
+      [router.id, "worked"],
+    ]);
+    // A code typed at a router HashiNet doesn't know counts nowhere.
+    await redeem("00000000-0000-7000-8000-000000000000");
+    expect(await t.db.portalSignIn.count()).toBe(3);
+  });
+
   test("redeeming starts the voucher only once the router confirms it", async () => {
     const { router, voucher } = await setting();
     routerConfirms(false);

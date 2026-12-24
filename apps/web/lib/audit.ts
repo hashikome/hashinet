@@ -233,6 +233,7 @@ const TRIED: Record<string, string> = {
   "customer.read": "see the customers",
   "analytics.read": "open analytics",
   "analytics.platform.read": "open the platform's analytics",
+  "analytics.reliability.read": "open Reliability",
   "portal.defaults.read": "see the default portal",
   "portal.defaults.update": "change the default portal",
   "portal.business.update": "change the portal",

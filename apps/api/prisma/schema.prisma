@@ -654,6 +654,8 @@ model Router {
   payments   Payment[]
   outages    RouterOutage[]
   admissions RadiusAdmission[]
+  setups     RouterSetupRun[]
+  signIns    PortalSignIn[]
 
   @@index([venueId])
   @@index([status])
@@ -1449,6 +1451,49 @@ model RouterOutage {
 }
 
 /// What a business owes HashiNet (ADR-0013): a month's fees, or a venue's onboarding.
+/// Each finished setup of a router, whether it worked: what Reliability counts as failed setups.
+/// The router keeps its last setup's detail (`last_setup`); this keeps only the outcome.
+model RouterSetupRun {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  routerId   String   @map("router_id") @db.Uuid
+  ok         Boolean
+  finishedAt DateTime @default(now()) @map("finished_at") @db.Timestamptz(3)
+
+  router Router @relation(fields: [routerId], references: [id], onDelete: Cascade)
+
+  @@index([finishedAt])
+  @@index([routerId, finishedAt])
+  @@map("router_setup_runs")
+}
+
+/// How a code typed at the portal ended. `other` is any other refusal (no internet, the phone not
+/// on the WiFi, a blocked device or voucher, a refunded voucher, every place taken).
+enum SignInOutcome {
+  worked
+  wrong_code
+  wrong_pin
+  expired
+  router_no_answer
+  other
+
+  @@map("sign_in_outcome")
+}
+
+/// A code typed at a router's portal and how it ended: what Reliability's sign-ins read. Never the
+/// code, the device or its address: a mistyped code can be one digit from a real one.
+model PortalSignIn {
+  id       String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  routerId String        @map("router_id") @db.Uuid
+  outcome  SignInOutcome
+  at       DateTime      @default(now()) @db.Timestamptz(3)
+
+  router Router @relation(fields: [routerId], references: [id], onDelete: Cascade)
+
+  @@index([at])
+  @@index([routerId, at])
+  @@map("portal_sign_ins")
+}
+
 enum InvoiceKind {
   monthly_fees
   onboarding
