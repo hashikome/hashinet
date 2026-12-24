@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { PrismaService } from "../../../src/core/database/prisma.service.js";
 import { RouterSync } from "../../../src/network/monitor/router-sync.js";
 import { useApi } from "../api.js";
 import { useTestDatabase } from "../harness.js";
@@ -161,15 +162,39 @@ describe("the guest portal", () => {
     await redeem(router.id);
     sync.signInDevice = async () => true;
     await redeem(router.id);
-    const rows = await t.db.portalSignIn.findMany({ orderBy: { at: "asc" } });
-    expect(rows.map((r) => [r.routerId, r.outcome])).toEqual([
-      [router.id, "wrong_code"],
-      [router.id, "router_no_answer"],
-      [router.id, "worked"],
-    ]);
+    const counts = async () =>
+      Object.fromEntries(
+        (await t.db.portalSignIn.findMany()).map((r) => [`${r.routerId}:${r.outcome}`, r.count]),
+      );
+    expect(await counts()).toEqual({
+      [`${router.id}:wrong_code`]: 1,
+      [`${router.id}:router_no_answer`]: 1,
+      [`${router.id}:worked`]: 1,
+    });
+    // The same outcome again adds to its hour's count, not a row.
+    await redeem(router.id, { code: "WRONG" });
+    expect((await counts())[`${router.id}:wrong_code`]).toBe(2);
+    expect(await t.db.portalSignIn.count()).toBe(3);
     // A code typed at a router HashiNet doesn't know counts nowhere.
     await redeem("00000000-0000-7000-8000-000000000000");
     expect(await t.db.portalSignIn.count()).toBe(3);
+  });
+
+  test("a count that fails never changes the guest's answer", async () => {
+    const { router } = await setting();
+    const db = api.app.get(PrismaService);
+    const real = db.portalSignIn;
+    Object.defineProperty(db, "portalSignIn", {
+      configurable: true,
+      value: { upsert: () => Promise.reject(new Error("the count failed")) },
+    });
+    try {
+      expect((await redeem(router.id, { code: "WRONG" })).body.code).toBe("INVALID_VOUCHER");
+      const worked = await redeem(router.id);
+      expect(worked.status).toBe(200);
+    } finally {
+      Object.defineProperty(db, "portalSignIn", { configurable: true, value: real });
+    }
   });
 
   test("redeeming starts the voucher only once the router confirms it", async () => {

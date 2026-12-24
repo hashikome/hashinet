@@ -486,6 +486,7 @@ async function servingVenue(venueId: string, name: string, since: Date) {
       status: "online",
       internetOk: true,
       provisionedAt: since,
+      setUpAt: since,
       lastSetup: setup as object,
       lastSetupAt: since,
       lastSeenAt: new Date(),

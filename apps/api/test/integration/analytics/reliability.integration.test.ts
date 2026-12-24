@@ -32,9 +32,17 @@ async function october() {
     t.db.venue.create({ data: { businessId, name, region: "Dar es Salaam", area: "Dar" } });
   const home = await venue("Home");
   const other = await venue("Other");
-  const router = (venueId: string, ip: string, provisionedAt: Date | null) =>
+  // Each set up as given; its last setup passed today, as a release's setup again leaves it.
+  const router = (venueId: string, ip: string, setUpAt: Date | null) =>
     t.db.router.create({
-      data: { venueId, name: "Counter", ipAddress: ip, provisionedAt, status: "online" },
+      data: {
+        venueId,
+        name: "Counter",
+        ipAddress: ip,
+        setUpAt,
+        provisionedAt: setUpAt === null ? null : new Date(),
+        status: "online",
+      },
     });
   const a = await router(home.id, "192.0.2.1", at("2026-09-01T00:00:00Z"));
   const b = await router(other.id, "192.0.2.2", at("2026-10-16T21:00:00Z"));
@@ -64,12 +72,12 @@ async function october() {
     outcome: "worked" | "wrong_code" | "router_no_answer",
     when: string,
     routerId = a.id,
-  ) => t.db.portalSignIn.create({ data: { routerId, outcome, at: at(when) } });
+  ) => t.db.portalSignIn.create({ data: { routerId, outcome, hour: at(when), count: 1 } });
   await signIn("worked", "2026-09-15T10:00:00Z");
   for (const h of ["10", "11", "12"]) await signIn("worked", `2026-10-07T${h}:00:00Z`);
   await signIn("wrong_code", "2026-10-07T13:00:00Z");
   await signIn("router_no_answer", "2026-10-08T13:00:00Z");
-  return { home, other };
+  return { home, other, a };
 }
 
 describe("Reports › Reliability", () => {
@@ -123,6 +131,29 @@ describe("Reports › Reliability", () => {
     ).body as ReliabilityReport;
     expect(august.empty).toBe(true);
     expect(august.uptimePercent).toBeNull();
+  });
+
+  test("a router set up after the period, with an outage across its setup, has no time in it", async () => {
+    const { home } = await october();
+    const late = await t.db.router.create({
+      data: {
+        venueId: home.id,
+        name: "Terrace",
+        ipAddress: "192.0.2.9",
+        setUpAt: at("2026-11-10T00:00:00Z"),
+        provisionedAt: at("2026-11-10T00:00:00Z"),
+        status: "online",
+      },
+    });
+    await t.db.routerOutage.create({
+      data: { routerId: late.id, kind: "no_internet", startedAt: at("2026-10-30T00:00:00Z") },
+    });
+    const c = await staff("admin");
+    const reply = await c.request("GET", `/api/analytics/reliability?${OCTOBER}`);
+    expect(reply.status).toBe(200);
+    const r = reply.body as ReliabilityReport;
+    expect(r.uptimePercent).toBe(98.9);
+    expect(r.venues.find((v) => v.name === "Home")?.uptimePercent).toBe(97.9);
   });
 
   test("it is HashiNet's whole team's, operators included, and never a business's", async () => {

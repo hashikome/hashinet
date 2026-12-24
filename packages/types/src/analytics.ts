@@ -254,7 +254,7 @@ export type SignInFailure = "wrong_code" | "wrong_pin" | "expired" | "router_no_
 
 /**
  * `GET /api/analytics/reliability` (HashiNet's team): whether HashiNet works, over the routers set up
- * in the venues in view. A router's time counts from its setup to now; an outage is down time.
+ * in the venues in view. A router's time counts from its first setup to now; an outage is down time.
  */
 export interface ReliabilityReport {
   period: AnalyticsPeriod;

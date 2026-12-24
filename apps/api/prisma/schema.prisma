@@ -612,6 +612,9 @@ model Router {
   networkRange              String?      @map("network_range") @db.VarChar(64)
   provisioningCommand       String?      @map("provisioning_command")
   provisionedAt             DateTime?    @map("provisioned_at") @db.Timestamptz(3)
+  /// When a setup first passed, never moved after (`provisioned_at` is the last one): where its
+  /// time counts from for Reliability.
+  setUpAt                   DateTime?    @map("set_up_at") @db.Timestamptz(3)
   /// The router's address inside the management tunnel (ADR-0006), and so its management
   /// target. Null for a router the API reaches on its LAN.
   tunnelAddress             String?      @unique @map("tunnel_address") @db.VarChar(45)
@@ -1479,18 +1482,20 @@ enum SignInOutcome {
   @@map("sign_in_outcome")
 }
 
-/// A code typed at a router's portal and how it ended: what Reliability's sign-ins read. Never the
-/// code, the device or its address: a mistyped code can be one digit from a real one.
+/// How the codes typed at a router's portal ended, counted per hour: what Reliability's sign-ins
+/// read. Counts only, so the public route grows it by at most one row per router, hour and outcome;
+/// never the code, the device or its address: a mistyped code can be one digit from a real one.
 model PortalSignIn {
-  id       String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   routerId String        @map("router_id") @db.Uuid
+  /// The hour it was typed in, as a UTC instant on the hour (Dar es Salaam is a whole hour off).
+  hour     DateTime      @db.Timestamptz(3)
   outcome  SignInOutcome
-  at       DateTime      @default(now()) @db.Timestamptz(3)
+  count    Int
 
   router Router @relation(fields: [routerId], references: [id], onDelete: Cascade)
 
-  @@index([at])
-  @@index([routerId, at])
+  @@id([routerId, hour, outcome])
+  @@index([hour])
   @@map("portal_sign_ins")
 }
 

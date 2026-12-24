@@ -22,11 +22,11 @@ const percent = (part: number, whole: number) =>
 
 /**
  * Reliability (prototype `reliability`), for HashiNet's team: whether HashiNet works, from what the
- * routers and the portal recorded. A router counts from its setup (`provisioned_at`), or the
- * period's start if later, to the period's end or now; its outages (`router_outages`, offline or
+ * routers and the portal recorded. A router counts from its first setup (`set_up_at`, which later
+ * setups never move), or the period's start if later, to the period's end or now; its outages (`router_outages`, offline or
  * without internet, overlaps counted once) are its down time. A drop is an outage that began in
  * the period; a failed setup is a setup run that stopped (`router_setup_runs`); a sign-in is a code
- * typed at the portal (`portal_sign_ins`).
+ * typed at the portal (`portal_sign_ins`, counted per hour).
  */
 @Injectable()
 export class ReliabilityReports {
@@ -57,8 +57,10 @@ export class ReliabilityReports {
       >`
         WITH w AS (
           SELECT r.id, r.venue_id, r.status = 'online' AND r.internet_ok AS serving,
-                 greatest(r.provisioned_at, ${from}::timestamptz) AS a, ${end}::timestamptz AS b
-          FROM routers r WHERE r.provisioned_at IS NOT NULL AND ${inView}),
+                 greatest(r.set_up_at, ${from}::timestamptz) AS a, ${end}::timestamptz AS b
+          FROM routers r WHERE r.set_up_at IS NOT NULL AND ${inView}
+          -- A router set up after the period has no time in it, and no range is built for it.
+            AND r.set_up_at < ${end}),
         o AS (
           SELECT w.id,
                  range_agg(tstzrange(greatest(x.started_at, w.a),
@@ -68,7 +70,7 @@ export class ReliabilityReports {
            AND x.started_at < w.b AND COALESCE(x.ended_at, ${now}) > w.a
           GROUP BY w.id)
         SELECT w.id, w.venue_id, w.serving,
-               GREATEST(extract(epoch FROM w.b - w.a), 0)::float8 AS span,
+               extract(epoch FROM w.b - w.a)::float8 AS span,
                COALESCE((SELECT sum(extract(epoch FROM upper(d) - lower(d))) FROM unnest(o.down) d), 0)::float8 AS down,
                extract(epoch FROM o.longest)::float8 AS longest
         FROM w LEFT JOIN o ON o.id = w.id`,
@@ -86,20 +88,22 @@ export class ReliabilityReports {
         WHERE NOT s.ok AND s.finished_at >= ${from} AND s.finished_at < ${to} AND ${inView}
         GROUP BY s.router_id, r.venue_id`,
       this.db.$queryRaw<{ venue_id: string; outcome: "worked" | SignInFailure; n: number }[]>`
-        SELECT r.venue_id, p.outcome::text AS outcome, count(*)::int AS n
+        SELECT r.venue_id, p.outcome::text AS outcome, sum(p.count)::int AS n
         FROM portal_sign_ins p JOIN routers r ON r.id = p.router_id
-        WHERE p.at >= ${from} AND p.at < ${to} AND ${inView}
+        WHERE p.hour >= ${from} AND p.hour < ${to} AND ${inView}
         GROUP BY 1, 2`,
       this.db.$queryRaw<{ day: string | null }[]>`
-        SELECT to_char(min(at) AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS day
+        SELECT to_char(min(hour) AT TIME ZONE ${BUSINESS_TIME_ZONE}, 'YYYY-MM-DD') AS day
         FROM portal_sign_ins`,
     ]);
 
     const timed = routers.filter((r) => r.span > 0);
-    // Rounded down, so only a router never down in the period reads 100%.
+    // Rounded down, so only a router never down in the period reads 100%; the tiny margin keeps an
+    // exact tenth (93.0%) from reading a tenth low through floating point.
     const uptimeOf = (rs: typeof timed) =>
       rs.length
-        ? Math.floor((rs.reduce((t, r) => t + 1 - r.down / r.span, 0) / rs.length) * 1000) / 10
+        ? Math.floor((rs.reduce((t, r) => t + 1 - r.down / r.span, 0) / rs.length) * 1000 + 1e-6) /
+          10
         : null;
     const dropsAt = new Map<string, number>();
     for (const d of drops) dropsAt.set(d.venue_id, (dropsAt.get(d.venue_id) ?? 0) + d.n);

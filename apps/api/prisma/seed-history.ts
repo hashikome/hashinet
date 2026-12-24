@@ -248,19 +248,20 @@ export async function seedReliability(
       }),
     });
   }
+  // Counted per hour, as the portal counts them.
   await db.$executeRaw`
-    INSERT INTO portal_sign_ins (router_id, outcome, at)
-    SELECT r.id, 'worked', w.started_at FROM wifi_sessions w JOIN routers r ON r.venue_id = w.venue_id
-    WHERE r.id IN (${Prisma.join(ids)})`;
-  // Refusals before every 25th session: mistyped codes most, then PINs, expired vouchers, routers.
-  await db.$executeRaw`
-    INSERT INTO portal_sign_ins (router_id, outcome, at)
-    SELECT router_id,
-           (CASE WHEN n % 14 < 8 THEN 'wrong_code' WHEN n % 14 < 11 THEN 'wrong_pin'
-                 WHEN n % 14 < 13 THEN 'expired' ELSE 'router_no_answer' END)::sign_in_outcome,
-           started_at - interval '1 minute'
-    FROM (SELECT r.id AS router_id, w.started_at, row_number() OVER (ORDER BY w.started_at) AS n
-          FROM wifi_sessions w JOIN routers r ON r.venue_id = w.venue_id
-          WHERE r.id IN (${Prisma.join(ids)})) s
-    WHERE n % 25 = 0`;
+    WITH typed AS (
+      SELECT r.id AS router_id, w.started_at AS at, 'worked'::sign_in_outcome AS outcome
+      FROM wifi_sessions w JOIN routers r ON r.venue_id = w.venue_id
+      WHERE r.id IN (${Prisma.join(ids)})
+      UNION ALL
+      SELECT router_id, started_at - interval '1 minute',
+             (CASE WHEN n % 14 < 8 THEN 'wrong_code' WHEN n % 14 < 11 THEN 'wrong_pin'
+                   WHEN n % 14 < 13 THEN 'expired' ELSE 'router_no_answer' END)::sign_in_outcome
+      FROM (SELECT r.id AS router_id, w.started_at, row_number() OVER (ORDER BY w.started_at) AS n
+            FROM wifi_sessions w JOIN routers r ON r.venue_id = w.venue_id
+            WHERE r.id IN (${Prisma.join(ids)})) s
+      WHERE n % 25 = 0)
+    INSERT INTO portal_sign_ins (router_id, hour, outcome, count)
+    SELECT router_id, date_trunc('hour', at), outcome, count(*)::int FROM typed GROUP BY 1, 2, 3`;
 }

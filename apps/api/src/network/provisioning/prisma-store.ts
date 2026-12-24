@@ -47,6 +47,13 @@ export class PrismaRouterStore implements RouterStore {
         lastProvisionReport: toJsonValue(report),
       },
     });
+    // Its first setup, which a later one never moves: where Reliability counts its time from.
+    if (ok) {
+      await this.db.router.updateMany({
+        where: { id: router.id, setUpAt: null },
+        data: { setUpAt: new Date() },
+      });
+    }
   }
 
   /**

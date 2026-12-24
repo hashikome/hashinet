@@ -18,6 +18,7 @@ import { APP_CONFIG } from "../../core/config/config.module.js";
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { countFailure, isLimited } from "../../core/http/rate-limit.js";
+import { captureFailure } from "../../core/observability/telemetry.js";
 import { enrichWideEvent } from "../../core/observability/wide-event.js";
 import { bytes } from "../../core/records/records.js";
 import type { Prisma, Router, SignInOutcome, Voucher } from "../../generated/prisma/client.js";
@@ -150,20 +151,29 @@ export class GuestService {
     const router = await this.routerOf(input.router);
     enrichWideEvent({ "router.id": router.id, "venue.id": router.venueId });
 
-    // Every code typed at a known router counts for Reliability, once, by how it ended.
+    // Every code typed at a known router counts for Reliability, once, by how it ended. Counting
+    // never changes the guest's answer: a failed count is reported and the answer stands.
+    let result: RedeemResult;
     try {
-      const result = await this.signIn(router, input, limits);
-      await this.countSignIn(router.id, "worked");
-      return result;
+      result = await this.signIn(router, input, limits);
     } catch (err) {
       const outcome = signInOutcomeOf(err);
       if (outcome !== null) await this.countSignIn(router.id, outcome);
       throw err;
     }
+    await this.countSignIn(router.id, "worked");
+    return result;
   }
 
   private async countSignIn(routerId: string, outcome: SignInOutcome): Promise<void> {
-    await this.db.portalSignIn.create({ data: { routerId, outcome } });
+    const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+    await this.db.portalSignIn
+      .upsert({
+        where: { routerId_hour_outcome: { routerId, hour, outcome } },
+        create: { routerId, hour, outcome, count: 1 },
+        update: { count: { increment: 1 } },
+      })
+      .catch(captureFailure);
   }
 
   private async signIn(
