@@ -841,9 +841,9 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   - [ ] Released; accepted live.
 - [ ] The business's books (prototype AMENDMENTS of 8 December: Financial, Cash and loans, Bills to pay,
   money accounts, statement checks, the accountant's role). In the prototype, approved with the rest on 18
-  December 2026. Planned in [business-books](business-books.md) (23 December 2026): five slices, B1 the
-  accountant, the menus and Accounts to B5 Reports › Financial and closing months; Paul's answers there
-  (a venue manager keeps their venue's books, 23 December 2026).
+  December 2026. Built in six slices, B1 the accountant, the menus and Accounts
+  to B6 the questions after B5, all released by 23 December 2026 (891e479); designed in
+  [A business's books](../../design-docs/business-books.md). Waiting on Paul: the receipts bucket.
 
 - [ ] Buttons stop greying to block a form (Paul, 17 December 2026, every product; workspace
   design-taste.md 8c6cc35; redesign-admin Decision Log). It runs across every slice already built, so it goes

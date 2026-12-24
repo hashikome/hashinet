@@ -18,7 +18,7 @@ const SWEEP_AFTER_MS = 24 * 60 * 60_000;
 export const receiptRoute = (expenseId: string) => `/api/cash/receipts/${expenseId}`;
 
 /**
- * Photos of receipts for costs paid from cash (business-books.md, B3). Each is stored under its
+ * Photos of receipts for costs paid from cash (business-books.md). Each is stored under its
  * business and the person who took it, so a cost can name only a photo its own payer took; the store
  * is private, and a photo is read only through the books' route, which checks who may see the cost.
  */

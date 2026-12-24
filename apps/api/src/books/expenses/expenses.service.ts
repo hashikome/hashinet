@@ -256,7 +256,7 @@ function bookedLines(rows: Row[], current: ExpenseLine, closed: Map<string, Date
 }
 
 /**
- * Finance › Expenses and the bills a business owes (business-books.md, B2). An expense is recorded with
+ * Finance › Expenses and the bills a business owes (business-books.md). An expense is recorded with
  * how it was paid; a bill is paid in parts from an account; a mistake is corrected by a new row or voided,
  * never edited. HashiNet's own invoices enter by themselves, derived from billing. A venue manager reaches
  * their venues' alone.

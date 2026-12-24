@@ -177,7 +177,7 @@ describe("who reads invoices", () => {
       .invoices;
     expect(mine).toBeDefined();
 
-    // Bills to pay: the owner's, the business manager's and the accountant's (business-books.md, B1);
+    // Bills to pay: the owner's, the business manager's and the accountant's (business-books.md);
     // a venue manager's are their venues' own bills, not HashiNet's invoices.
     for (const role of ["business_manager", "accountant"] as const) {
       await businessMember(t.db, { email: `${role}@example.com`, name: role, role });

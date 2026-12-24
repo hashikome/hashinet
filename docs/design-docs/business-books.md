@@ -5,6 +5,9 @@ Status: current.
 How a business keeps its books in HashiNet. Why they are records with every figure derived is
 [ADR-0021](../engineering-decisions/0021-the-books-are-records.md); who may do what is
 [ADR-0011](../engineering-decisions/0011-platform-and-business-scopes.md).
+Deleting a business deletes its books with it (ADR-0020): `platform/businesses/business-deletion.ts`
+names every table it clears and relies on no cascade, so a new books table is added there; HashiNet's
+invoices and payments stay.
 
 ## Who keeps them
 
@@ -291,3 +294,8 @@ HashiNet closes no months: an issued invoice is never changed, and a correction 
 when it is issued. What is owed and overdue now are Billing's Due now and Overdue now, from any month.
 Billing's Billed, a worklist, also carries one-off charges still unpaid from earlier months, and says how
 much of it they are. The API is `/api/platform/financial` (`apps/api/src/platform/financial/`).
+
+## Open
+
+- Receipt photos share the logos' private bucket, under `receipts/`. A bucket of their own, with its own
+  key, waits for Paul to create them.

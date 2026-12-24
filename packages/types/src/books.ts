@@ -1,4 +1,4 @@
-// A business's books (docs/exec-plans/active/business-books.md; workspace business-money.md).
+// A business's books (docs/design-docs/business-books.md; workspace business-money.md).
 
 /** What an account is: where its money sits. */
 export const MONEY_ACCOUNT_KINDS = [

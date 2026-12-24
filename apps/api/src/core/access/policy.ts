@@ -84,7 +84,7 @@ const POLICY = {
   "expense.record": BOOKS,
   // "I've paid" on one of HashiNet's invoices: whoever keeps the whole business's books tells HashiNet.
   "bill.claim": WHOLE_BOOKS,
-  // Cash in people's hands (business-books.md, B3). Whoever sells holds the cash they take, hands it
+  // Cash in people's hands (business-books.md). Whoever sells holds the cash they take, hands it
   // over and pays small costs from it with the receipt; whoever is handed it counts it. The cash page
   // shows a seller their own, a venue manager their venues' people, the whole business's keepers everyone.
   "cash.read": [...BUSINESS_MANAGERS, "venue_operator", "accountant"],
@@ -96,13 +96,13 @@ const POLICY = {
   "cash.approve": BUSINESS_MANAGERS,
   "cash.settle": ["owner"],
   "cash.limit": ["owner"],
-  // Cash and loans (business-books.md, B4): money added or taken out (own money, a loan, drawings, a
+  // Cash and loans (business-books.md): money added or taken out (own money, a loan, drawings, a
   // repayment) is the owner's; moving money between accounts and checking one against its statement
   // are the owner's and the accountant's.
   "money_account.move": ["owner"],
   "money_account.transfer": ["owner", "accountant"],
   "money_account.check": ["owner", "accountant"],
-  // Closing a month keeps its figures as they were (business-books.md, B5): the owner or the
+  // Closing a month keeps its figures as they were (business-books.md): the owner or the
   // accountant closes one; only the owner reopens it.
   "month.close": ["owner", "accountant"],
   "month.reopen": ["owner"],

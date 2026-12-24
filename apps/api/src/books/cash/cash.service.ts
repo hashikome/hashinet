@@ -92,7 +92,7 @@ const RECEIVERS = ["owner", "business_manager", "venue_manager"] as const;
 const NAME = { select: { user: { select: { name: true } } } } as const;
 
 /**
- * Cash in people's hands (business-books.md, B3; business-money.md §3). Cash stays with whoever took it
+ * Cash in people's hands (business-books.md; business-money.md §3). Cash stays with whoever took it
  * until it is handed over, counted by whoever receives it, or paid into an account; a small cost is paid
  * from it with its receipt, and above the business's limit waits for approval first. A short count stays
  * the giver's, until the owner recovers it or writes it off. Every figure is worked out from the records.

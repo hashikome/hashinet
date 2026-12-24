@@ -4,7 +4,7 @@ import { ExpensesModule } from "../expenses/expenses.module.js";
 import { MoneyController } from "./money.controller.js";
 import { MoneyService } from "./money.service.js";
 
-/** Cash and loans, and statement checks (business-books.md, B4). */
+/** Cash and loans, and statement checks (business-books.md). */
 @Module({
   imports: [IssuesModule, ExpensesModule],
   controllers: [MoneyController],

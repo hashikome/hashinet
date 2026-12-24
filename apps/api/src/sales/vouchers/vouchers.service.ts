@@ -154,7 +154,7 @@ export class VouchersService {
   }
 
   /**
-   * The business's account a refund leaves (decision 5, business-books.md): none for cash; by mobile
+   * The business's account a refund leaves (business-books.md): none for cash; by mobile
    * money, where its sale landed, or for a cash sale the account behind the way to be paid it went
    * back through, which whoever refunds names (they may not read the accounts themselves).
    */

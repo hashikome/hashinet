@@ -24,7 +24,7 @@ class CashJobs extends ScheduledJobs {
   }
 }
 
-/** Cash in people's hands (business-books.md, B3). */
+/** Cash in people's hands (business-books.md). */
 @Module({
   imports: [IssuesModule],
   controllers: [CashController],
