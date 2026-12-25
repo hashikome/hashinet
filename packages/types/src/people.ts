@@ -154,7 +154,14 @@ export interface TeamMember {
    * Cash handed to them and not counted yet, by whom: it goes back to its giver if they are removed
    * first, unless a manager counts it for them. Only for someone the reader may remove.
    */
-  uncounted: { from: string; amountTsh: number }[];
+  uncounted: UncountedCash[];
+}
+
+/** Cash handed to someone and not counted yet: who gave it, and how much. */
+export interface UncountedCash {
+  handoverId: string;
+  from: string;
+  amountTsh: number;
 }
 
 /** `DELETE /api/team/:id`: when the person's account is deleted, if this took their last role. */
@@ -186,9 +193,13 @@ export interface AccountSeat {
 /** A person's lifecycle (ADR-0020): every state but active is deleted on its day unless undone. */
 export type PersonState = "active" | "leaving" | "deactivated" | "removed";
 
-/** `GET /api/me/leave`: why Leave is refused now (the only owner, or the admin); null when it can go. */
+/**
+ * `GET /api/me/leave`: why Leave is refused now (the only owner, or the admin); null when it can go. With
+ * the cash handed to them and not counted yet, which goes back to its givers as they leave.
+ */
 export interface LeaveState {
   refused: string | null;
+  uncounted: UncountedCash[];
 }
 
 /** What a leaving person's one page shows. */

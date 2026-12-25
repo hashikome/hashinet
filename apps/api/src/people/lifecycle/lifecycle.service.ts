@@ -1,4 +1,4 @@
-import type { LeavingState } from "@hashinet/types";
+import type { LeaveState, LeavingState } from "@hashinet/types";
 import {
   ConflictException,
   ForbiddenException,
@@ -57,8 +57,32 @@ export class LifecycleService {
     private readonly issues: IssuesService,
   ) {}
 
+  /** What Leave says before it goes: why it can't, or the cash that would go back to its givers. */
+  async leaveState(principal: Principal): Promise<LeaveState> {
+    const [refused, uncounted] = await Promise.all([
+      this.leaveRefused(principal),
+      this.db.cashHandover.findMany({
+        where: { gotTsh: null, to: { userId: principal.userId } },
+        select: {
+          id: true,
+          amountTsh: true,
+          from: { select: { user: { select: { name: true } } } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+    return {
+      refused,
+      uncounted: uncounted.map((h) => ({
+        handoverId: h.id,
+        from: h.from.user.name,
+        amountTsh: h.amountTsh,
+      })),
+    };
+  }
+
   /** Why this person can't leave now, said when Leave is pressed (the prototype's refusal); null if they can. */
-  async leaveRefused(principal: Principal): Promise<string | null> {
+  private async leaveRefused(principal: Principal): Promise<string | null> {
     const sole = await soleHolder(this.db, principal.userId);
     return sole === null ? null : leaveRefusal(sole);
   }
@@ -100,8 +124,9 @@ export class LifecycleService {
       );
       // What they held goes back to the team, so nobody waits on someone who has left.
       await this.issues.releaseAllHeldByPerson(principal.userId, principal, tx);
-      // Cash handed to them and not counted stays theirs to count if they cancel; it goes back to its
-      // giver when the account is deleted (PeopleDeletion), unless a manager counts it for them first.
+      // Cash handed to them and not counted goes back to its giver now: nobody can count it for someone
+      // who has gone, and cancelling within the 30 days doesn't hand it to them again.
+      await this.returnHandovers(tx, principal.userId, principal);
       return this.endSessions(tx, principal.userId);
     });
     await this.endServiceSessions(visitor, ended);

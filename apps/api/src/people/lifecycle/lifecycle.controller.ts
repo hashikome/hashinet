@@ -29,7 +29,7 @@ export class LifecycleController {
   @Get("leave")
   @AccountRoute()
   async leaveState(@CurrentPrincipal() p: Principal): Promise<LeaveState> {
-    return { refused: await this.lifecycle.leaveRefused(p) };
+    return this.lifecycle.leaveState(p);
   }
 
   @Get("leaving")

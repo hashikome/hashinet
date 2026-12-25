@@ -1,12 +1,13 @@
 "use client";
 
-import type { LeaveState } from "@hashinet/types";
+import type { LeaveState, UncountedCash } from "@hashinet/types";
 import { useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Button, Panel, SettingRow, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { longDate } from "@/lib/dates";
+import { tsh } from "@/lib/money";
 import { useSession } from "@/lib/session";
 import { useAccountFlow } from "./use-account-flow";
 
@@ -54,8 +55,7 @@ export default function ProfilePage() {
           onClick={async () => {
             // The only owner, or the admin, hears why not when they press it (the prototype's refusal).
             try {
-              const { refused } = await api.get<LeaveState>("/api/me/leave");
-              setLeaving({ refused });
+              setLeaving(await api.get<LeaveState>("/api/me/leave"));
             } catch (e) {
               toast(messageOf(e));
             }
@@ -76,7 +76,7 @@ export default function ProfilePage() {
           </div>
         </Dialog>
       ) : leaving ? (
-        <Leave onClose={() => setLeaving(null)} />
+        <Leave uncounted={leaving.uncounted} onClose={() => setLeaving(null)} />
       ) : null}
     </>
   );
@@ -84,9 +84,10 @@ export default function ProfilePage() {
 
 /**
  * Leave HashiNet (ADR-0020, 1): its own dialog first, then Confirm it's you on top when the API asks.
- * Signed out at once, deleted on its day unless they sign in and cancel.
+ * Signed out at once, deleted on its day unless they sign in and cancel; cash handed to them and not
+ * counted goes back to its givers then.
  */
-function Leave({ onClose }: { onClose: () => void }) {
+function Leave({ uncounted, onClose }: { uncounted: UncountedCash[]; onClose: () => void }) {
   const { me } = useSession();
   const { guard, overlay } = useStepUp();
   const [error, setError] = useState("");
@@ -100,6 +101,12 @@ function Leave({ onClose }: { onClose: () => void }) {
           {longDate(me.deletesIfNow)}; until then, sign in to cancel. What you recorded keeps your
           name.
         </p>
+        {uncounted.map((h) => (
+          <p key={h.handoverId} className="callout">
+            {tsh(h.amountTsh)} handed to you by {h.from.split(" ")[0]} isn&apos;t counted yet: it
+            goes back to {h.from.split(" ")[0]} now, even if you cancel.
+          </p>
+        ))}
         {error ? (
           <p className="danger" role="alert">
             {error}

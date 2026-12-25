@@ -104,7 +104,11 @@ export class TeamService {
           venues: { select: { venueId: true } },
           handedTo: {
             where: { gotTsh: null },
-            select: { amountTsh: true, from: { select: { user: { select: { name: true } } } } },
+            select: {
+              id: true,
+              amountTsh: true,
+              from: { select: { user: { select: { name: true } } } },
+            },
             orderBy: { createdAt: "asc" },
           },
         },
@@ -128,7 +132,11 @@ export class TeamService {
           state: m.user.state,
           manageable,
           uncounted: manageable
-            ? m.handedTo.map((h) => ({ from: h.from.user.name, amountTsh: h.amountTsh }))
+            ? m.handedTo.map((h) => ({
+                handoverId: h.id,
+                from: h.from.user.name,
+                amountTsh: h.amountTsh,
+              }))
             : [],
         };
       }),

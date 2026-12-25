@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cash handed to someone and not counted goes back to its giver as soon as they leave HashiNet, even if
+  they cancel, and Leave lists it first; nobody can hand cash to someone who has left or been deactivated.
+  Deactivate says that uncounted cash goes back, without the amounts, which are the business's books.
 - Accepting an invitation and starting a business ask for the first name and the last name each on its
   own line, so longer names and double surnames aren't cut off.
 - Reports › Reliability for HashiNet's team: each router's uptime since it was set up, its drops and

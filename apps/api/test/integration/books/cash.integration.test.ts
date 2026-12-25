@@ -615,7 +615,7 @@ describe("cash in people's hands", () => {
     // Removing Joseph says what goes back first; then the second, still uncounted, goes back to Daudi.
     const team = (await owner.request("GET", "/api/team")).body as TeamList;
     expect(team.members.find((m) => m.membershipId === josephId)?.uncounted).toEqual([
-      { from: "Daudi Test", amountTsh: 5000 },
+      { handoverId: second?.id, from: "Daudi Test", amountTsh: 5000 },
     ]);
     expect((await owner.request("DELETE", `/api/team/${josephId}`)).status).toBe(200);
     const back = await cashOf(daudi);
@@ -636,5 +636,27 @@ describe("cash in people's hands", () => {
     expect(
       (await daudi.request("POST", `/api/cash/notices/returned/${second?.id}/dismiss`)).status,
     ).toBe(204);
+  });
+
+  test("nobody hands cash to someone who has left or been deactivated", async () => {
+    const { cafe, sell } = await setUp();
+    const daudi = await person("venue_manager", "daudi@example.com", [cafe]);
+    await person("venue_manager", "joseph@example.com", [cafe]);
+    await sell(daudi, cafe, 10);
+    const josephId = await idOf("joseph@example.com");
+    await t.db.user.update({
+      where: { email: "joseph@example.com" },
+      data: {
+        state: "leaving",
+        stateSince: new Date(),
+        deletesAt: new Date(Date.now() + 30 * 86_400_000),
+      },
+    });
+    const targets = (await cashOf(daudi)).targets;
+    expect(targets.map((x) => x.name)).not.toContain("Joseph Test");
+    expect(
+      (await daudi.request("POST", "/api/cash/handovers", { toId: josephId, amountTsh: 1000 }))
+        .status,
+    ).toBe(400);
   });
 });

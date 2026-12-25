@@ -212,7 +212,7 @@ export default function TeamPage() {
             away. What they did stays in the audit log.
           </p>
           {ask.person.uncounted.map((h) => (
-            <p key={`${h.from}-${h.amountTsh}`} className="callout">
+            <p key={h.handoverId} className="callout">
               {tsh(h.amountTsh)} handed to {ask.person.name.split(" ")[0]} isn't counted yet: it
               goes back to {h.from.split(" ")[0]} unless a manager counts it for{" "}
               {ask.person.name.split(" ")[0]} first, in Finance › Cash.

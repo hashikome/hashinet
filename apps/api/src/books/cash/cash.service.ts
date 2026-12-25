@@ -122,7 +122,7 @@ export class CashService {
           id: true,
           role: true,
           status: true,
-          user: { select: { name: true } },
+          user: { select: { name: true, state: true } },
           venues: { select: { venueId: true } },
         },
       }),
@@ -249,13 +249,14 @@ export class CashService {
   private async targets(
     staff: Principal,
     businessId: string,
-    members: { id: string; role: string; status: string; user: { name: string } }[],
+    members: { id: string; role: string; status: string; user: { name: string; state: string } }[],
   ): Promise<HandoverTarget[]> {
     const people: HandoverTarget[] = members
       .filter(
         (m) =>
           m.id !== staff.membershipId &&
           m.status === "active" &&
+          m.user.state === "active" &&
           (RECEIVERS as readonly string[]).includes(m.role),
       )
       .sort((a, b) => RECEIVERS.indexOf(a.role as never) - RECEIVERS.indexOf(b.role as never))
@@ -438,6 +439,8 @@ export class CashService {
             businessId,
             status: "active",
             role: { in: [...RECEIVERS] },
+            // Never someone who has left or been deactivated: their cash went back as they went.
+            user: { state: "active" },
           },
           select: { id: true },
         });
@@ -496,7 +499,7 @@ export class CashService {
   }
 
   /**
-   * A manager counts a handover in its receiver's place (the receiver is leaving, or away), and holds it
+   * A manager counts a handover in its receiver's place (the receiver is away), and holds it
    * since; never their own, given or received. A venue manager, for someone at their venues.
    */
   async countFor(staff: Principal, id: string, body: unknown): Promise<void> {

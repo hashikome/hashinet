@@ -157,12 +157,14 @@ approves their own. Whoever may approve a waiting cost may **Decline** it instea
 enters the books (a void before approval), its cash is free again, and the payer is told.
 
 Cash handed to someone who goes before counting it goes back to its giver (`books/cash/returns.ts`):
-counted at nothing and settled `returned`, at once on a removal or Deactivate, and on the day a person
-who left HashiNet is deleted (leaving can be cancelled for 30 days, so until then it is theirs to count).
-Before that, a manager who outranks the receiver and reaches all their venues may **count it for them**
-(`counted_by_id`): the cash is then theirs. The giver is told on Cash, and an operator on Today, until
+counted at nothing and settled `returned`, at once on a removal, a Deactivate or a person's Leave (a
+Leave cancelled within its 30 days doesn't hand it to them again; Leave lists what goes back). Nobody
+hands cash to someone who has left or been deactivated. While a receiver is away, a manager who
+outranks them and reaches all their venues may **count it for them** (`counted_by_id`): the cash is
+then theirs. The giver is told on Cash, and an operator on Today, until
 they dismiss it (`return_seen_at`; a declined cost's `decline_seen_at`); nothing is emailed. Team ›
-Remove says what would go back.
+Remove says what would go back; Deactivate, done by HashiNet's admin, says only that it goes back,
+since the amounts are the business's books.
 
 **Receipts** are shrunk to about 1600px on the phone before upload (`apps/web/lib/photo.ts`); the API
 takes at most 5 MB, re-encodes them as WebP, at most 1600px, without the phone's metadata, and keeps them in the

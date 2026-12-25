@@ -4,8 +4,7 @@ import { lockBusiness } from "../../platform/billing/business-lock.js";
 import type { IssuesService } from "../../platform/issues/issues.service.js";
 
 /**
- * Cash handed to someone who goes before counting it (removed, deactivated, or deleted 30 days after
- * leaving HashiNet) goes back to its giver: counted at nothing and settled `returned`, so the giver holds
+ * Cash handed to someone who goes before counting it (removed, deactivated, or leaving HashiNet) goes back to its giver: counted at nothing and settled `returned`, so the giver holds
  * it again and sees why (`CashService.notices`). A manager who counted it in their place first holds it
  * instead. Called in the transaction that ends their membership or their account; `actor` is null when
  * the server does it.

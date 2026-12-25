@@ -491,6 +491,10 @@ function Deactivate({
             {a.name} is signed out and can&apos;t sign in; what they recorded stays, under their
             name. Unless an admin reactivates them, their details are deleted on{" "}
             {longDate(me.deletesIfNow)}.
+            {/* The amounts are the business's books, which HashiNet's team never reads. */}
+            {a.businesses.length > 0
+              ? " Cash handed to them and not counted yet goes back to whoever gave it, who sees it in Finance › Cash."
+              : ""}
           </p>
           <Field id="acc-why" label="Reason" hint="Kept in the audit log" error={error}>
             <input

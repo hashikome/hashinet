@@ -78,9 +78,15 @@ describe("leaving HashiNet", () => {
         .id,
     );
     const musa = await confirmed("musa@example.com");
+    // Leave says first what goes back; then it goes back to its giver at once, cancelled or not.
+    expect((await musa.request("GET", "/api/me/leave")).body).toEqual({
+      refused: null,
+      uncounted: [{ handoverId: expect.any(String), from: "Daudi", amountTsh: 5_000 }],
+    });
     expect((await musa.request("POST", "/api/me/leave")).status).toBe(204);
-    // What was handed to him stays his to count while he may still cancel.
-    expect(await handover()).toEqual({ gotTsh: null, settled: null });
+    expect(await handover()).toEqual({ gotTsh: 0, settled: "returned" });
+    const returned = await t.db.auditLog.findFirstOrThrow({ where: { action: "cash.return" } });
+    expect(returned.actorUserId).toBe((await userOf("musa@example.com")).id);
     expect((await musa.request("GET", "/api/me")).status).toBe(401);
     expect((await withPassword.request("GET", "/api/me")).status).toBe(401);
     const left = await userOf("musa@example.com");
@@ -648,21 +654,6 @@ describe("the deletion job", () => {
     });
     await deletion.deleteOne(musa.id, new Date());
     expect(await userOf("musa@example.com")).toMatchObject({ deletedAt: null, state: "active" });
-  });
-
-  test("cash handed to someone who left and never counted it goes back to its giver on their day", async () => {
-    const { PeopleDeletion } = await import("../../../src/people/lifecycle/deletion.js");
-    const musa = await businessMember(t.db, {
-      email: "musa@example.com",
-      name: "Musa",
-      role: "venue_operator",
-    });
-    const handover = await handedTo(musa.membershipId);
-    await due(musa.id, "leaving", 31);
-    await api.app.get(PeopleDeletion).sweep();
-    expect(await handover()).toEqual({ gotTsh: 0, settled: "returned" });
-    const log = await t.db.auditLog.findFirstOrThrow({ where: { action: "cash.return" } });
-    expect(log.actorUserId).toBeNull();
   });
 
   test("never deletes HashiNet's admin or a business's only owner", async () => {
