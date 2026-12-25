@@ -2,7 +2,7 @@
 
 import { type ReactNode, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/icons";
-import { CopyText } from "@/components/ui/ui";
+import { CopyText, Pill } from "@/components/ui/ui";
 
 /** Where a person's line and their actions fit on one line, so the row stays flat. */
 const FLAT = "(min-width: 1024px)";
@@ -23,7 +23,7 @@ export const useFlatRows = () =>
 
 /**
  * One person in a people list (design-taste: "a people list is rows, never a table"): an initial, the
- * name, one quiet line under it (the role first, then the email). Flat, with `aside` and the actions at
+ * name, one quiet line under it (the role first, then the email), and its state marked once. Flat, with `aside` and the actions at
  * the right, where they fit on one line; elsewhere the row is a button that opens its details as label
  * beside value, then the actions. The list keeps one open at a time.
  */
@@ -32,6 +32,7 @@ export function PersonRow({
   name,
   role,
   email,
+  mark,
   aside,
   facts,
   actions,
@@ -44,6 +45,8 @@ export function PersonRow({
   /** The role, with where it works; the line's first part. */
   role: string;
   email: string;
+  /** The row's state, marked once on it (Leaving, Deactivated); null for someone active. */
+  mark: string | null;
   /** What a flat row shows beside its actions, such as when they last worked. */
   aside: string;
   /** The open row's details beyond the role and email. */
@@ -69,6 +72,7 @@ export function PersonRow({
               {role} · <CopyText text={email} />
             </span>
           </span>
+          {mark ? <Pill>{mark}</Pill> : null}
           <span className="person-aside muted">{aside}</span>
           {actions}
         </div>
@@ -92,6 +96,7 @@ export function PersonRow({
             {role} · {email}
           </span>
         </span>
+        {mark ? <Pill>{mark}</Pill> : null}
         <Icon name="chevron" size={16} />
       </button>
       {open ? (

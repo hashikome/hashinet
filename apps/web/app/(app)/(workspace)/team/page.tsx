@@ -8,6 +8,7 @@ import {
   VENUE_ROLES,
   type VenueRecord,
 } from "@hashinet/types";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { InvitationRows } from "@/components/people/invitation-rows";
@@ -41,6 +42,59 @@ const ROLE_HINT: Record<MembershipRole, string> = {
 
 type Ask = { kind: "role" | "remove"; person: TeamMember } | { kind: "invite" } | null;
 
+/** Each scope's roles, for the Role filter: what this team can hold, never only what today's rows hold. */
+const SCOPE_ROLES: Record<"platform" | "business", MembershipRole[]> = {
+  platform: ["admin", "manager", "operator"],
+  business: ["owner", "business_manager", "accountant", "venue_manager", "venue_operator"],
+};
+
+/** Status starts on Active: a team's page is for the people who work there. */
+type Status = "active" | "leaving" | "deactivated" | "all";
+const STATUS_NAME: Record<Status, string> = {
+  active: "Active",
+  leaving: "Leaving",
+  deactivated: "Deactivated",
+  all: "Everyone",
+};
+/** A row's state, said once on it; Active needs no mark. */
+const STATE_MARK: Record<TeamMember["state"], string | null> = {
+  active: null,
+  leaving: "Leaving",
+  deactivated: "Deactivated",
+  removed: null,
+};
+/** Its Status field in the open row, in plain words. */
+const STATE_SAID: Record<TeamMember["state"], string> = {
+  active: "Active",
+  leaving: "Leaving HashiNet: their account is deleted 30 days after they left, unless they cancel",
+  deactivated: "Deactivated by HashiNet's team",
+  removed: "Removed",
+};
+
+/** The filters, kept in the page's address so a reload or a shared link keeps them. */
+function useFilters() {
+  const params = useSearchParams();
+  const [f, setF] = useState({
+    q: params.get("q") ?? "",
+    role: params.get("role") ?? "",
+    venue: params.get("venue") ?? "",
+    status: (params.get("status") as Status | null) ?? "active",
+  });
+  const set = (next: Partial<typeof f>) => {
+    const all = { ...f, ...next };
+    setF(all);
+    const q = new URLSearchParams();
+    if (all.q) q.set("q", all.q);
+    if (all.role) q.set("role", all.role);
+    if (all.venue) q.set("venue", all.venue);
+    if (all.status !== "active") q.set("status", all.status);
+    window.history.replaceState(null, "", q.size ? `?${q}` : window.location.pathname);
+  };
+  const filtered = f.q !== "" || f.role !== "" || f.venue !== "" || f.status !== "active";
+  const clear = () => set({ q: "", role: "", venue: "", status: "active" });
+  return { f, set, filtered, clear };
+}
+
 /**
  * A workspace's team (prototype `team`): HashiNet's, or a business's with each venue role's venues.
  * Nobody gives, changes or removes a role at or above their own; the API says whom the reader may
@@ -53,7 +107,7 @@ export default function TeamPage() {
   const [ask, setAsk] = useState<Ask>(null);
   const [removing, setRemoving] = useState(false);
   const { guard, overlay } = useStepUp();
-  const [search, setSearch] = useState("");
+  const { f, set, filtered, clear } = useFilters();
   // One person open at a time, where rows open instead of staying flat.
   const [opened, setOpened] = useState<string | null>(null);
   const flat = useFlatRows();
@@ -70,9 +124,19 @@ export default function TeamPage() {
           .map((id) => venues.find((v) => v.id === id)?.name ?? "A venue since removed")
           .join(", ");
   const mayInvite = can("team.manage") && (team.data?.assignable.length ?? 0) > 0;
-  const members = (team.data?.members ?? []).filter((m) =>
-    matchesSearch(search, m.name, m.email, ROLE_NAME[m.role]),
+  const all = team.data?.members ?? [];
+  const members = all.filter(
+    (m) =>
+      matchesSearch(f.q, m.name, m.email) &&
+      (!f.role || m.role === f.role) &&
+      (!f.venue || m.venueIds.length === 0 || m.venueIds.includes(f.venue)) &&
+      (f.status === "all" || m.state === f.status),
   );
+  const invited = team.data?.invitations.length ?? 0;
+  const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  const count = team.data
+    ? ` · ${filtered ? `${members.length} of ${people(all.length)}` : people(members.length)}${invited ? ` · ${invited} invited` : ""}`
+    : "";
   const act = async (what: () => Promise<unknown>, done: string) => {
     try {
       await what();
@@ -87,11 +151,7 @@ export default function TeamPage() {
     <>
       <Head
         title={business ? "People" : "Team"}
-        sub={
-          team.data
-            ? `${who[0]?.toUpperCase()}${who.slice(1)} · ${team.data.members.length} ${team.data.members.length === 1 ? "person" : "people"}`
-            : `${who[0]?.toUpperCase()}${who.slice(1)}`
-        }
+        sub={`${who[0]?.toUpperCase()}${who.slice(1)}${count}`}
         actions={
           mayInvite ? (
             <Button kind="primary" icon="plus" onClick={() => setAsk({ kind: "invite" })}>
@@ -101,19 +161,6 @@ export default function TeamPage() {
         }
       />
       {team.error ? <LoadFailed error={team.error} retry={team.reload} /> : null}
-      {team.data?.invitations.length ? (
-        <Panel title={`Invited, not joined yet · ${team.data.invitations.length}`}>
-          <InvitationRows
-            invitations={team.data.invitations}
-            roleOf={(inv) =>
-              `${ROLE_NAME[inv.role]}${business && inv.venueIds.length ? ` at ${venuesOf(inv.venueIds)}` : ""}`
-            }
-            base="/api/team/invitations"
-            mayAct={can("team.manage")}
-            act={act}
-          />
-        </Panel>
-      ) : null}
       {team.data ? (
         <>
           <section className="panel">
@@ -124,13 +171,70 @@ export default function TeamPage() {
                   id="tq"
                   className="input"
                   type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Name or email"
+                  value={f.q}
+                  onChange={(e) => set({ q: e.target.value })}
                 />
               </div>
+              <div className="field">
+                <label htmlFor="tr-f">Role</label>
+                <select
+                  id="tr-f"
+                  className="input"
+                  value={f.role}
+                  onChange={(e) => set({ role: e.target.value })}
+                >
+                  <option value="">All roles</option>
+                  {SCOPE_ROLES[business ? "business" : "platform"].map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_NAME[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {business && venues.length > 1 ? (
+                <div className="field">
+                  <label htmlFor="tv">Venue</label>
+                  <select
+                    id="tv"
+                    className="input"
+                    value={f.venue}
+                    onChange={(e) => set({ venue: e.target.value })}
+                  >
+                    <option value="">All venues</option>
+                    {venues.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              <div className="field">
+                <label htmlFor="ts">Status</label>
+                <select
+                  id="ts"
+                  className="input"
+                  value={f.status}
+                  onChange={(e) => set({ status: e.target.value as Status })}
+                >
+                  {(Object.keys(STATUS_NAME) as Status[]).map((k) => (
+                    <option key={k} value={k}>
+                      {STATUS_NAME[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {filtered ? (
+                <div className="audit-buttons">
+                  <Button className="ghost" onClick={clear}>
+                    Clear filters
+                  </Button>
+                </div>
+              ) : null}
             </form>
           </section>
-          <Panel title={`${members.length} ${members.length === 1 ? "person" : "people"}`}>
+          <section className="panel">
             {members.length ? (
               <ul className="rows person-rows">
                 {members.map((m) => {
@@ -143,14 +247,12 @@ export default function TeamPage() {
                       key={m.membershipId}
                       id={m.membershipId}
                       name={m.name}
-                      role={
-                        m.state === "leaving" || m.state === "deactivated"
-                          ? `${roleLine} · ${m.state === "leaving" ? "Leaving" : "Deactivated"}`
-                          : roleLine
-                      }
+                      role={roleLine}
+                      mark={STATE_MARK[m.state]}
                       email={m.email}
                       aside={worked}
                       facts={[
+                        ["Status", STATE_SAID[m.state]],
                         ...(business
                           ? ([["Venues", venuesOf(m.venueIds)]] as [string, string][])
                           : []),
@@ -186,9 +288,25 @@ export default function TeamPage() {
                 })}
               </ul>
             ) : (
-              <p className="muted empty">Nobody matches this search.</p>
+              <div className="empty">
+                <p className="muted">No one matches these filters.</p>
+                <Button onClick={clear}>Clear filters</Button>
+              </div>
             )}
-          </Panel>
+          </section>
+          {team.data.invitations.length ? (
+            <Panel title="Pending invitations">
+              <InvitationRows
+                invitations={team.data.invitations}
+                roleOf={(inv) =>
+                  `${ROLE_NAME[inv.role]}${business && inv.venueIds.length ? ` at ${venuesOf(inv.venueIds)}` : ""}`
+                }
+                base="/api/team/invitations"
+                mayAct={can("team.manage")}
+                act={act}
+              />
+            </Panel>
+          ) : null}
         </>
       ) : null}
       {ask?.kind === "invite" && team.data ? (

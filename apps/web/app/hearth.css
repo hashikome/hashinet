@@ -3403,12 +3403,12 @@ fieldset.plain {
     height: 44px;
   }
 }
-/* On a phone Search has the whole row and filters share the rows below. A lone filter takes its row, and
-   From and To always share one. */
+/* On a phone the filters stack full width, each keeping its label (design-taste: a list is filtered from
+   a row above it). */
 @media (max-width: 600px) {
   .audit-filters {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
   .audit-filters .field,
@@ -3418,26 +3418,6 @@ fieldset.plain {
   }
   .audit-filters > .field select {
     width: 100%;
-  }
-  .audit-filters > .grow,
-  .audit-filters > .audit-buttons {
-    grid-column: 1 / -1;
-  }
-  /* With Search first, even places sit alone; without it, odd ones do. */
-  .audit-filters:has(> .grow)
-    > .field:nth-child(even):not(.date-pair):is(
-      :has(+ .audit-buttons),
-      :last-child,
-      :has(+ .date-pair)
-    ),
-  .audit-filters:not(:has(> .grow))
-    > .field:nth-child(odd):not(.date-pair):is(
-      :has(+ .audit-buttons),
-      :last-child,
-      :has(+ .date-pair)
-    ),
-  .audit-filters > .date-pair + .field:not(.date-pair) {
-    grid-column: 1 / -1;
   }
   .audit-buttons:empty {
     display: none;
@@ -5091,17 +5071,6 @@ a.acct-head:hover b {
 }
 .acct-open {
   padding: 0 0 16px 44px;
-}
-.acct-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin: 0 0 14px;
-}
-.acct-tag {
-  font-size: 13px;
-  color: var(--muted-fg);
 }
 .acct-cols {
   display: grid;

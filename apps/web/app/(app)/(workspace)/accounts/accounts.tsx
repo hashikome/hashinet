@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icons";
-import { Button, Field, Head, Panel, Pill, type PillKind, useToast } from "@/components/ui/ui";
+import { Button, Field, Head, Panel, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { longDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -39,15 +39,15 @@ function expiresIn(at: string): string {
 
 const first = (a: AccountRecord) => a.name.split(" ")[0] ?? a.name;
 
-/** An account's state, as its pill and its row's line say it (ADR-0020). */
-const STATE: Record<AccountRecord["state"], [string, PillKind]> = {
-  active: ["Active", "ok"],
-  leaving: ["Leaving", "bad"],
-  deactivated: ["Deactivated", "bad"],
-  removed: ["Removed", "bad"],
+/** An account's state, as its row's line says it (ADR-0020). */
+const STATE: Record<AccountRecord["state"], string> = {
+  active: "Active",
+  leaving: "Leaving",
+  deactivated: "Deactivated",
+  removed: "Removed",
 };
 
-/** What the row says of a state other than active: since when, by whom, and the day it's deleted. */
+/** Its Status field for a state other than active: since when, by whom, and the day it's deleted. */
 function stateSaid(a: AccountRecord): string | null {
   const since = a.stateSince ? longDate(a.stateSince) : "";
   const on = a.deletesAt ? longDate(a.deletesAt) : "";
@@ -269,7 +269,7 @@ function AccountRow({
   // Someone is listed only after their first sign-in; an empty time is one from before it was kept.
   const last =
     a.state !== "active"
-      ? STATE[a.state][0]
+      ? STATE[a.state]
       : a.lastActiveAt
         ? `last active ${when(a.lastActiveAt)}`
         : "no sign-in recorded";
@@ -296,21 +296,16 @@ function AccountRow({
       </Link>
       {open ? (
         <div className="acct-open" id={details}>
-          <p className="acct-tags">
-            <Pill kind={STATE[a.state][1]}>{STATE[a.state][0]}</Pill>
-            {a.team ? <span className="acct-tag">{ROLE_NAME[a.team]}</span> : null}
-            {a.businesses.map((b) => (
-              <span className="acct-tag" key={b.businessId}>
-                {ROLE_NAME[b.role]}
-              </span>
-            ))}
-          </p>
           <div className="acct-cols">
             <section>
               <h3>Account</h3>
               <dl className="acct-facts">
                 <Fact label="Name">{a.name}</Fact>
                 <Fact label="Email">{a.email}</Fact>
+                <Fact label="Status">
+                  {stateSaid(a) ?? "Active"}
+                  {a.stateReason ? ` Reason: ${a.stateReason}` : ""}
+                </Fact>
                 <Fact label="Last active">
                   {a.lastActiveAt ? when(a.lastActiveAt) : "No sign-in recorded"}
                 </Fact>
@@ -406,7 +401,6 @@ function Actions({
       .then(setVerify)
       .catch(() => setVerify(null));
   }, [a.id, a.mayVerify]);
-  const said = stateSaid(a);
   const why = self
     ? "Your own account: change it on Account and security."
     : a.state === "active" && !a.mayBeSignedOut
@@ -418,7 +412,6 @@ function Actions({
   return (
     <div className="acct-actions">
       <h3>Actions</h3>
-      {said ? <p className="muted">{said}</p> : null}
       {a.mayBeSignedOut || a.mayVerify || deactivate || a.mayReactivate ? (
         <div className="actions">
           {a.mayBeSignedOut ? (

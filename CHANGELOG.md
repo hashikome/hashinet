@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Team and People filter from one row (Search, Role, Venue, Status starting on Active), kept in the
+  page's address, with the count under the heading and invitations below the list; a person's state is
+  marked on their row and said in words when opened, on Accounts too. Filters stack full width on a phone.
 - Team and People are rows instead of a table: the role under the name, flat on a computer, opening for
   their details and actions on a tablet or phone. The Financial reports' tabs fade at the edge where
   there are more.

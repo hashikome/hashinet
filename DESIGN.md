@@ -218,6 +218,13 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
   name, one quiet line under it (the role and its venues, then the email). Flat from 1024px, with when
   they last worked and the actions at the right; narrower, the row is a button that opens its details as
   label beside value, then its actions, one open at a time, the buttons 44px tall on a phone.
+  Its state is marked once, on the row; open, a Status field says it in words, never a pill.
+- **A list is filtered from one row above it, nothing between:** Search (its placeholder a hint, "Name
+  or email"), then a select per filter, each with a visible label; on a phone they stack full width.
+  The count is only under the page heading ("4 people · 1 invited", "1 of 5 people" while filtered);
+  Clear filters shows once a filter is set, and an empty result says no one matches, with Clear
+  filters. The filters are in the page's address. Team's Status starts on Active; invitations sit below
+  the list, under Pending invitations.
 - **Tabs too wide for the screen scroll sideways on one line** (`Tabs`, `LinkTabs`), with a fade on the
   edge where there is more and the current tab brought into view: never arrows, wrapping or a menu.
 - **A picture beside a name and a second line** (avatar, business logo, workspace) is exactly as tall
