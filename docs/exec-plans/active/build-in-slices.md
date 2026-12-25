@@ -528,8 +528,8 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
     owner's `bill_due` reads "Selling is paused"; `selling_paused` for its managers. Screens: the
     business page's Service access (fact, why, history, Change service access), Billing, the bill
     issue, Sell's paused dialog and the portal. With it, an invoice is its PDF (the invoice page,
-    its lines and How to pay removed; Record payment's Settles). Not built: the fresh authenticator
-    code ADR-0014, 4 asks for on each change; platform sessions already need an authenticator.
+    its lines and How to pay removed; Record payment's Settles). Suspending or making read-only takes Confirm it's you (ADR-0014, 4);
+    platform sessions already need a passkey or an authenticator.
     Tests: `service-access.integration.test.ts`; integration 199/199.
   Accepted live: Paul's home's first monthly invoice is issued on 1 December (its router not yet
   serving, so 5% of its net sales and no minimum); Asha records its payment; the owner sees it paid.

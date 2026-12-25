@@ -1,6 +1,6 @@
 # ADR-0014: Service access, archiving, and the venue lifecycle
 
-Status: accepted, 5 November 2026, by the owner; widened 19 December 2026 (a venue waits 30 days for its router). The model is organization service access,
+Status: accepted, 5 November 2026, by the owner; widened 19 December 2026 (a venue waits 30 days for its router); narrowed 17 December 2026 (Confirm it's you only for a change that shuts a business out or stops it recording). The model is organization service access,
 adapted to WiFi. Widened 26 and 27
 November 2026, by the owner: access follows overdue bills by itself, up to read-only and never
 further, and read-only stops the portal's sales too. Widened 8 December 2026: only money paid after
@@ -63,7 +63,9 @@ and what belongs to the business.
    back to its bills: start a grace period, restrict to read-only, and restore. Only the platform admin suspends, applies an override, archives, or
    restores an archived business. Every change takes a reason (payment overdue, payment received,
    policy violation, customer request, contract ended, issue resolved, other), an internal note, and an
-   optional message to the customer; it needs a fresh authenticator code, is written to the audit log
+   optional message to the customer. Suspending it or making it read-only takes Confirm it's you (a
+   passkey or the authenticator within the last 10 minutes; owner, 17 December 2026); the other changes
+   take the platform session alone, which already needs one of them. Each change is written to the audit log
    with the note, and emails the business's owners with the reason in plain words and the message,
    never the note.
    The platform admin and platform managers record that a bill was paid and send reminders
