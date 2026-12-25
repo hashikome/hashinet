@@ -2602,6 +2602,25 @@ pre.csv {
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* Link tabs too wide for the screen scroll on one line, with a fade on the edge where there is more. */
+nav.tabs::-webkit-scrollbar {
+  display: none;
+}
+nav.tabs[data-right="true"] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+nav.tabs[data-left="true"] {
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+nav.tabs[data-left="true"][data-right="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 40px,
+    #000 calc(100% - 40px),
+    transparent
+  );
+}
 .tabs a {
   flex: none;
   white-space: nowrap;
@@ -4947,6 +4966,88 @@ body {
     width: 100%;
     padding-left: 44px;
     justify-content: flex-start;
+  }
+}
+
+/* A people list (components/people/person-row.tsx): rows, never a table. Flat on a computer, its actions
+   at the right; narrower, the row is a button that opens its details, then its actions. */
+.person-rows .person-row {
+  display: block;
+  padding: 0;
+}
+.person-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.person-head {
+  cursor: pointer;
+}
+button.person-head:hover b {
+  text-decoration: underline;
+}
+button.person-head:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--r-s);
+}
+.person-who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.person-who .sub {
+  display: block;
+}
+.person-aside {
+  flex: none;
+  font-size: 13px;
+}
+.person-head > svg {
+  flex: none;
+  color: var(--muted-fg);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+.person-row.open .person-head > svg {
+  transform: rotate(-90deg);
+}
+.person-open {
+  padding: 0 0 16px 44px;
+}
+.person-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0 0 14px;
+}
+.person-facts div {
+  display: contents;
+}
+.person-facts dt {
+  color: var(--muted-fg);
+}
+.person-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.person-open .row-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .person-open {
+    padding-left: 0;
+  }
+  .person-open .btn {
+    min-height: 44px;
   }
 }
 

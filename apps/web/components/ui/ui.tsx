@@ -433,22 +433,12 @@ export const useToast = () => useContext(ToastContext);
 
 /** How each page says a router's or a business's condition (the API decides which it is). */
 /**
- * A list's tabs. On a phone the row scrolls sideways instead of wrapping (Material's scrollable tabs,
- * as Soko has them): the chosen tab is brought into view, and `data-left` / `data-right` say which
- * edge has more tabs, for its fade.
+ * A row of tabs that scrolls sideways instead of wrapping (Material's scrollable tabs, as Soko has them):
+ * the current one (`current`, a selector) is brought into view when `key` changes, and `data-left` /
+ * `data-right` say which edge has more, for its fade.
  */
-export function Tabs<K extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly K[];
-  value: K;
-  onChange: (k: K) => void;
-}) {
-  const ref = useRef<HTMLFieldSetElement>(null);
+function useScrollingRow<E extends HTMLElement>(current: string, key: string) {
+  const ref = useRef<E>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new choice is brought into view again
   useLayoutEffect(() => {
     const row = ref.current;
@@ -457,7 +447,7 @@ export function Tabs<K extends string>({
       row.dataset.left = String(row.scrollLeft > 1);
       row.dataset.right = String(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
     };
-    const on = row.querySelector('[aria-pressed="true"]');
+    const on = row.querySelector(current);
     if (on && row.scrollWidth > row.clientWidth) {
       const r = on.getBoundingClientRect();
       const c = row.getBoundingClientRect();
@@ -471,7 +461,52 @@ export function Tabs<K extends string>({
       row.removeEventListener("scroll", edges);
       ro.disconnect();
     };
-  }, [value]);
+  }, [key]);
+  return ref;
+}
+
+/** A page's tabs as links (each its own address), scrolling sideways when too wide (`useScrollingRow`). */
+export function LinkTabs({
+  label,
+  tabs,
+  current,
+  className = "",
+}: {
+  label: string;
+  tabs: { key: string; href: string; name: string }[];
+  current: string;
+  className?: string;
+}) {
+  const ref = useScrollingRow<HTMLElement>('[aria-current="page"]', current);
+  return (
+    <nav ref={ref} className={`tabs ${className}`.trim()} aria-label={label}>
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={t.href}
+          className={t.key === current ? "on" : undefined}
+          aria-current={t.key === current ? "page" : undefined}
+        >
+          {t.name}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** A list's tabs: on a phone the row scrolls sideways instead of wrapping (`useScrollingRow`). */
+export function Tabs<K extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly K[];
+  value: K;
+  onChange: (k: K) => void;
+}) {
+  const ref = useScrollingRow<HTMLFieldSetElement>('[aria-pressed="true"]', value);
   return (
     <fieldset ref={ref} className="segs tabs">
       <legend className="sr-only">{label}</legend>

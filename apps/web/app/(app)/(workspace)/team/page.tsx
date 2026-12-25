@@ -11,8 +11,9 @@ import {
 import { type FormEvent, useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { InvitationRows } from "@/components/people/invitation-rows";
+import { PersonRow, useFlatRows } from "@/components/people/person-row";
 import { Dialog } from "@/components/ui/dialog";
-import { Button, CopyText, Field, Head, Panel, Table, useToast } from "@/components/ui/ui";
+import { Button, Field, Head, Panel, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { longDate, shortDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -53,6 +54,9 @@ export default function TeamPage() {
   const [removing, setRemoving] = useState(false);
   const { guard, overlay } = useStepUp();
   const [search, setSearch] = useState("");
+  // One person open at a time, where rows open instead of staying flat.
+  const [opened, setOpened] = useState<string | null>(null);
+  const flat = useFlatRows();
   const team = useLoad("team", () => api.get<TeamList>("/api/team"), [me.active.id]);
   const { all: venues } = useVenues();
   const business = me.active.scope === "business";
@@ -128,52 +132,59 @@ export default function TeamPage() {
           </section>
           <Panel title={`${members.length} ${members.length === 1 ? "person" : "people"}`}>
             {members.length ? (
-              <Table
-                cols={[
-                  ["Person"],
-                  ["Role"],
-                  ...(business ? ([["Venues"]] as [string][]) : []),
-                  ["Last worked here"],
-                  [""],
-                ]}
-                rows={members.map((m) => ({
-                  key: m.membershipId,
-                  cells: [
-                    <div key="n">
-                      <div className="name">{m.name}</div>
-                      {m.state === "leaving" || m.state === "deactivated" ? (
-                        <div className="sub">
-                          {m.state === "leaving" ? "Leaving" : "Deactivated"}
-                        </div>
-                      ) : null}
-                      <div className="sub">
-                        <CopyText text={m.email} />
-                      </div>
-                    </div>,
-                    ROLE_NAME[m.role],
-                    ...(business ? [venuesOf(m.venueIds)] : []),
-                    m.lastUsedAt ? when(m.lastUsedAt) : `Joined ${shortDate(m.joinedAt)}`,
-                    m.membershipId === me.active.id ? (
-                      <span className="muted" key="y">
-                        You
-                      </span>
-                    ) : m.manageable && can("team.manage") ? (
-                      <div className="actions row-actions" key="a">
-                        {(team.data?.assignable.length ?? 0) > 1 ? (
-                          <Button onClick={() => setAsk({ kind: "role", person: m })}>
-                            Change role
-                          </Button>
-                        ) : null}
-                        <Button kind="danger" onClick={() => setAsk({ kind: "remove", person: m })}>
-                          Remove
-                        </Button>
-                      </div>
-                    ) : (
-                      ""
-                    ),
-                  ],
-                }))}
-              />
+              <ul className="rows person-rows">
+                {members.map((m) => {
+                  const roleLine = `${ROLE_NAME[m.role]}${business && isVenueRole(m.role) ? ` at ${venuesOf(m.venueIds)}` : ""}`;
+                  const worked = m.lastUsedAt
+                    ? `Last worked here ${when(m.lastUsedAt)}`
+                    : `Joined ${shortDate(m.joinedAt)}`;
+                  return (
+                    <PersonRow
+                      key={m.membershipId}
+                      id={m.membershipId}
+                      name={m.name}
+                      role={
+                        m.state === "leaving" || m.state === "deactivated"
+                          ? `${roleLine} · ${m.state === "leaving" ? "Leaving" : "Deactivated"}`
+                          : roleLine
+                      }
+                      email={m.email}
+                      aside={worked}
+                      facts={[
+                        ...(business
+                          ? ([["Venues", venuesOf(m.venueIds)]] as [string, string][])
+                          : []),
+                        [
+                          m.lastUsedAt ? "Last worked here" : "Joined",
+                          m.lastUsedAt ? when(m.lastUsedAt) : shortDate(m.joinedAt),
+                        ],
+                      ]}
+                      actions={
+                        m.membershipId === me.active.id ? (
+                          <span className="muted person-you">You</span>
+                        ) : m.manageable && can("team.manage") ? (
+                          <div className="actions row-actions">
+                            {(team.data?.assignable.length ?? 0) > 1 ? (
+                              <Button onClick={() => setAsk({ kind: "role", person: m })}>
+                                Change role
+                              </Button>
+                            ) : null}
+                            <Button
+                              kind="danger"
+                              onClick={() => setAsk({ kind: "remove", person: m })}
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        ) : null
+                      }
+                      flat={flat}
+                      open={opened === m.membershipId}
+                      onToggle={() => setOpened(opened === m.membershipId ? null : m.membershipId)}
+                    />
+                  );
+                })}
+              </ul>
             ) : (
               <p className="muted empty">Nobody matches this search.</p>
             )}

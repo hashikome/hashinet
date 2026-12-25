@@ -17,6 +17,7 @@ import {
   Button,
   Figs,
   Head,
+  LinkTabs,
   Panel,
   Pill,
   type PillKind,
@@ -427,18 +428,12 @@ export function Financial({ tab, month }: { tab: FinancialTab; month: string | n
   return (
     <>
       {head}
-      <nav className="tabs fin-tabs" aria-label="Financial">
-        {tabs.map((t) => (
-          <Link
-            key={t}
-            href={href(t)}
-            className={t === open ? "on" : undefined}
-            aria-current={t === open ? "page" : undefined}
-          >
-            {TAB_NAME[t]}
-          </Link>
-        ))}
-      </nav>
+      <LinkTabs
+        label="Financial"
+        className="fin-tabs"
+        tabs={tabs.map((t) => ({ key: t, href: href(t), name: TAB_NAME[t] }))}
+        current={open}
+      />
       {open === "owns" || open === "cashflow" ? null : strip}
       {body}
       {reopening?.[0] ? (

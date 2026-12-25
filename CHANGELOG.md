@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Team and People are rows instead of a table: the role under the name, flat on a computer, opening for
+  their details and actions on a tablet or phone. The Financial reports' tabs fade at the edge where
+  there are more.
 - Cash handed to someone and not counted goes back to its giver as soon as they leave HashiNet, even if
   they cancel, and Leave lists it first; nobody can hand cash to someone who has left or been deactivated.
   Deactivate says that uncounted cash goes back, without the amounts, which are the business's books.

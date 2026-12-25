@@ -214,6 +214,12 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
   the pale tint with dark ink. Below 768px it folds into a 48px bar and a sheet.
 - **Figures:** type, not tiles: a label over a value, with no tinted icon.
 - **Tables:** rules and alignment; no zebra, no header band, no uppercase headers.
+- **People lists are rows, never a table** (`components/people/person-row.tsx`, Team): an initial, the
+  name, one quiet line under it (the role and its venues, then the email). Flat from 1024px, with when
+  they last worked and the actions at the right; narrower, the row is a button that opens its details as
+  label beside value, then its actions, one open at a time, the buttons 44px tall on a phone.
+- **Tabs too wide for the screen scroll sideways on one line** (`Tabs`, `LinkTabs`), with a fade on the
+  edge where there is more and the current tab brought into view: never arrows, wrapping or a menu.
 - **A picture beside a name and a second line** (avatar, business logo, workspace) is exactly as tall
   as the two lines: 32px, for 17px and 15px lines.
 - **No example values inside fields.** A sample in a field (`Baraka Mollel`) reads as an answer

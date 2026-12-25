@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { amt } from "@/components/books/cash-flow";
-import { Figs, Head, Panel, Pill, Table } from "@/components/ui/ui";
+import { Figs, Head, LinkTabs, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { COST_KIND_NAME, fullDay, INVOICE_KIND_NAME, invoiceWhat } from "@/lib/billing";
 import { monthName } from "@/lib/dates";
@@ -304,18 +304,12 @@ export function PlatformFinancial({
   return (
     <>
       {head}
-      <nav className="tabs fin-tabs" aria-label="Financial">
-        {PLATFORM_TABS.map((t) => (
-          <Link
-            key={t}
-            href={href(t)}
-            className={t === tab ? "on" : undefined}
-            aria-current={t === tab ? "page" : undefined}
-          >
-            {TAB_NAME[t]}
-          </Link>
-        ))}
-      </nav>
+      <LinkTabs
+        label="Financial"
+        className="fin-tabs"
+        tabs={PLATFORM_TABS.map((t) => ({ key: t, href: href(t), name: TAB_NAME[t] }))}
+        current={tab}
+      />
       {tab === "cashflow" ? null : strip}
       {body}
     </>
