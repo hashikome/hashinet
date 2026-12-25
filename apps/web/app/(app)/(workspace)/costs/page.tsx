@@ -1,12 +1,13 @@
 "use client";
 
 import { PLATFORM_COST_KINDS, type PlatformCostKind, type PlatformCostList } from "@hashinet/types";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
-import { Button, Field, Head, Panel, Table } from "@/components/ui/ui";
+import { Button, Field, Head, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { COST_KIND_NAME } from "@/lib/billing";
-import { calendarDay, shortDate, todayIso, writtenDay } from "@/lib/dates";
+import { calendarDay, monthName, shortDate, todayIso, writtenDay } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
@@ -14,21 +15,49 @@ import { useSubmit } from "@/lib/submit";
 
 const count = (n: number) => `${n} ${n === 1 ? "cost" : "costs"}`;
 
+/** The filters, kept in the page's address so a reload or a shared link keeps them. */
+function useFilters() {
+  const params = useSearchParams();
+  const [f, setF] = useState({
+    q: params.get("q") ?? "",
+    month: params.get("month") ?? "",
+    kind: params.get("kind") ?? "",
+  });
+  const set = (next: Partial<typeof f>) => {
+    const all = { ...f, ...next };
+    setF(all);
+    const q = new URLSearchParams(Object.entries(all).filter(([, v]) => v !== ""));
+    window.history.replaceState(null, "", q.size ? `?${q}` : window.location.pathname);
+  };
+  const filtered = f.q !== "" || f.month !== "" || f.kind !== "";
+  return { f, set, filtered, clear: () => set({ q: "", month: "", kind: "" }) };
+}
+
 /**
  * Costs (prototype `pcosts`): what running HashiNet costs, kept apart from every business's books.
- * Its admin and managers record them; a cost is recorded once and never changed.
+ * Its admin and managers record them; a cost is recorded once and never changed. Filtered from one
+ * row as the business's Expenses, the count and total under the heading.
  */
 export default function CostsPage() {
   const { me } = useSession();
   const can = useCan();
   const [adding, setAdding] = useState(false);
-  const list = useLoad("costs", () => api.get<PlatformCostList>("/api/costs"), [me.active.id]);
-  const costs = list.data?.costs ?? [];
+  const { f, set, filtered, clear } = useFilters();
+  const query = new URLSearchParams(f).toString();
+  const list = useLoad("costs", () => api.get<PlatformCostList>(`/api/costs?${query}`), [
+    me.active.id,
+    query,
+  ]);
+  const data = list.data;
+  const costs = data?.costs ?? [];
+  const said = data
+    ? ` · ${filtered ? `${costs.length} of ${count(data.recorded)}` : count(data.recorded)} · ${tsh(data.totalTsh)}`
+    : "";
   return (
     <>
       <Head
         title="Costs"
-        sub="What running HashiNet costs: hosting, texts, payment charges, email. Only the platform's, never a business's."
+        sub={`What running HashiNet costs, never a business's${said}`}
         actions={
           can("cost.add") ? (
             <Button kind="primary" icon="plus" onClick={() => setAdding(true)}>
@@ -38,8 +67,62 @@ export default function CostsPage() {
         }
       />
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
-      {list.data ? (
-        <Panel title={count(costs.length)}>
+      {data?.recorded ? (
+        <section className="panel">
+          <form className="audit-filters" onSubmit={(e) => e.preventDefault()}>
+            <div className="field grow">
+              <label htmlFor="pc-q">Search</label>
+              <input
+                id="pc-q"
+                className="input"
+                type="search"
+                placeholder="Server and database"
+                value={f.q}
+                onChange={(e) => set({ q: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pc-month">Month</label>
+              <select
+                id="pc-month"
+                className="input"
+                value={f.month}
+                onChange={(e) => set({ month: e.target.value })}
+              >
+                <option value="">All months</option>
+                {data.months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthName(m)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="pc-kind">Kind</label>
+              <select
+                id="pc-kind"
+                className="input"
+                value={f.kind}
+                onChange={(e) => set({ kind: e.target.value })}
+              >
+                <option value="">All kinds</option>
+                {PLATFORM_COST_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {COST_KIND_NAME[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {filtered ? (
+              <div className="audit-buttons">
+                <Button onClick={clear}>Clear filters</Button>
+              </div>
+            ) : null}
+          </form>
+        </section>
+      ) : null}
+      {data ? (
+        <section className="panel">
           {costs.length ? (
             <Table
               label="Costs"
@@ -58,12 +141,17 @@ export default function CostsPage() {
                   tsh(c.amountTsh),
                 ],
               }))}
-              total={[<b key="t">Total</b>, "", "", "", <b key="a">{tsh(list.data.totalTsh)}</b>]}
+              total={[<b key="t">Total</b>, "", "", "", <b key="a">{tsh(data.totalTsh)}</b>]}
             />
+          ) : data.recorded ? (
+            <div className="empty">
+              <p className="muted">No costs match these filters.</p>
+              <Button onClick={clear}>Clear filters</Button>
+            </div>
           ) : (
             <p className="muted empty">No costs yet.</p>
           )}
-        </Panel>
+        </section>
       ) : null}
       {adding ? (
         <AddCost

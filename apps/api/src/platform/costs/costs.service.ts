@@ -18,6 +18,16 @@ const costInput = z.object({
   on: z.iso.date("must be a date"),
 });
 
+const listQuery = z.object({
+  q: z.string().trim().max(80).default(""),
+  /** YYYY-MM; empty for every month. */
+  month: z
+    .string()
+    .regex(/^(\d{4}-\d{2})?$/)
+    .default(""),
+  kind: z.union([z.enum(PLATFORM_COST_KINDS), z.literal("")]).default(""),
+});
+
 const RECORDED = { recordedBy: { select: { user: { select: { name: true } } } } } as const;
 
 const costOf = (row: {
@@ -44,14 +54,25 @@ export class CostsService {
     private readonly audit: AuditLog,
   ) {}
 
-  async list(): Promise<PlatformCostList> {
+  /** The costs the filters keep: words in what it was for, a month (YYYY-MM), a kind. */
+  async list(query: unknown): Promise<PlatformCostList> {
+    const q = parseInput(listQuery, query);
     const rows = await this.db.platformCost.findMany({
       include: RECORDED,
       orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }],
     });
+    const words = q.q.toLowerCase();
+    const kept = rows.filter(
+      (r) =>
+        (!q.month || dateOf(r.occurredOn).startsWith(q.month)) &&
+        (!q.kind || r.kind === q.kind) &&
+        (!words || r.what.toLowerCase().includes(words)),
+    );
     return {
-      costs: rows.map(costOf),
-      totalTsh: rows.reduce((sum, r) => sum + r.amountTsh, 0),
+      costs: kept.map(costOf),
+      totalTsh: kept.reduce((sum, r) => sum + r.amountTsh, 0),
+      recorded: rows.length,
+      months: [...new Set(rows.map((r) => dateOf(r.occurredOn).slice(0, 7)))],
     };
   }
 

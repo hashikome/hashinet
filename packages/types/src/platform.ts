@@ -749,10 +749,15 @@ export interface PlatformCost {
   recordedBy: string | null;
 }
 
-/** `GET /api/costs`: newest first, with their total. */
+/** `GET /api/costs?q=&month=&kind=`: the costs the filters keep, newest first, with their total. */
 export interface PlatformCostList {
   costs: PlatformCost[];
+  /** The total of the costs listed. */
   totalTsh: number;
+  /** How many costs are recorded, whatever the filters. */
+  recorded: number;
+  /** The months that have a cost, newest first, YYYY-MM. */
+  months: string[];
 }
 
 /** One month of HashiNet's own books: what it billed, by kind, less credit notes, its costs, and what came in. */

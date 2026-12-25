@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Costs filter from one row (Search, Month, Kind), kept in the page's address; the count and total sit
+  under the heading and the Total row follows the filters.
 - A venue's and a business's pages have the name as the page heading, with Edit venue or the business's
   actions beside it, and the details card on the right. A business's bill has no card: under the heading
   it shows Billing's four figures for that business (Billed, Paid with the share collected, Due now,

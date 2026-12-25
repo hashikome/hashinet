@@ -42,6 +42,18 @@ describe("the platform's costs", () => {
       ["2026-11-30", "hosting", 210_000, "Asha admin"],
     ]);
     expect(list.totalTsh).toBe(274_000);
+    expect(list).toMatchObject({ recorded: 2, months: ["2026-12", "2026-11"] });
+
+    // The filters narrow the list and its total; the months and the count stay whole.
+    const read = async (query: string) =>
+      (await admin.request("GET", `/api/costs?${query}`)).body as PlatformCostList;
+    const november = await read("month=2026-11");
+    expect(november.costs.map((c) => c.kind)).toEqual(["hosting"]);
+    expect(november).toMatchObject({ totalTsh: 210_000, recorded: 2 });
+    expect((await read("kind=sms")).totalTsh).toBe(64_000);
+    expect((await read("q=server")).costs.map((c) => c.kind)).toEqual(["hosting"]);
+    expect((await read("q=nothing")).costs).toEqual([]);
+    expect((await admin.request("GET", "/api/costs?kind=rent")).status).toBe(400);
 
     const logged = await t.db.auditLog.findMany({ where: { action: "cost.add" } });
     expect(logged).toHaveLength(2);
