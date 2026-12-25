@@ -2,12 +2,12 @@
 
 import type { SalesReport, VenueDetail, VenueOnboarding, VenueTakings } from "@hashinet/types";
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useState } from "react";
 import { axisOf, SHOW_PER } from "@/components/analytics/analytics";
 import { GettingStarted } from "@/components/platform/onboarding";
 import { BusinessMark } from "@/components/ui/business-mark";
 import { LineChart } from "@/components/ui/chart";
-import { Button, CopyText, Figs, Panel, Pill } from "@/components/ui/ui";
+import { Button, CopyText, Figs, Head, Panel, Pill } from "@/components/ui/ui";
 import { VenueWay } from "@/components/venues/payment-ways";
 import { SitesPanel } from "@/components/venues/sites";
 import { STATUS, sellingPill, VenueDialog } from "@/components/venues/venues";
@@ -45,9 +45,6 @@ export default function VenuePage({ params }: { params: Promise<{ id: string }> 
     return { ...detail, onboarding, takings, week };
   }, [id, me.active.id]);
   const v = data.data?.venue;
-  useEffect(() => {
-    if (v) document.title = `${v.name} · HashiNet`;
-  }, [v]);
   const crumb = (
     <div className="crumb">
       <Link href="/venues">Venues</Link> /
@@ -70,15 +67,16 @@ export default function VenuePage({ params }: { params: Promise<{ id: string }> 
   return (
     <>
       {crumb}
+      <Head
+        title={v.name}
+        sub={`${v.area}, ${v.region}`}
+        actions={
+          can("venue.update") ? <Button onClick={() => setEditing(true)}>Edit venue</Button> : null
+        }
+      />
       <aside className="profile-card">
         <div className="panel profile-body">
           <BusinessMark name={v.name} size={64} />
-          <div>
-            <h1>{v.name}</h1>
-            <p className="profile-address">
-              {v.area}, {v.region}
-            </p>
-          </div>
           <dl className="profile-list">
             <div>
               <dt>Status</dt>
@@ -114,11 +112,6 @@ export default function VenuePage({ params }: { params: Promise<{ id: string }> 
               </dd>
             </div>
           </dl>
-          {can("venue.update") ? (
-            <div className="profile-actions">
-              <Button onClick={() => setEditing(true)}>Edit venue</Button>
-            </div>
-          ) : null}
         </div>
       </aside>
       {onboarding ? (
@@ -157,7 +150,10 @@ export default function VenuePage({ params }: { params: Promise<{ id: string }> 
               />
             </Panel>
           ) : null}
-          <VenueWay venueId={v.id} choose={can("venue.payment_way.choose")} />
+          {/* How guests pay is the business's own: HashiNet's team doesn't see it (prototype `venue`). */}
+          {me.active.scope === "business" ? (
+            <VenueWay venueId={v.id} choose={can("venue.payment_way.choose")} />
+          ) : null}
           <SitesPanel venueId={v.id} venueName={v.name} />
         </>
       )}

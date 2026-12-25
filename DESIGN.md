@@ -170,7 +170,7 @@ say what to do in plain terms; the bonfire stays in the welcome and the brand, n
   Chosen by measurement: it has true tabular figures, which DM Sans does not.
 - **Never a system font by design.** One exists only as the metric-adjusted fallback if the file
   fails to load.
-- **Sizes:** page title 24px (22px on a profile card), section 15px, figure 25px, body 13.5px, secondary
+- **Sizes:** page title 24px, section 15px, figure 25px, body 13.5px, secondary
   13px, small 12px, pills 11.5px; nothing under 11px.
   On a phone the portal's body is 16px, so browsers do not zoom on focus.
 - Sentence case, no tracked capitals. Tabular figures on every number in a table or figure, right
@@ -252,11 +252,16 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 - A page is for what has steps to follow, a preview or a result to check: getting a venue online, setting up
   a router, printing vouchers. Settings pages are forms by nature. So a long flow starts
   with a short popup that collects the basics, and its steps then have a page.
-- A profile card's actions act on its subject. An action that adds to a list sits at the head of that
+- A page for one thing has its name as the page heading, with its place under it and its actions at the
+  right; its details sit in a card on the right, so its panels start beside the menu and the space under a
+  short card is the page's edge. A side card goes only where the first panel starts at its top: a page
+  whose list has a filter row above it (a business's bill) says its money in figures under the heading
+  instead, the same figures as the list it is opened from (Billing's Billed, Paid, Due now, Overdue now).
+- A heading's actions act on its subject. An action that adds to a list sits at the head of that
   list's own page, as Invite a business does, and never inside a detail page's panel. Add a venue and Add a
   router are the same words in the same place for an owner and for the platform; on the platform each
   starts a request taken down from an owner's call.
-- A page for one thing keeps to it: a profile card, then its own panels, in every scope. There is one venue
+- A page for one thing keeps to it: its heading and card, then its own panels, in every scope. There is one venue
   page, not one per role: each role sees the same page with what it has. What belongs
   elsewhere is a link. A venue links to its routers and its captive portal. A card names its nearest parent and
   no further: a router shows its venue, and the venue shows its business.
@@ -283,7 +288,7 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
   stay there. Region and Area, in that order, are both columns wherever businesses or venues are listed. Cards, lines and subtitles follow the same order, with the business and venue last.
 - Operators and managers work on a phone, often one-handed at a counter, so their screens are designed
   at phone width first; owners and platform staff get a phone that works and a laptop that shines. Anything
-  tapped is at least 44px tall, with 16px text in fields and 15px on buttons, and a form asks only what this sale needs. On a phone a detail page shows its issues above the profile card. On a phone Search takes the full width, with filters in two columns below it. Related filters share a row: From and To always sit together, and a filter left alone takes the full row. On a phone, anyone in a
+  tapped is at least 44px tall, with 16px text in fields and 15px on buttons, and a form asks only what this sale needs. On a phone a detail page shows its heading, then its issues, then its card. On a phone Search takes a row of its own and the selects pair two to a row, labels kept; each filter keeps its own width on a computer, the search the widest, none stretched to fill the row. Related filters share a row: From and To always sit together, and a filter left alone takes the full row. On a phone, anyone in a
   business working at one serving venue has bottom tabs: Overview (Today for an operator), Sessions,
   Sell, Vouchers, Devices. An operator always has them; an owner or manager once their view is one
   venue, picked in the scope filter or because it is their only one. With all venues in view, or a

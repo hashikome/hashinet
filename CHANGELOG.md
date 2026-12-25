@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+- A venue's and a business's pages have the name as the page heading, with Edit venue or the business's
+  actions beside it, and the details card on the right. A business's bill has no card: under the heading
+  it shows Billing's four figures for that business (Billed, Paid with the share collected, Due now,
+  Overdue now) above its invoices. Remind asks first, saying who gets HashiNet's reminder email and what
+  it says, instead of sending at once. HashiNet's team no longer sees a venue's Payments panel, which it
+  couldn't load.
 - Team and People filter from one row (Search, Role, Venue, Status starting on Active), kept in the
   page's address, with the count under the heading and invitations below the list; a person's state is
-  marked on their row and said in words when opened, on Accounts too. Filters stack full width on a phone.
+  marked on their row and said in words when opened, on Accounts too.
 - Team and People are rows instead of a table: the role under the name, flat on a computer, opening for
   their details and actions on a tablet or phone. The Financial reports' tabs fade at the edge where
   there are more.

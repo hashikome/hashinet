@@ -3047,22 +3047,27 @@ td {
   min-width: 0;
 }
 
-/* Profile column: a business's or venue's card on the left, its page on the right. */
+/* Profile column: the name as the page heading, the page's panels beside the menu, the details card on
+   the right, so the space under a short card is the page's edge. */
 .canvas:has(> .profile-card) {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 280px;
   gap: 16px;
   align-items: start;
 }
 .canvas:has(> .profile-card) > * {
-  grid-column: 2;
+  grid-column: 1;
 }
-.canvas:has(> .profile-card) > .crumb {
+.canvas:has(> .profile-card) > .crumb,
+.canvas:has(> .profile-card) > .head {
   grid-column: 1 / -1;
 }
+.canvas:has(> .profile-card) > .crumb + .head {
+  margin-top: -8px;
+}
 .canvas > .profile-card {
-  grid-column: 1;
-  grid-row: 2 / span 40;
+  grid-column: 2;
+  grid-row: 3 / span 40;
   position: sticky;
   top: 16px;
   display: grid;
@@ -3076,25 +3081,9 @@ td {
   width: 72px;
   height: 72px;
 }
-.profile-card h1 {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
 .profile-card p {
   color: var(--muted-fg);
   font-size: 13px;
-  margin-top: 4px;
-}
-/* Name, then its address directly under it, as a venue reads in a table row; then the line about it. */
-.profile-card .profile-address {
-  color: var(--muted-fg);
-  font-size: 13.5px;
-  margin-top: 2px;
-}
-.profile-card .profile-address + p {
-  margin-top: 8px;
 }
 .profile-list {
   display: grid;
@@ -3116,13 +3105,6 @@ td {
   display: block;
   font-size: 12.5px;
 }
-.profile-actions {
-  display: grid;
-  gap: 8px;
-}
-.profile-actions .btn {
-  justify-content: center;
-}
 @media (max-width: 1000px) {
   .canvas:has(> .profile-card) {
     grid-template-columns: minmax(0, 1fr);
@@ -3134,14 +3116,17 @@ td {
     position: static;
   }
 }
-/* On a phone what needs action comes before the card, so it is on the first screen. */
+/* On a phone the heading first, then what needs action, so it is on the first screen, then the card. */
 @media (max-width: 1000px) {
   .canvas:has(> .profile-card) > .attention,
   .canvas:has(> .profile-card) > .attention-list {
     order: -1;
   }
-  .canvas:has(> .profile-card) > .crumb {
+  .canvas:has(> .profile-card) > .head {
     order: -2;
+  }
+  .canvas:has(> .profile-card) > .crumb {
+    order: -3;
   }
 }
 /* The four router choices: one row where there is room, two by two in a narrow form. */
@@ -3403,13 +3388,16 @@ fieldset.plain {
     height: 44px;
   }
 }
-/* On a phone the filters stack full width, each keeping its label (design-taste: a list is filtered from
-   a row above it). */
+/* On a phone the search takes a row of its own and the selects pair two to a row, each keeping its label
+   (design-taste: a list is filtered from a row above it). */
 @media (max-width: 600px) {
   .audit-filters {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  .audit-filters > .field.grow {
+    grid-column: 1 / -1;
   }
   .audit-filters .field,
   .audit-filters .field.grow {

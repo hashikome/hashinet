@@ -2,11 +2,11 @@
 
 import type { BusinessDetail, IssueList } from "@hashinet/types";
 import Link from "next/link";
-import { use, useEffect } from "react";
+import { use } from "react";
 import { BusinessActions, ClosedNotice } from "@/components/platform/business-lifecycle";
 import { AccessFact, ServiceAccessPanels } from "@/components/platform/service-access";
 import { BusinessMark } from "@/components/ui/business-mark";
-import { CopyText, Panel, Pill, Table } from "@/components/ui/ui";
+import { CopyText, Head, Panel, Pill, Table } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { longDate } from "@/lib/dates";
 import { issueTitle, venueStatus } from "@/lib/issues";
@@ -31,9 +31,6 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
     return { business, issues };
   }, [id, me.active.id]);
   const b = data.data?.business;
-  useEffect(() => {
-    if (b) document.title = `${b.name} · HashiNet`;
-  }, [b]);
   const crumb = (
     <div className="crumb">
       <Link href="/businesses">Businesses</Link> /
@@ -53,16 +50,15 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
   return (
     <>
       {crumb}
+      <Head
+        title={b.name}
+        sub={`${b.area}, ${b.region}`}
+        actions={<BusinessActions b={b} onChanged={data.reload} />}
+      />
       <aside className="profile-card">
         <div className="panel profile-body">
           <BusinessMark name={b.name} size={64} />
-          <div>
-            <h1>{b.name}</h1>
-            <p className="profile-address">
-              {b.area}, {b.region}
-            </p>
-            <p>Joined {longDate(b.createdAt)}</p>
-          </div>
+          <p>Joined {longDate(b.createdAt)}</p>
           <dl className="profile-list">
             <div>
               <dt>Owner</dt>
@@ -91,7 +87,6 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
             </div>
             <AccessFact access={b.serviceAccess} />
           </dl>
-          <BusinessActions b={b} onChanged={data.reload} />
         </div>
       </aside>
       <ClosedNotice b={b} onChanged={data.reload} />

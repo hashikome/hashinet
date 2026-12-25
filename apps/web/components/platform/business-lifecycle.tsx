@@ -24,7 +24,7 @@ export function BusinessActions({
   const [open, setOpen] = useState<"archive" | "hand" | null>(null);
   if (!b.lifecycle.mayArchive && !b.lifecycle.mayHandOver) return null;
   return (
-    <div className="profile-actions">
+    <>
       {b.lifecycle.mayHandOver ? (
         <Button onClick={() => setOpen("hand")}>Hand to another member</Button>
       ) : null}
@@ -39,7 +39,7 @@ export function BusinessActions({
       {open === "hand" ? (
         <HandOver b={b} onClose={() => setOpen(null)} onChanged={onChanged} />
       ) : null}
-    </div>
+    </>
   );
 }
 

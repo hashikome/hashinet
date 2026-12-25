@@ -1,11 +1,10 @@
 "use client";
 
-import type { BillClaimRecord, BillingAccount } from "@hashinet/types";
+import type { BillClaimRecord, BillingAccount, InvoiceRecord } from "@hashinet/types";
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
-import { BillActions, BilledTo, feeNote, InvoicesPanel } from "@/components/platform/billing";
-import { BusinessMark } from "@/components/ui/business-mark";
-import { Button, Panel, Table, useToast } from "@/components/ui/ui";
+import { use, useState } from "react";
+import { BillActions, feeNote, InvoicesPanel } from "@/components/platform/billing";
+import { Button, CopyText, Figs, Head, Panel, Table, useToast } from "@/components/ui/ui";
 import { api, messageOf } from "@/lib/api";
 import { fullDay, owesLine } from "@/lib/billing";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -24,9 +23,6 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
     [businessId],
   );
   const a = load.data;
-  useEffect(() => {
-    if (a) document.title = `${a.business.name} · HashiNet`;
-  }, [a]);
   const crumb = (
     <div className="crumb">
       <Link href="/billing">Billing</Link> /
@@ -44,40 +40,58 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
   return (
     <>
       {crumb}
-      <aside className="profile-card">
-        <div className="panel profile-body">
-          <BusinessMark name={a.business.name} size={64} />
-          <div>
-            <h1>{a.business.name}</h1>
-            <p className="profile-address">
-              {a.business.area}, {a.business.region}
-            </p>
-            <p>
-              <Link className="link" href={`/businesses/${a.business.id}`}>
-                Open business
-              </Link>
-            </p>
-          </div>
-          <dl className="profile-list">
-            <BilledTo owner={a.owner} />
-            <div>
-              <dt>Paid to HashiNet</dt>
-              <dd>
-                {tsh(a.paidTsh)}
-                <span className="sub">{a.dueTsh ? `${tsh(a.dueTsh)} due` : "nothing due"}</span>
-              </dd>
-            </div>
-          </dl>
+      {/* No side card: a filter row sits above the table, so the money is said in figures under the
+          heading and the table takes the width (prototype `bill`). */}
+      <Head
+        title={a.business.name}
+        sub={
+          <>
+            {a.business.area}, {a.business.region}
+            {a.owner ? (
+              <>
+                {" · Billed to "}
+                {a.owner.name}, <CopyText text={a.owner.email} />
+              </>
+            ) : null}
+            {" · "}
+            <Link className="link" href={`/businesses/${a.business.id}`}>
+              Open business
+            </Link>
+          </>
+        }
+        actions={
           <BillActions
             businessId={a.business.id}
             ownerName={a.owner?.name ?? null}
+            ownerEmail={a.owner?.email ?? null}
             owedTsh={a.dueTsh}
             says={owesLine(a.business.name, a.owed)}
             owed={a.owed}
             onDone={load.reload}
           />
-        </div>
-      </aside>
+        }
+      />
+      <Figs
+        items={[
+          ["Billed", tsh(a.billedTsh), invoicesLine(a.invoices)],
+          [
+            "Paid",
+            tsh(a.paidTsh),
+            a.collectedBp === null
+              ? "nothing billed"
+              : `${Math.round(a.collectedBp / 100)}% collected`,
+          ],
+          ["Due now", tsh(a.dueTsh), dueLine(a.owed, "nothing owed")],
+          [
+            "Overdue now",
+            tsh(a.overdueTsh),
+            dueLine(
+              a.owed.filter((i) => i.state === "overdue"),
+              "none past its date",
+            ),
+          ],
+        ]}
+      />
       <ToldAsPaid claims={a.claims} businessName={a.business.name} onConfirmed={load.reload} />
       <InvoicesPanel
         invoices={a.invoices}
@@ -90,6 +104,19 @@ export default function BillPage({ params }: { params: Promise<{ businessId: str
     </>
   );
 }
+
+/** Under Billed: how many invoices it was billed on, not counting void ones. */
+const invoicesLine = (invoices: InvoiceRecord[]) => {
+  const n = invoices.filter((i) => i.state !== "void").length;
+  return `${n} ${n === 1 ? "invoice" : "invoices"}`;
+};
+
+/** Under Due now and Overdue now: how many bills, and when the oldest fell due. */
+const dueLine = (owed: InvoiceRecord[], none: string) => {
+  const [oldest] = owed;
+  if (!oldest) return none;
+  return `${owed.length} ${owed.length === 1 ? "bill" : "bills"}, the oldest due by ${fullDay(oldest.dueOn)}`;
+};
 
 /**
  * What the business told HashiNet it paid, waiting for the money to arrive (prototype `bill`, "Told as

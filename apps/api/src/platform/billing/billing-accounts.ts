@@ -92,9 +92,16 @@ export class BillingAccounts {
     const invoices = rows.map((row) => invoiceRecord(row, now));
     const sum = (list: InvoiceRecord[], f: (i: InvoiceRecord) => number) =>
       list.reduce((total, i) => total + f(i), 0);
+    const billed = sum(
+      invoices.filter((i) => i.state !== "void"),
+      (i) => i.totalTsh - i.creditedTsh,
+    );
+    const paidTsh = sum(invoices, (i) => i.paidTsh);
     return {
       ...profile,
-      paidTsh: sum(invoices, (i) => i.paidTsh),
+      billedTsh: billed,
+      collectedBp: billed > 0 ? Math.round((paidTsh / billed) * 10_000) : null,
+      paidTsh,
       dueTsh: sum(owed, (i) => i.dueTsh),
       overdueTsh: sum(
         owed.filter((i) => i.state === "overdue"),

@@ -16,6 +16,7 @@ import { tsh } from "@/lib/money";
 import { matchesSearch } from "@/lib/search";
 import { useCan } from "@/lib/session";
 import { ClaimPaid, NamePaymentAccount } from "../books/expense-dialogs";
+import { Dialog } from "../ui/dialog";
 import { RowMenu } from "../ui/row-menu";
 import { Button, CopyText, Panel, Pill, Table, useToast } from "../ui/ui";
 import { IssueCreditNote, VoidInvoice } from "./invoice-corrections";
@@ -351,6 +352,7 @@ export function InvoicesPanel({
 export function BillActions({
   businessId,
   ownerName,
+  ownerEmail,
   owedTsh,
   says,
   owed = [],
@@ -358,6 +360,7 @@ export function BillActions({
 }: {
   businessId: string;
   ownerName: string | null;
+  ownerEmail: string | null;
   owedTsh: number;
   /** What is owed, said once, at the top of the dialog. */
   says: string;
@@ -369,29 +372,43 @@ export function BillActions({
   const toast = useToast();
   const [paying, setPaying] = useState(false);
   const [reminding, setReminding] = useState(false);
+  const [asking, setAsking] = useState(false);
   if (owedTsh <= 0) return null;
+  const first = ownerName?.split(" ")[0] ?? "the owner";
+  const remind = async () => {
+    setReminding(true);
+    try {
+      await api.post("/api/billing/reminders", { businessId });
+      setAsking(false);
+      toast(`Reminder sent to ${ownerName ?? "the owner"}.`);
+    } catch (e) {
+      toast(messageOf(e));
+    } finally {
+      setReminding(false);
+    }
+  };
   return (
-    <div className="profile-actions">
+    <>
       {can("billing.record") ? (
         <Button onClick={() => setPaying(true)}>Record payment</Button>
       ) : null}
-      {can("billing.remind") ? (
-        <Button
-          busy={reminding}
-          onClick={async () => {
-            setReminding(true);
-            try {
-              await api.post("/api/billing/reminders", { businessId });
-              toast(`Reminded ${ownerName ?? "the owner"} by email.`);
-            } catch (e) {
-              toast(messageOf(e));
-            } finally {
-              setReminding(false);
-            }
-          }}
-        >
-          Remind
-        </Button>
+      {can("billing.remind") ? <Button onClick={() => setAsking(true)}>Remind</Button> : null}
+      {asking ? (
+        // Remind sends HashiNet's own reminder email, so it only asks first, saying who gets what.
+        <Dialog label={`Remind ${first}`} onClose={() => setAsking(false)}>
+          <h2>Remind {first}</h2>
+          <p className="muted">
+            {ownerName ?? "The owner"} gets HashiNet's reminder email
+            {ownerEmail ? ` at ${ownerEmail}` : ""}. {says} It carries the invoice and how to pay,
+            and it's kept in the Audit log.
+          </p>
+          <div className="dialog-actions">
+            <Button kind="primary" busy={reminding} onClick={remind}>
+              Send reminder
+            </Button>
+            <Button onClick={() => setAsking(false)}>Cancel</Button>
+          </div>
+        </Dialog>
       ) : null}
       {paying ? (
         <RecordPayment
@@ -407,27 +424,6 @@ export function BillActions({
           }}
         />
       ) : null}
-    </div>
-  );
-}
-
-/** Who a bill goes to: the owner and their email, on a bill's and an invoice's card. */
-export function BilledTo({ owner }: { owner: BillingProfile["owner"] }) {
-  return (
-    <div>
-      <dt>Billed to</dt>
-      <dd>
-        {owner ? (
-          <>
-            {owner.name}
-            <span className="sub">
-              <CopyText text={owner.email} />
-            </span>
-          </>
-        ) : (
-          <span className="muted">No owner yet</span>
-        )}
-      </dd>
-    </div>
+    </>
   );
 }

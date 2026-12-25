@@ -174,6 +174,10 @@ export interface BillingProfile {
 
 /** A business's account with HashiNet (`GET /api/billing/account`): a bill, or the business's Bills to pay. */
 export interface BillingAccount extends BillingProfile {
+  /** Everything billed to it, less what was voided or credited. */
+  billedTsh: number;
+  /** What it has paid as a share of what was billed, in basis points; null when nothing was billed. */
+  collectedBp: number | null;
   /** Everything it has paid HashiNet. */
   paidTsh: number;
   dueTsh: number;

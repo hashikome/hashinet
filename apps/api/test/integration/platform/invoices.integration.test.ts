@@ -108,9 +108,11 @@ describe("a month's invoice", () => {
     // Once a business a month, however often it runs.
     expect(await invoices.issueMonth(NOV, AFTER)).toBe(0);
 
-    const { invoices: list } = (await c.request("GET", "/api/billing/account"))
-      .body as BillingAccount;
+    const account = (await c.request("GET", "/api/billing/account")).body as BillingAccount;
+    const list = account.invoices;
     expect(list).toHaveLength(1);
+    // The bill's figures: everything billed, and what share of it came in.
+    expect(account).toMatchObject({ billedTsh: 153_333, paidTsh: 0, collectedBp: 0 });
     const invoice = list[0] as InvoiceRecord;
     expect(invoice).toMatchObject({
       kind: "monthly_fees",
