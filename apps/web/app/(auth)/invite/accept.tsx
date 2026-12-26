@@ -1,6 +1,6 @@
 "use client";
 
-import type { InvitationPreview } from "@hashinet/types";
+import type { InvitationPreview, Me } from "@hashinet/types";
 import { useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
 import { ChooseSignIn } from "@/components/people/choose-sign-in";
@@ -20,6 +20,8 @@ type Page =
   | { kind: "used" }
   /** HashiNet or auth couldn't be asked; nothing is known of the link. */
   | { kind: "unchecked"; problem: string }
+  /** The link opened while someone else is signed in on this browser. */
+  | { kind: "wrong"; token: string; invite: InvitationPreview; signedInAs: string }
   | { kind: "link"; token: string; invite: InvitationPreview }
   | { kind: "waiting"; invites: Waiting[] };
 
@@ -88,7 +90,12 @@ export function AcceptInvitation() {
     try {
       if (token) {
         const invite = await api.post<InvitationPreview>("/api/auth/invitation/open", { token });
-        setPage({ kind: "link", token, invite });
+        const signedInAs = await whoIsSignedIn();
+        setPage(
+          signedInAs !== null && signedInAs !== invite.email
+            ? { kind: "wrong", token, invite, signedInAs }
+            : { kind: "link", token, invite },
+        );
       } else {
         const invites = await api.get<Waiting[]>("/api/invitations/mine");
         setPage({ kind: "waiting", invites });
@@ -119,10 +126,10 @@ export function AcceptInvitation() {
   if (page.kind === "used") {
     return (
       <AuthFrame>
-        <h1>You already have an account</h1>
+        <h1>Sign in to accept</h1>
         <p className="lead">
-          Sign in with the email this invitation was sent to. If you haven&apos;t joined yet, the
-          invitation is waiting for you there.
+          This email already has a HashiNet account. Sign in first, and the invitation is waiting
+          for you there.
         </p>
         <a className="btn primary big" href="/sign-in">
           Sign in
@@ -142,6 +149,30 @@ export function AcceptInvitation() {
     );
   }
   if (page.kind === "waiting") return <Invitations invites={page.invites} closed={closed} />;
+  if (page.kind === "wrong") {
+    const { token, invite, signedInAs } = page;
+    return (
+      <AuthFrame>
+        <h1>You&apos;re signed in as someone else</h1>
+        <p className="lead">
+          This invitation is for <b>{invite.email}</b>, and you&apos;re signed in as{" "}
+          <b>{signedInAs}</b>.
+        </p>
+        <button
+          className="btn primary big"
+          type="button"
+          onClick={() =>
+            void api
+              .post("/api/auth/sign-out")
+              .then(() => setPage({ kind: "link", token, invite }))
+              .catch((err: unknown) => setPage({ kind: "unchecked", problem: messageOf(err) }))
+          }
+        >
+          Sign out and continue
+        </button>
+      </AuthFrame>
+    );
+  }
 
   const { token, invite } = page;
   /** Opens the set-up with the answers. */
@@ -336,4 +367,15 @@ function Invitations({
       <p className="auth-terms auth-rule">{signedInAs}</p>
     </AuthFrame>
   );
+}
+
+/** Who is signed in on this browser, if anyone: the address, or null when no one is. */
+async function whoIsSignedIn(): Promise<string | null> {
+  try {
+    return (await api.get<Me>("/api/me")).email;
+  } catch (err) {
+    // Signed out, or signed in with no team here yet: no one whose account the link would mix up.
+    if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) return null;
+    throw err;
+  }
 }

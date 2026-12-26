@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Signing in follows auth's flow, as every product does. Every step after the email shows the address on its
+  own line with Not you?. Choose how to sign in leads with what to do without a passkey, then Use your
+  passkey and Use your password. Forgot password? sits under the field and sends the link at once, then
+  Check your email offers Send it again. The authenticator step is "Enter your authenticator code", with
+  "Lost your phone? Contact support". Choosing a password is one field with Show, then Set password.
+- Invitations: "Use a password"; "Sign in to accept" when the address already has an account; a page for a
+  link opened while someone else is signed in, with both addresses and Sign out and continue. Their fields
+  are 44px like the rest, and on a phone the footer stays on screen.
 - A list's count is said once, under the page heading ("1 of 3 venues" while filtered), never as the title of
   the box below the filters; an empty result says "Nothing matches these filters." with Clear filters only in
   the filter row. Businesses lists its invitations below the businesses, under Invitations; a business's

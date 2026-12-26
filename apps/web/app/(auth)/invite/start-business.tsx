@@ -203,7 +203,7 @@ export function StartBusiness({
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
-        className="input"
+        className="input big"
         type="text"
         value={String(v[key])}
         onChange={set(key)}
@@ -240,7 +240,7 @@ export function StartBusiness({
           <label htmlFor={`${prefix}-r`}>Region</label>
           <select
             id={`${prefix}-r`}
-            className="input"
+            className="input big"
             value={shownRegion}
             disabled={disabled}
             onChange={set(region)}
@@ -261,7 +261,7 @@ export function StartBusiness({
           <label htmlFor={`${prefix}-a`}>Area or street</label>
           <input
             id={`${prefix}-a`}
-            className="input"
+            className="input big"
             type="text"
             value={shownArea}
             disabled={disabled}

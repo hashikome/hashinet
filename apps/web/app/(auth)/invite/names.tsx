@@ -39,7 +39,7 @@ export function NameFields({
             <label htmlFor={`inv-${key}`}>{label}</label>
             <input
               id={`inv-${key}`}
-              className="input"
+              className="input big"
               type="text"
               autoComplete={fill}
               value={names[key]}

@@ -2217,7 +2217,7 @@ pre.csv {
     bottom: calc(var(--art) * -0.42);
   }
   .auth-panel {
-    padding: clamp(32px, 9vh, 96px) 0 176px;
+    padding: clamp(24px, 6vh, 96px) 0 136px;
   }
   .app {
     display: block;
@@ -5328,4 +5328,30 @@ button.person-head:focus-visible {
   .au-exp {
     padding-left: 0;
   }
+}
+
+/* Who is signing in: the address on its own line, then Not you? (auth's flow). */
+.auth-who {
+  margin: 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.auth-forgot {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.pw-show {
+  display: flex;
+  gap: 8px;
+}
+.pw-show .input {
+  flex: 1;
+  min-width: 0;
+}
+.pw-show .btn.big {
+  width: auto;
+  flex: none;
 }

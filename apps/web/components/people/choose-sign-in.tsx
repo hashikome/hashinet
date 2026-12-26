@@ -11,7 +11,7 @@ const STOPPED = "Setting up stopped partway. Open the link in your email again."
 
 /**
  * How an invited person will sign in, the end of every invitation (ADR-0019): Create a passkey first,
- * or Use a password instead, which opens the password field in place. `accept` hands the link and
+ * or Use a password, which opens the password field in place. `accept` hands the link and
  * the answers above to the API, once for a set-up, which opens it at auth; the way in is then set up
  * there, which makes the account, and the browser goes on to HashiNet's callback, which applies the
  * answers. It answers false when it couldn't (the caller shows why).
@@ -83,7 +83,7 @@ export function ChooseSignIn({
     } catch (err) {
       if (closed(err)) return;
       if (cancelled(err)) {
-        setError("The passkey wasn't created. Try again, or use a password instead.");
+        setError("The passkey wasn't created. Try again, or use a password.");
       } else if (startAgain(err)) {
         // The link opens again until a way in is set up, so the next try starts a new set-up.
         setAccepted(false);
@@ -153,7 +153,7 @@ export function ChooseSignIn({
                 requestAnimationFrame(() => document.getElementById("ipw")?.focus());
               }}
             >
-              Use a password instead
+              Use a password
             </button>
             {error ? (
               <div className="hint danger" role="alert">

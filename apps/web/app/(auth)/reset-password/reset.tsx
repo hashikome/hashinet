@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AuthFrame } from "@/components/people/auth-frame";
+import { ShownPassword } from "@/components/people/shown-password";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
 import { finish, linkRefused, refusalOf, resetFor, signInStep } from "@/lib/sign-in";
@@ -9,7 +10,7 @@ import { finish, linkRefused, refusalOf, resetFor, signInStep } from "@/lib/sign
 /**
  * The page a reset link opens (prototype `reset`): its token is in the query, as auth's sign-in
  * service writes it, read once and then taken out of the address bar. Saving the password signs the
- * person in ("Save and sign in"); someone with an authenticator app gives its code first. The page
+ * person in ("Set password"); someone with an authenticator app gives its code first. The page
  * first asks which address the link is for, so the person sees it and a password manager saves the
  * new password under it; a link that is wrong or used up says so before anything is typed.
  */
@@ -102,9 +103,10 @@ export function ResetPassword() {
   if (totp) {
     return (
       <AuthFrame>
-        <h1>Confirm it&apos;s you</h1>
+        <h1>Enter your authenticator code</h1>
+        <Who email={email} />
         <p className="lead">
-          Your password is saved. Enter the 6-digit code your authenticator app shows for HashiNet.
+          Your password is set. The 6-digit code your authenticator app shows for HashiNet.
         </p>
         <form className="form" noValidate onSubmit={submit}>
           <OtpBoxes
@@ -123,24 +125,18 @@ export function ResetPassword() {
   }
   return (
     <AuthFrame>
-      <h1>Choose a new password</h1>
-      <p className="lead">
-        For <strong>{email}</strong>.
-      </p>
+      <h1>Choose a password</h1>
+      <Who email={email} />
       <form className="form" noValidate onSubmit={submit}>
         <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
         <div className="field">
-          <label htmlFor="npw">New password</label>
-          <input
+          <label htmlFor="npw">Password</label>
+          <ShownPassword
             id="npw"
-            className="input big"
-            type="password"
-            autoComplete="new-password"
-            required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "npw-hint npw-error" : "npw-hint"}
+            onChange={setPassword}
+            invalid={error !== ""}
+            describedBy={error ? "npw-hint npw-error" : "npw-hint"}
           />
           <div className="hint" id="npw-hint">
             {PASSWORD_HINT}
@@ -152,9 +148,21 @@ export function ResetPassword() {
           ) : null}
         </div>
         <button className="btn primary big" type="submit" disabled={busy}>
-          Save and sign in
+          Set password
         </button>
       </form>
     </AuthFrame>
+  );
+}
+
+/** Who the link is for: the address on its own line, then Not you? to sign in as someone else. */
+function Who({ email }: { email: string }) {
+  return (
+    <p className="auth-who">
+      <b>{email}</b>
+      <a className="link" href="/sign-in">
+        Not you?
+      </a>
+    </p>
   );
 }

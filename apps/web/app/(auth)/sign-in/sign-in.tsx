@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
 import { KEY_ICON } from "@/components/people/key-icon";
+import { ShownPassword } from "@/components/people/shown-password";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { calendarDay, longDate } from "@/lib/dates";
@@ -24,7 +25,6 @@ type Screen =
   | "email"
   | "method"
   | "password"
-  | "forgot"
   | "sent"
   | "totp"
   | "confirm-email"
@@ -110,7 +110,7 @@ export function SignIn() {
         );
       } catch (e) {
         if (cancelled(e)) {
-          setError("No passkey for this email on this device. Use your password instead.");
+          setError("No passkey for this email on this device. Use your password.");
           return;
         }
         throw e;
@@ -163,10 +163,13 @@ export function SignIn() {
       <AuthFrame>
         <h1>Choose how to sign in</h1>
         <SigningInAs email={email} onChange={() => go("email")} />
+        <p className="lead">
+          No passkey on this device? Use your password, then your authenticator app if you have one.
+        </p>
         {passkeysSupported() ? (
           <button className="btn primary big" type="button" onClick={byPasskey} disabled={busy}>
             {KEY_ICON}
-            <span>Use a passkey</span>
+            <span>Use your passkey</span>
           </button>
         ) : null}
         <button
@@ -182,9 +185,6 @@ export function SignIn() {
             {error}
           </p>
         ) : null}
-        <p className="auth-terms auth-rule">
-          No passkey on this device? Use your password, then your authenticator app if you have one.
-        </p>
       </AuthFrame>
     );
   }
@@ -196,12 +196,7 @@ export function SignIn() {
         <SigningInAs email={email} onChange={() => go("email")} />
         <form className="form" noValidate onSubmit={submitPassword}>
           <div className="field">
-            <div className="label-row">
-              <label htmlFor="pw">Password</label>
-              <button className="link" type="button" onClick={() => go("forgot")}>
-                Forgot your password?
-              </button>
-            </div>
+            <label htmlFor="pw">Password</label>
             {/* The address goes with the password, so a password manager files them together. */}
             <input type="email" autoComplete="username" value={email} readOnly hidden />
             <input
@@ -220,6 +215,15 @@ export function SignIn() {
                 {error}
               </div>
             ) : null}
+            {/* Forgot already knows the email: the link is sent on the press. */}
+            <button
+              className="link auth-forgot"
+              type="button"
+              onClick={() => void sendReset()}
+              disabled={busy}
+            >
+              Forgot password?
+            </button>
           </div>
           <button className="btn primary big" type="submit" disabled={busy}>
             Sign in
@@ -229,59 +233,30 @@ export function SignIn() {
     );
   }
 
-  if (screen === "forgot") {
-    return (
-      <AuthFrame>
-        <h1>Reset your password</h1>
-        <p className="lead">
-          We&apos;ll email a link to <b>{email}</b>. It expires in one hour.
-        </p>
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendReset();
-          }}
-        >
-          <button className="btn primary big" type="submit" disabled={busy}>
-            Email me a link
-          </button>
-          {error ? (
-            <p className="danger" role="alert">
-              {error}
-            </p>
-          ) : null}
-        </form>
-        <p className="auth-terms auth-rule">
-          <button className="link" type="button" onClick={() => go("password")}>
-            Back to your password
-          </button>
-        </p>
-      </AuthFrame>
-    );
-  }
-
   if (screen === "sent") {
     return (
       <AuthFrame>
         <h1>Check your email</h1>
+        <SigningInAs email={email} onChange={() => go("email")} />
         <p className="lead">
-          If <b>{email}</b> has a HashiNet account, a link to reset its password is on its way. It
-          expires in one hour.
+          If this email has a HashiNet account, a link to choose a password is on its way. It works
+          for one hour.
         </p>
-        <p className="auth-terms auth-rule">
-          No email? Check your spam folder, or{" "}
-          <button className="link" type="button" onClick={() => void sendReset()} disabled={busy}>
-            send another
-          </button>
-          .
-        </p>
+        <button
+          className="btn secondary big"
+          type="button"
+          onClick={() => void sendReset()}
+          disabled={busy}
+        >
+          Send it again
+        </button>
         {error ? (
           <p className="danger" role="alert">
             {error}
           </p>
         ) : null}
-        <p className="auth-terms">
+        <p className="auth-terms auth-rule">
+          No email? Check your spam folder.{" "}
           <button className="link" type="button" onClick={() => go("email")}>
             Back to sign in
           </button>
@@ -293,8 +268,9 @@ export function SignIn() {
   if (screen === "totp") {
     return (
       <AuthFrame>
-        <h1>Confirm it&apos;s you</h1>
-        <p className="lead">Enter the 6-digit code your authenticator app shows for HashiNet.</p>
+        <h1>Enter your authenticator code</h1>
+        <SigningInAs email={email} onChange={() => go("email")} />
+        <p className="lead">The 6-digit code your authenticator app shows for HashiNet.</p>
         <form className="form" noValidate onSubmit={submitTotp}>
           <OtpBoxes
             label="Code from your authenticator app"
@@ -309,15 +285,9 @@ export function SignIn() {
         </form>
         <p className="auth-terms auth-rule">
           Lost your phone?{" "}
-          {/* Auth's flow is past the choice now, so a passkey needs a new attempt. */}
-          <button className="link" type="button" onClick={() => run(() => startFor(email))}>
-            Use a passkey
-          </button>{" "}
-          instead, or{" "}
           <a className="link" href={AUTH_SUPPORT}>
-            contact support
+            Contact support
           </a>
-          .
         </p>
       </AuthFrame>
     );
@@ -327,8 +297,9 @@ export function SignIn() {
     return (
       <AuthFrame>
         <h1>Confirm your email</h1>
+        <SigningInAs email={email} onChange={() => go("email")} />
         <p className="lead">
-          We emailed a 6-digit code to <b>{email}</b>, to make sure it&apos;s yours.
+          We emailed a 6-digit code to this address, to make sure it&apos;s yours.
         </p>
         <form className="form" noValidate onSubmit={submitEmailCode}>
           <OtpBoxes
@@ -360,21 +331,19 @@ export function SignIn() {
   if (screen === "change-password") {
     return (
       <AuthFrame>
-        <h1>Choose a new password</h1>
+        <h1>Choose a password</h1>
+        <SigningInAs email={email} onChange={() => go("email")} />
         <p className="lead">Your password must be changed before you go on.</p>
         <form className="form" noValidate onSubmit={submitNewPassword}>
           <input type="email" autoComplete="username" value={email} readOnly hidden />
           <div className="field">
-            <label htmlFor="npw">New password</label>
-            <input
+            <label htmlFor="npw">Password</label>
+            <ShownPassword
               id="npw"
-              className="input big"
-              type="password"
-              autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "npw-hint npw-error" : "npw-hint"}
+              onChange={setPassword}
+              invalid={error !== ""}
+              describedBy={error ? "npw-hint npw-error" : "npw-hint"}
             />
             <div className="hint" id="npw-hint">
               {PASSWORD_HINT}
@@ -386,7 +355,7 @@ export function SignIn() {
             ) : null}
           </div>
           <button className="btn primary big" type="submit" disabled={busy}>
-            Save and sign in
+            Set password
           </button>
         </form>
       </AuthFrame>
@@ -464,12 +433,12 @@ export function SignIn() {
           owner of your business, adds you and sends an invitation.
         </p>
         <p>
-          <b>Forgot your password?</b> Choose Use your password, then Forgot your password? The link
+          <b>Forgot your password?</b> Choose Use your password, then Forgot password? The link
           expires in one hour.
         </p>
         <p>
-          <b>Lost your phone with the authenticator app?</b> Sign in with a passkey instead, and
-          remove the app in Settings. No passkey?{" "}
+          <b>Lost your phone with the authenticator app?</b> Sign in with your passkey, and remove
+          the app in Settings. No passkey?{" "}
           <a className="link" href={AUTH_SUPPORT}>
             Contact support
           </a>
@@ -488,12 +457,13 @@ export function SignIn() {
   );
 }
 
+/** Every step after the email says who: the address on its own line, then Not you? back to the email. */
 function SigningInAs({ email, onChange }: { email: string; onChange: () => void }) {
   return (
-    <p className="lead">
-      Signing in as <b>{email}</b>.{" "}
+    <p className="auth-who">
+      <b>{email}</b>
       <button className="link" type="button" onClick={onChange}>
-        Change
+        Not you?
       </button>
     </p>
   );
