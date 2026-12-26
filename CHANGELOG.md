@@ -2,11 +2,14 @@
 
 ## Unreleased
 
-- Signing in follows auth's flow, as every product does. Every step after the email shows the address on its
-  own line with Not you?. Choose how to sign in leads with what to do without a passkey, then Use your
-  passkey and Use your password. Forgot password? sits under the field and sends the link at once, then
-  Check your email offers Send it again. The authenticator step is "Enter your authenticator code", with
+- Signing in follows auth's flow, as every product does. Every step after the email shows the address with
+  Not you? beside it. Choose how to sign in says "A passkey signs you in with your fingerprint, face or
+  screen lock.", then Use your passkey and Use your password, words only. Enter your password and Check
+  your email have a back arrow to the step before. Forgot password? sits under the field and sends the link
+  at once, then Check your email names the sender and offers Send it again. The authenticator step is "Enter your authenticator code", with
   "Lost your phone? Contact support". Choosing a password is one field with Show, then Set password.
+  Need help signing in? asks three questions in sign-in order, each Contact support opening auth's form.
+  "By continuing, you agree to the Terms…" moves from the sign-in to the button that creates the account.
 - Invitations: "Use a password"; "Sign in to accept" when the address already has an account; a page for a
   link opened while someone else is signed in, with both addresses and Sign out and continue. Their fields
   are 44px like the rest, and on a phone the footer stays on screen.
