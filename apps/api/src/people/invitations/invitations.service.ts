@@ -15,7 +15,7 @@ import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing
 import { OnboardingService } from "../../platform/onboarding/onboarding.service.js";
 import { keptByInvitation } from "../lifecycle/rules.js";
 import { InvitationSender } from "./invitation-sender.js";
-import { latestOnly, shown, stateOf, unended } from "./listing.js";
+import { isReplaced, latestOnly, resentOnly, shown, stateOf, unended } from "./listing.js";
 import { pending } from "./pending.js";
 
 const line = (max: number) => oneLine(max).min(1, "is required");
@@ -152,7 +152,7 @@ export class InvitationsService {
     const current = await this.db.invitation.findFirst({
       where: { id, ...shown(), ...NEW_BUSINESS },
     });
-    if (!current) throw invitationGone();
+    if (!current || (await isReplaced(this.db, current))) throw invitationGone();
     const sent = await this.sender.send(visitor, current.email, {
       team: null,
       role: "owner",
@@ -160,13 +160,19 @@ export class InvitationsService {
       inviter: staff.name,
     });
     await this.db.$transaction(async (tx) => {
-      await tx.invitation.update({
-        where: { id },
+      const resent = await tx.invitation.updateMany({
+        where: { ...resentOnly(current), ...NEW_BUSINESS },
         data: {
           authInvitationId: sent.authInvitationId,
           expiresAt: sent.expiresAt,
           revokedAt: null,
+          invitedById: staff.membershipId,
         },
+      });
+      if (resent.count === 0) throw invitationGone();
+      await tx.invitation.updateMany({
+        where: { ...unended(), email: current.email, ...NEW_BUSINESS, id: { not: id } },
+        data: { revokedAt: new Date() },
       });
       await this.audit.record(
         staff,

@@ -16,3 +16,7 @@ export const deviceOf = (d: { deviceName: string | null }): string => d.deviceNa
 
 /** The name a person goes by in a sentence: "Grace", from "Grace Wambura". */
 export const firstName = (name: string): string => name.split(/\s+/)[0] ?? name;
+
+/** "3 venues", or "1 of 3 venues" while a filter hides some: a list's count, said under its page's heading. */
+export const counted = (shown: number, total: number, one: string, many = `${one}s`): string =>
+  `${shown === total ? "" : `${shown} of `}${total} ${total === 1 ? one : many}`;

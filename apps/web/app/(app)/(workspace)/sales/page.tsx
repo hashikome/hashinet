@@ -9,6 +9,7 @@ import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { counted } from "@/lib/words";
 
 const METHOD: Record<RevenueSource, string> = {
   cash: "Cash",
@@ -57,7 +58,10 @@ export default function PaymentsPage() {
 
   return (
     <>
-      <Head title="Sales" sub={`${label ? `${label} · ` : ""}what guests paid · ${scope}`} />
+      <Head
+        title="Sales"
+        sub={`${label ? `${label} · ` : ""}what guests paid${data ? ` · ${counted(data.count, data.count, "payment")}` : ""} · ${scope}`}
+      />
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
       {data ? (
         <>
@@ -106,7 +110,7 @@ export default function PaymentsPage() {
               </form>
             </section>
           ) : null}
-          <Panel title={`${data.count} ${data.count === 1 ? "payment" : "payments"}`}>
+          <Panel>
             {rows.length ? (
               <Table
                 cols={[

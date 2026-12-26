@@ -2,7 +2,8 @@
 
 import type { BusinessDetail, IssueList } from "@hashinet/types";
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
+import { PersonRow } from "@/components/people/person-row";
 import { BusinessActions, ClosedNotice } from "@/components/platform/business-lifecycle";
 import { AccessFact, ServiceAccessPanels } from "@/components/platform/service-access";
 import { BusinessMark } from "@/components/ui/business-mark";
@@ -152,30 +153,42 @@ export default function BusinessPage({ params }: { params: Promise<{ id: string 
         access={b.serviceAccess}
         onChanged={data.reload}
       />
-      <Panel title="Owners and managers">
-        <Table
-          cols={[["Name"], ["Role"], ["Venues"]]}
-          rows={b.people.map((p) => ({
-            key: p.membershipId,
-            cells: [
-              <div key="n">
-                <div className="name">{p.name}</div>
-                <div className="sub">
-                  <CopyText text={p.email} />
-                </div>
-              </div>,
-              ROLE_NAME[p.role],
-              p.venues.length ? (
-                p.venues.join(", ")
-              ) : (
-                <span className="muted" key="v">
-                  Every venue
-                </span>
-              ),
-            ],
-          }))}
-        />
-      </Panel>
+      <Owners people={b.people} />
     </>
+  );
+}
+
+/** Who runs the business, as people's rows: the name and "role · email", opened to the facts. */
+function Owners({ people }: { people: BusinessDetail["people"] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <Panel title="Owners and managers">
+      <ul className="rows person-rows">
+        {people.map((p) => (
+          <PersonRow
+            key={p.membershipId}
+            id={p.membershipId}
+            initial={p.name.charAt(0)}
+            name={p.name}
+            line={`${ROLE_NAME[p.role]} · ${p.email}`}
+            mark={null}
+            aside={null}
+            columns={[
+              {
+                title: "",
+                facts: [
+                  ["Email", <CopyText key="e" text={p.email} />],
+                  ["Role", ROLE_NAME[p.role]],
+                  ["Venues", p.venues.length ? p.venues.join(", ") : "Every venue"],
+                ],
+              },
+            ]}
+            actions={null}
+            open={open === p.membershipId}
+            onToggle={() => setOpen(open === p.membershipId ? null : p.membershipId)}
+          />
+        ))}
+      </ul>
+    </Panel>
   );
 }

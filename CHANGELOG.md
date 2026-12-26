@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A list's count is said once, under the page heading ("1 of 3 venues" while filtered), never as the title of
+  the box below the filters; an empty result says "Nothing matches these filters." with Clear filters only in
+  the filter row. Businesses lists its invitations below the businesses, under Invitations; a business's
+  owners and managers are people's rows.
+- Accounts: a blocked action is still a button and says why when pressed; your own account offers Account and
+  security. Change role's choices are cards, the chosen one outlined.
+- Sending an invitation again checks what inviting checks (already on the team, an invitation from someone
+  above), never revives one a later invitation replaced, writes only if no one changed it meanwhile, and makes
+  the sender its inviter.
 - People and Team rows open at every width: the account (Name, Email, Role "since {date}", Status, Audit
   log) beside their place here (Venues, "Invited by {name}, on {date}", Last active), then the actions flat
   below. Memberships record when their role began and the invitation they joined by (a migration, filled

@@ -122,7 +122,7 @@ export default function IssuesPage() {
         </form>
       </section>
       {list.data ? (
-        <Panel title={`${rows.length} ${rows.length === 1 ? "item" : "items"}`}>
+        <Panel>
           {rows.length ? (
             <Table
               cols={[

@@ -19,6 +19,7 @@ import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { counted } from "@/lib/words";
 
 type Open = { kind: "add" } | { kind: "correct" | "void" | "pay"; line: ExpenseLine } | null;
 const STATUSES: [string, string][] = [
@@ -63,7 +64,7 @@ export default function ExpensesPage() {
   const head = (
     <Head
       title="Expenses"
-      sub={`What ${me.active.business?.name ?? "the business"} spends · ${scope}`}
+      sub={`What ${me.active.business?.name ?? "the business"} spends${list.data ? ` · ${counted(list.data.lines.length, list.data.lines.length, "expense")}` : ""} · ${scope}`}
       actions={
         can("expense.record") ? (
           <Button kind="primary" icon="plus" onClick={() => setOpen({ kind: "add" })}>
@@ -171,7 +172,7 @@ export default function ExpensesPage() {
               </div>
             </form>
           </section>
-          <Panel title={`${data.lines.length} ${data.lines.length === 1 ? "expense" : "expenses"}`}>
+          <Panel>
             {data.lines.length ? (
               <Table
                 cols={[

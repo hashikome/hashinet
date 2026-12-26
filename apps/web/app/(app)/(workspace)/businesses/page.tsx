@@ -9,6 +9,7 @@ import { api, messageOf } from "@/lib/api";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
+import { counted } from "@/lib/words";
 
 /**
  * Businesses (prototype `businesses`): every business and whether it serves, each row opening its
@@ -49,7 +50,7 @@ export default function BusinessesPage() {
         title="Businesses"
         sub={
           list.data
-            ? `${list.data.businesses.length} ${list.data.businesses.length === 1 ? "business" : "businesses"}, ${venueCount} ${venueCount === 1 ? "venue" : "venues"}`
+            ? `${counted(businesses.length, list.data.businesses.length, "business", "businesses")}, ${venueCount} ${venueCount === 1 ? "venue" : "venues"}`
             : "Every business on HashiNet"
         }
         actions={
@@ -61,18 +62,6 @@ export default function BusinessesPage() {
         }
       />
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
-      {list.data?.invitations.length ? (
-        <Panel title="Invited to start a business">
-          <InvitationRows
-            invitations={list.data.invitations}
-            roleOf={() => "Owner of a new business"}
-            doesOf={() => "Starts their business on HashiNet: its venues, team and billing"}
-            base="/api/invitations"
-            mayAct={mayInvite}
-            act={act}
-          />
-        </Panel>
-      ) : null}
       {list.data ? (
         <>
           <section className="panel">
@@ -90,9 +79,7 @@ export default function BusinessesPage() {
               </div>
             </form>
           </section>
-          <Panel
-            title={`${businesses.length} ${businesses.length === 1 ? "business" : "businesses"}`}
-          >
+          <Panel>
             {businesses.length ? (
               <Table
                 cols={[
@@ -135,6 +122,18 @@ export default function BusinessesPage() {
               </p>
             )}
           </Panel>
+          {list.data?.invitations.length ? (
+            <Panel title="Invitations">
+              <InvitationRows
+                invitations={list.data.invitations}
+                roleOf={() => "Owner of a new business"}
+                doesOf={() => "Starts their business on HashiNet: its venues, team and billing"}
+                base="/api/invitations"
+                mayAct={mayInvite}
+                act={act}
+              />
+            </Panel>
+          ) : null}
         </>
       ) : null}
       {inviting ? (

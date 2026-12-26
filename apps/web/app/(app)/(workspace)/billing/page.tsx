@@ -10,6 +10,7 @@ import { monthName } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { tsh } from "@/lib/money";
 import { useVenues } from "@/lib/venues";
+import { counted } from "@/lib/words";
 
 /** Billing: what every business owes HashiNet, for HashiNet's admin and managers. */
 export default function BillingPage() {
@@ -102,7 +103,10 @@ function PlatformBilling() {
   };
   return (
     <>
-      <Head title="Billing" sub={`${label}${label ? " · " : ""}What each business owes HashiNet`} />
+      <Head
+        title="Billing"
+        sub={`${label}${label ? " · " : ""}What each business owes HashiNet${o ? ` · ${counted(rows.length, o.rows.length, "business", "businesses")}` : ""}`}
+      />
       {load.error ? <LoadFailed error={load.error} retry={load.reload} /> : null}
       {t ? (
         <Figs
@@ -214,7 +218,7 @@ function PlatformBilling() {
         </form>
       </section>
       {o ? (
-        <Panel title={`${rows.length} ${rows.length === 1 ? "business" : "businesses"}`}>
+        <Panel>
           {rows.length ? (
             <Table
               cols={[

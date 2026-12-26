@@ -36,7 +36,7 @@ export function stateOf(row: { revokedAt: Date | null; expiresAt: Date }, now = 
 
 type Row = {
   email: string;
-  scope: string;
+  scope: Prisma.InvitationWhereInput["scope"] & string;
   businessId: string | null;
   createdAt: Date;
   revokedAt: Date | null;
@@ -64,4 +64,37 @@ export async function latestOnly<T extends Row>(db: Reader, rows: T[]): Promise<
         l.createdAt.getTime() > r.createdAt.getTime(),
     );
   return rows.filter((r) => stateOf(r) === "waiting" || !replaced(r));
+}
+
+type Lookup = { invitation: { findFirst: Prisma.TransactionClient["invitation"]["findFirst"] } };
+
+/** Whether a later invitation to the same address, in the same workspace, replaced this one. */
+export async function isReplaced(db: Lookup, row: Row): Promise<boolean> {
+  const later = await db.invitation.findFirst({
+    where: {
+      email: row.email,
+      scope: row.scope,
+      businessId: row.businessId,
+      createdAt: { gt: row.createdAt },
+    },
+    select: { id: true },
+  });
+  return later !== null;
+}
+
+/**
+ * What sending an invitation again writes, only while it is still as it was read: neither accepted, nor
+ * revoked or sent again meanwhile. Whoever sends it again becomes its sender.
+ */
+export function resentOnly(row: {
+  id: string;
+  revokedAt: Date | null;
+  authInvitationId: string | null;
+}) {
+  return {
+    id: row.id,
+    acceptedAt: null,
+    revokedAt: row.revokedAt,
+    authInvitationId: row.authInvitationId,
+  } satisfies Prisma.InvitationWhereInput;
 }

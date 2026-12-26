@@ -320,6 +320,40 @@ describe("HashiNet's team", () => {
       404,
     );
   });
+
+  test("sending an ended invitation again is inviting again: its checks, its sender, never a replaced one", async () => {
+    const { c: admin } = await staff("admin");
+    const invite = async (email: string) =>
+      (
+        (await admin.request("POST", "/api/team/invitations", { email, role: "operator" }))
+          .body as { invitation: { id: string } }
+      ).invitation.id;
+    const resend = (c: Client, id: string) =>
+      c.request("POST", `/api/team/invitations/${id}/resend`);
+
+    // Revoked, then the person joined another way: sending it again is refused.
+    const first = await invite("joined@example.com");
+    expect((await admin.request("DELETE", `/api/team/invitations/${first}`)).status).toBe(204);
+    await platformMember(t.db, { email: "joined@example.com", name: "Joined", role: "operator" });
+    expect((await resend(admin, first)).status).toBe(409);
+
+    // Revoked and invited again: the old one is replaced, and can't be sent again.
+    const old = await invite("again@example.com");
+    await admin.request("DELETE", `/api/team/invitations/${old}`);
+    const fresh = await invite("again@example.com");
+    expect((await resend(admin, old)).status).toBe(404);
+
+    // Whoever sends it again becomes its sender.
+    const { c: manager } = await staff("manager");
+    expect((await resend(manager, fresh)).status).toBe(200);
+    expect(await t.db.invitation.findUniqueOrThrow({ where: { id: fresh } })).toMatchObject({
+      invitedById: (
+        await t.db.membership.findFirstOrThrow({
+          where: { user: { email: "manager@example.com" } },
+        })
+      ).id,
+    });
+  });
 });
 
 async function venueOf(name: string, businessId?: string) {

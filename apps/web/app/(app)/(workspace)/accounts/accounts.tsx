@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icons";
-import { Button, Field, Head, Panel, useToast } from "@/components/ui/ui";
+import { Button, ButtonLink, Field, Head, Panel, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
 import { longDate, shortDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
@@ -471,43 +471,64 @@ function Actions({
   self: boolean;
   onAct: (a: AccountRecord, kind: "deactivate" | "reactivate" | "verify" | "sign-out") => void;
 }) {
-  const [verify, setVerify] = useState<VerifyState | null>(null);
-  // The last check and the checks left, under the buttons; why a check can't run is said on pressing.
-  useEffect(() => {
-    if (!a.mayVerify) return;
-    api
-      .get<VerifyState>(`/api/accounts/${a.id}/verify`)
-      .then(setVerify)
-      .catch(() => setVerify(null));
-  }, [a.id, a.mayVerify]);
-  const why = self
-    ? "Your own account: change it on Account and security."
-    : a.state === "active" && !a.mayBeSignedOut
-      ? "Only someone above them on HashiNet's team acts on this account."
-      : !admin && a.state === "active"
-        ? "Only HashiNet's admin deactivates an account."
-        : null;
+  // A blocked action is still a button, and pressing it says why: never a line under the buttons.
+  const [refused, setRefused] = useState<string | null>(null);
+  const first = a.name.split(" ")[0] ?? a.name;
+  if (self) {
+    return (
+      <div className="acct-actions">
+        <div className="actions">
+          <ButtonLink href="/account">Account and security</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+  const active = a.state === "active";
+  const blocked = (why: string) => ({
+    className: "paused",
+    "aria-disabled": "true" as const,
+    onClick: () => setRefused(why),
+  });
   const deactivate = a.mayDeactivate || a.deactivateRefused !== null;
   return (
     <div className="acct-actions">
-      {a.mayBeSignedOut || a.mayVerify || deactivate || a.mayReactivate ? (
-        <div className="actions">
-          {a.mayBeSignedOut ? <Button onClick={() => onAct(a, "sign-out")}>Sign out</Button> : null}
-          {a.mayVerify ? <Button onClick={() => onAct(a, "verify")}>Verify identity</Button> : null}
-          {deactivate ? (
-            <Button kind="danger" onClick={() => onAct(a, "deactivate")}>
-              Deactivate
+      <div className="actions">
+        {a.mayBeSignedOut ? (
+          <Button onClick={() => onAct(a, "sign-out")}>Sign out</Button>
+        ) : active ? (
+          <Button
+            {...blocked(`Only someone above ${first} on HashiNet's team acts on this account.`)}
+          >
+            Sign out
+          </Button>
+        ) : null}
+        {a.mayVerify ? <Button onClick={() => onAct(a, "verify")}>Verify identity</Button> : null}
+        {deactivate ? (
+          <Button kind="danger" onClick={() => onAct(a, "deactivate")}>
+            Deactivate
+          </Button>
+        ) : !admin && active ? (
+          <Button kind="danger" {...blocked("Only HashiNet's admin deactivates an account.")}>
+            Deactivate
+          </Button>
+        ) : null}
+        {a.mayReactivate ? (
+          <Button kind="primary" onClick={() => onAct(a, "reactivate")}>
+            Reactivate
+          </Button>
+        ) : null}
+      </div>
+      {refused ? (
+        <Dialog label="Not yours to do" onClose={() => setRefused(null)}>
+          <h2>Not yours to do</h2>
+          <p>{refused}</p>
+          <div className="dialog-actions">
+            <Button kind="primary" onClick={() => setRefused(null)}>
+              OK
             </Button>
-          ) : null}
-          {a.mayReactivate ? (
-            <Button kind="primary" onClick={() => onAct(a, "reactivate")}>
-              Reactivate
-            </Button>
-          ) : null}
-        </div>
+          </div>
+        </Dialog>
       ) : null}
-      {verify?.last ? <p className="muted small">{lastCheck(verify)}</p> : null}
-      {why ? <p className="muted">{why}</p> : null}
     </div>
   );
 }

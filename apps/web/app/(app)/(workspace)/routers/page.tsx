@@ -8,6 +8,7 @@ import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { counted } from "@/lib/words";
 
 /**
  * Routers (prototype `routers`): the platform's across every business, or a business's own, following
@@ -53,7 +54,7 @@ export default function RoutersPage() {
     <>
       <Head
         title="Routers"
-        sub={`${serving} serving${down ? `, ${down} not serving` : ""} · ${platform ? "every business" : shown.length === 1 && shown[0] ? shown[0].name : "your venues"}`}
+        sub={`${serving} serving${down ? `, ${down} not serving` : ""} · ${counted(list.length, all.length, "router")} · ${platform ? "every business" : shown.length === 1 && shown[0] ? shown[0].name : "your venues"}`}
       />
       {data.error ? <LoadFailed error={data.error} retry={data.reload} /> : null}
       {all.length ? (
@@ -91,7 +92,7 @@ export default function RoutersPage() {
         </section>
       ) : null}
       {data.data ? (
-        <Panel title={`${list.length} ${list.length === 1 ? "router" : "routers"}`}>
+        <Panel>
           {list.length ? (
             <Table
               cols={[

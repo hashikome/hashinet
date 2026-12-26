@@ -255,8 +255,6 @@ export function InvoicesPanel({
   );
   const statuses = [...new Set(every.map((r) => r.status))];
   const title = notes.length ? "Invoices and credit notes" : "Invoices";
-  const count =
-    rows.length === every.length ? `${every.length}` : `${rows.length} of ${every.length}`;
   // The filters stand on the page ground above the panel, as on Expenses and the Audit log.
   return (
     <>
@@ -289,7 +287,7 @@ export function InvoicesPanel({
           </div>
         </form>
       ) : null}
-      <Panel title={`${title} · ${count}`}>
+      <Panel title={title}>
         {rows.length ? (
           <Table
             cols={[["Invoice"], ["Issued date"], ["Due date"], ["Total", true], ["Status"], [""]]}

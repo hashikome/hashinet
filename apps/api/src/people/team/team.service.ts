@@ -37,7 +37,14 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
 import { invitationRecordOf } from "../invitations/invitations.service.js";
-import { latestOnly, shown, unended } from "../invitations/listing.js";
+import {
+  isReplaced,
+  latestOnly,
+  resentOnly,
+  shown,
+  stateOf,
+  unended,
+} from "../invitations/listing.js";
 import { pending, withdrawInvitations, withdrawOffersTo } from "../invitations/pending.js";
 import { removedEmail } from "../lifecycle/removed-email.js";
 import { removedIfNoRole } from "../lifecycle/rules.js";
@@ -166,22 +173,7 @@ export class TeamService {
   ): Promise<InvitationRecord> {
     if (!assignableRoles(staff.role).includes(input.role)) throw outranked();
     const venues = await this.venuesFor(staff, input.role, input.venueIds);
-    const already = await this.db.membership.findFirst({
-      where: { ...workspace(staff), status: "active", user: { email: input.email } },
-    });
-    if (already) {
-      throw new ConflictException(apiError("CONFLICT", "This person is already on this team."));
-    }
-    // A new invitation replaces a pending one only where the inviter could revoke that one.
-    const earlier = await this.db.invitation.findMany({
-      where: { ...unended(), email: input.email, ...workspace(staff) },
-      select: { role: true, venueIds: true },
-    });
-    if (earlier.some((i) => !outranks(staff.role, i.role) || !reachesAll(staff, i.venueIds))) {
-      throw new ConflictException(
-        apiError("CONFLICT", "Someone above you has already invited this person."),
-      );
-    }
+    await this.mayInvite(staff, input.email, null);
     const sent = await this.sender.send(visitor, input.email, {
       team: await this.teamName(staff),
       role: input.role,
@@ -223,6 +215,9 @@ export class TeamService {
   /** Sends a listed invitation again (waiting, expired or revoked), with a new link and 7 days. */
   async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
     const current = await this.ownInvitation(staff, id, shown());
+    if (await isReplaced(this.db, current)) throw notFound();
+    // An ended invitation sent again is a new invitation: it passes invite's checks.
+    if (stateOf(current) !== "waiting") await this.mayInvite(staff, current.email, id);
     const sent = await this.sender.send(visitor, current.email, {
       team: await this.teamName(staff),
       role: current.role,
@@ -230,13 +225,19 @@ export class TeamService {
       inviter: staff.name,
     });
     await this.db.$transaction(async (tx) => {
-      await tx.invitation.update({
-        where: { id },
+      const resent = await tx.invitation.updateMany({
+        where: resentOnly(current),
         data: {
           authInvitationId: sent.authInvitationId,
           expiresAt: sent.expiresAt,
           revokedAt: null,
+          invitedById: staff.membershipId,
         },
+      });
+      if (resent.count === 0) throw notFound();
+      await tx.invitation.updateMany({
+        where: { ...unended(), email: current.email, ...workspace(staff), id: { not: id } },
+        data: { revokedAt: new Date() },
       });
       await this.audit.record(
         staff,
@@ -427,6 +428,33 @@ export class TeamService {
    * An invitation in the reader's workspace that `rule` keeps (listed, to resend; waiting, to revoke), for
    * a role below theirs, within their venues.
    */
+  /**
+   * Refuses inviting someone already on this team, or whose earlier invitation the inviter could not
+   * revoke: a new invitation replaces a pending one only where the inviter outranks and reaches it.
+   */
+  private async mayInvite(staff: Principal, email: string, except: string | null) {
+    const already = await this.db.membership.findFirst({
+      where: { ...workspace(staff), status: "active", user: { email } },
+    });
+    if (already) {
+      throw new ConflictException(apiError("CONFLICT", "This person is already on this team."));
+    }
+    const earlier = await this.db.invitation.findMany({
+      where: {
+        ...unended(),
+        email,
+        ...workspace(staff),
+        ...(except ? { id: { not: except } } : {}),
+      },
+      select: { role: true, venueIds: true },
+    });
+    if (earlier.some((i) => !outranks(staff.role, i.role) || !reachesAll(staff, i.venueIds))) {
+      throw new ConflictException(
+        apiError("CONFLICT", "Someone above you has already invited this person."),
+      );
+    }
+  }
+
   private async ownInvitation(staff: Principal, id: string, rule: Prisma.InvitationWhereInput) {
     const row = await this.db.invitation.findFirst({
       where: { id, ...workspace(staff), ...rule },

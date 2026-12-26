@@ -9,6 +9,7 @@ import { LoadFailed, useLoad } from "@/lib/load";
 import { matchesSearch } from "@/lib/search";
 import { useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { counted } from "@/lib/words";
 import { BusinessVenues } from "./business-venues";
 
 /** The platform's Venues across every business, or a business's own. */
@@ -42,7 +43,7 @@ function PlatformVenues() {
     <>
       <Head
         title="Venues"
-        sub={`${list.length} ${list.length === 1 ? "venue" : "venues"} · ${across ? "every business" : (all.find((v) => v.business.id === business)?.business.name ?? "one business")}. Each business edits its own.`}
+        sub={`${counted(list.length, all.filter((v) => across || v.business.id === business).length, "venue")} · ${across ? "every business" : (all.find((v) => v.business.id === business)?.business.name ?? "one business")}. Each business edits its own.`}
       />
       {data.error ? <LoadFailed error={data.error} retry={data.reload} /> : null}
       <section className="panel">
@@ -60,7 +61,7 @@ function PlatformVenues() {
         </form>
       </section>
       {data.data ? (
-        <Panel title={`${list.length} ${list.length === 1 ? "venue" : "venues"}`}>
+        <Panel>
           {list.length ? (
             <Table
               cols={[

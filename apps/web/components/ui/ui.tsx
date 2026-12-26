@@ -55,18 +55,21 @@ export function Panel({
   className = "",
   label,
 }: {
-  title: ReactNode;
+  title?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   className?: string;
   label?: string;
 }) {
+  // A list's count is said once, under the page heading: a panel with no title has no head.
   return (
     <section className={`panel ${className}`.trim()} aria-label={label}>
-      <div className="panel-head">
-        <h2>{title}</h2>
-        {right}
-      </div>
+      {title || right ? (
+        <div className="panel-head">
+          {title ? <h2>{title}</h2> : null}
+          {right}
+        </div>
+      ) : null}
       {children}
     </section>
   );

@@ -11,6 +11,7 @@ import { tsh } from "@/lib/money";
 import { matchesSearch } from "@/lib/search";
 import { useCan, useSession } from "@/lib/session";
 import { useVenues } from "@/lib/venues";
+import { counted } from "@/lib/words";
 
 /**
  * A business's Venues (prototype `venues`): each venue it reaches, open or not, how its routers
@@ -38,7 +39,7 @@ export function BusinessVenues() {
     <>
       <Head
         title="Venues"
-        sub={`${all.length} ${all.length === 1 ? "venue" : "venues"}`}
+        sub={counted(list.length, all.length, "venue")}
         actions={
           can("venue.create") ? (
             <Button kind="primary" icon="plus" onClick={() => setAdding(true)}>
@@ -64,7 +65,7 @@ export function BusinessVenues() {
           </form>
         </section>
       ) : null}
-      <Panel title={`${list.length} ${list.length === 1 ? "venue" : "venues"}`}>
+      <Panel>
         {list.length ? (
           <Table
             cols={[
