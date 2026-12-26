@@ -163,9 +163,7 @@ export function SignIn() {
       <AuthFrame>
         <h1>Choose how to sign in</h1>
         <SigningInAs email={email} onChange={() => go("email")} />
-        <p className="lead">
-          No passkey on this device? Use your password, then your authenticator app if you have one.
-        </p>
+        <p className="lead">A passkey signs you in with your fingerprint, face or screen lock.</p>
         {passkeysSupported() ? (
           <button className="btn primary big" type="button" onClick={byPasskey} disabled={busy}>
             {KEY_ICON}
