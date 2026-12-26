@@ -1,6 +1,7 @@
 "use client";
 
 import type { SignInAnswer } from "@hashinet/types";
+import Link from "next/link";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { KEY_ICON } from "@/components/people/key-icon";
 import { cancelled, passkeyCreation, passkeyOptionsOf, passkeysSupported } from "@/lib/passkeys";
@@ -129,6 +130,7 @@ export function ChooseSignIn({
             <button className="btn primary big" type="submit" disabled={busy}>
               {submitWords}
             </button>
+            <Terms />
           </>
         ) : (
           <>
@@ -160,9 +162,20 @@ export function ChooseSignIn({
                 {error}
               </div>
             ) : null}
+            <Terms />
           </>
         )}
       </form>
     </>
+  );
+}
+
+/** Agreeing goes with the button that creates the account, never on the sign-in. */
+function Terms() {
+  return (
+    <p className="auth-terms">
+      By continuing, you agree to the <Link href="/terms">Terms</Link> and confirm you have read the{" "}
+      <Link href="/privacy">Privacy notice</Link>.
+    </p>
   );
 }

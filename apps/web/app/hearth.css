@@ -5330,13 +5330,13 @@ button.person-head:focus-visible {
   }
 }
 
-/* Who is signing in: the address on its own line, then Not you? (auth's flow). */
+/* Who is signing in: the address, then Not you? beside it, wrapping only when there is no room (auth). */
 .auth-who {
   margin: 0 0 4px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
   overflow-wrap: anywhere;
 }
 .auth-forgot {
@@ -5354,4 +5354,15 @@ button.person-head:focus-visible {
 .pw-show .btn.big {
   width: auto;
   flex: none;
+}
+
+/* On a one-task page the back arrow is 44px, top left, like its other controls. */
+.auth .icon-back {
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
+}
+.auth-back {
+  align-self: flex-start;
+  margin-bottom: -10px;
 }

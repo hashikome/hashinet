@@ -1,12 +1,12 @@
 "use client";
 
 import type { SignInAnswer } from "@hashinet/types";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
 import { KEY_ICON } from "@/components/people/key-icon";
 import { ShownPassword } from "@/components/people/shown-password";
+import { Icon } from "@/components/ui/icons";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
 import { api } from "@/lib/api";
 import { calendarDay, longDate } from "@/lib/dates";
@@ -192,6 +192,7 @@ export function SignIn() {
   if (screen === "password") {
     return (
       <AuthFrame>
+        <Back onClick={() => go("method")} />
         <h1>Enter your password</h1>
         <SigningInAs email={email} onChange={() => go("email")} />
         <form className="form" noValidate onSubmit={submitPassword}>
@@ -236,6 +237,7 @@ export function SignIn() {
   if (screen === "sent") {
     return (
       <AuthFrame>
+        <Back onClick={() => go("password")} />
         <h1>Check your email</h1>
         <SigningInAs email={email} onChange={() => go("email")} />
         <p className="lead">
@@ -422,10 +424,6 @@ export function SignIn() {
           Continue
         </button>
       </form>
-      <p className="auth-terms">
-        By continuing, you agree to our <Link href="/terms">Terms of service</Link> and confirm you
-        have read the <Link href="/privacy">Privacy notice</Link>.
-      </p>
       <details className="auth-help">
         <summary>Need help signing in?</summary>
         <p>
@@ -454,6 +452,15 @@ export function SignIn() {
         </p>
       </details>
     </AuthFrame>
+  );
+}
+
+/** Back one step, only where Not you? doesn't reach: steps two or more in. */
+function Back({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="icon-back auth-back" type="button" aria-label="Back" onClick={onClick}>
+      <Icon name="back" size={18} />
+    </button>
   );
 }
 
