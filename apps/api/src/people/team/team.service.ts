@@ -181,6 +181,8 @@ export class TeamService {
       inviter: staff.name,
     });
     const id = await this.db.$transaction(async (tx) => {
+      await lockAddress(tx, staff, input.email);
+      await this.mayInvite(staff, input.email, null, tx);
       await tx.invitation.updateMany({
         where: { ...unended(), email: input.email, ...workspace(staff) },
         data: { revokedAt: new Date() },
@@ -225,6 +227,11 @@ export class TeamService {
       inviter: staff.name,
     });
     await this.db.$transaction(async (tx) => {
+      // What was checked above is checked again under the address's lock, so an invitation sent
+      // meanwhile by someone above is never revoked by this one.
+      await lockAddress(tx, staff, current.email);
+      if (await isReplaced(tx, current)) throw notFound();
+      await this.mayInvite(staff, current.email, id, tx);
       const resent = await tx.invitation.updateMany({
         where: resentOnly(current),
         data: {
@@ -432,14 +439,19 @@ export class TeamService {
    * Refuses inviting someone already on this team, or whose earlier invitation the inviter could not
    * revoke: a new invitation replaces a pending one only where the inviter outranks and reaches it.
    */
-  private async mayInvite(staff: Principal, email: string, except: string | null) {
-    const already = await this.db.membership.findFirst({
+  private async mayInvite(
+    staff: Principal,
+    email: string,
+    except: string | null,
+    db: Prisma.TransactionClient = this.db,
+  ) {
+    const already = await db.membership.findFirst({
       where: { ...workspace(staff), status: "active", user: { email } },
     });
     if (already) {
       throw new ConflictException(apiError("CONFLICT", "This person is already on this team."));
     }
-    const earlier = await this.db.invitation.findMany({
+    const earlier = await db.invitation.findMany({
       where: {
         ...unended(),
         email,
@@ -499,4 +511,13 @@ function workspace(staff: Principal) {
   return staff.scope === "platform"
     ? { scope: "platform" as const, businessId: null }
     : { scope: "business" as const, businessId: staff.businessId };
+}
+
+/**
+ * Holds, until the transaction ends, the lock on one address in one workspace: inviting and sending again
+ * to it take turns, so each one's checks still hold when it writes.
+ */
+async function lockAddress(tx: Prisma.TransactionClient, staff: Principal, email: string) {
+  const key = `invitation:${staff.businessId ?? "platform"}:${email}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
 }
