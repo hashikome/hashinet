@@ -3,7 +3,6 @@
 import type { SignInAnswer } from "@hashinet/types";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useState } from "react";
-import { KEY_ICON } from "@/components/people/key-icon";
 import { cancelled, passkeyCreation, passkeyOptionsOf, passkeysSupported } from "@/lib/passkeys";
 import { newPasswordProblem, PASSWORD_HINT } from "@/lib/passwords";
 import { finish, refusalOf, signInStep, startAgain } from "@/lib/sign-in";
@@ -135,14 +134,7 @@ export function ChooseSignIn({
         ) : (
           <>
             <button className="btn primary big" type="submit" disabled={busy}>
-              {busy ? (
-                "Waiting for your device…"
-              ) : (
-                <>
-                  {KEY_ICON}
-                  <span>Create a passkey</span>
-                </>
-              )}
+              {busy ? "Waiting for your device…" : "Create a passkey"}
             </button>
             <button
               className="btn secondary big"

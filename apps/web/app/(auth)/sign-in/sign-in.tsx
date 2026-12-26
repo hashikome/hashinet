@@ -4,7 +4,6 @@ import type { SignInAnswer } from "@hashinet/types";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { AuthFrame, SUPPORT_EMAIL } from "@/components/people/auth-frame";
-import { KEY_ICON } from "@/components/people/key-icon";
 import { ShownPassword } from "@/components/people/shown-password";
 import { Icon } from "@/components/ui/icons";
 import { OtpBoxes, otpComplete } from "@/components/ui/ui";
@@ -166,7 +165,6 @@ export function SignIn() {
         <p className="lead">A passkey signs you in with your fingerprint, face or screen lock.</p>
         {passkeysSupported() ? (
           <button className="btn primary big" type="button" onClick={byPasskey} disabled={busy}>
-            {KEY_ICON}
             <span>Use your passkey</span>
           </button>
         ) : null}
