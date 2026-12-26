@@ -237,8 +237,8 @@ export function SignIn() {
         <h1>Check your email</h1>
         <SigningInAs email={email} onChange={() => go("email")} />
         <p className="lead">
-          If this email has a HashiNet account, a link to choose a password is on its way. It works
-          for one hour.
+          If this email has a HashiNet account, a link to choose a password is on its way from
+          auth@notify.hashikome.com. It works for one hour.
         </p>
         <button
           className="btn secondary big"
@@ -420,31 +420,27 @@ export function SignIn() {
           Continue
         </button>
       </form>
+      {/* Three questions in sign-in order (auth's standard); each Contact support opens auth's form. */}
       <details className="auth-help">
         <summary>Need help signing in?</summary>
         <p>
-          <b>Use the email you were invited with.</b> There&apos;s no sign-up: HashiNet, or the
-          owner of your business, adds you and sends an invitation.
+          <b>Forgot your password?</b> Choose Use your password, then Forgot password? The emailed
+          link works for one hour.
         </p>
         <p>
-          <b>Forgot your password?</b> Choose Use your password, then Forgot password? The link
-          expires in one hour.
-        </p>
-        <p>
-          <b>Lost your phone with the authenticator app?</b> Sign in with your passkey, and remove
-          the app in Settings. No passkey?{" "}
+          <b>Lost your passkey or your authenticator app?</b> Sign in with the other one and replace
+          it in Account and security. Neither works?{" "}
           <a className="link" href={AUTH_SUPPORT}>
             Contact support
           </a>
           .
         </p>
         <p>
-          <b>Lost every way in, or a new email?</b> Contact HashiNet&apos;s support.
-        </p>
-        <p>
-          <a className="link" href={`mailto:${SUPPORT_EMAIL}?subject=Help%20signing%20in`}>
+          <b>Lost every way in, or changed your email?</b>{" "}
+          <a className="link" href={AUTH_SUPPORT}>
             Contact support
           </a>
+          , who confirm it&apos;s you and help you back in.
         </p>
       </details>
     </AuthFrame>
