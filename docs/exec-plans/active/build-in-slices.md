@@ -655,8 +655,10 @@ payments; guests buy online once Snippe's and BRIQ's credentials exist.
   `plans/shared-identity/README.md` 11a6f3d and 837dcaa; prototype AMENDMENTS 24 and 25):
   - the built web already shows a new business's owner on Businesses and members and staff on
     People and Team, with no Invitations page; their rows take ntumie's shape (an initial, the
-    email, "role · sent … · expires …" or "lapsed", Resend and a red Revoke, or Send again);
-  - lapsed invitations stay listed 30 days to be sent again (the figure is the owner's to fix);
+    email, the role under it, "Expires {date}" or in red "Expired {date}" / "Revoked {date}" at the right;
+    opened, Role with what it does, Sent, its end, then Resend and Revoke, or Resend alone);
+  - expired and revoked invitations stay listed 30 days from that day, to be sent again; one a later
+    invitation to the same address replaced is not listed;
     accepted and revoked ones drop out; the one invitations table is never deleted from;
   - the menu's Platform group moves below Services;
   - Accounts, view-only with Sign out of HashiNet, opening in place, and finding a waiting

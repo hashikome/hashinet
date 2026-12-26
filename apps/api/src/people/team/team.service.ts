@@ -33,10 +33,12 @@ import { letterheadOf } from "../../core/email/layout.js";
 import { ProductMail } from "../../core/email/product-mail.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { IssuesService } from "../../platform/issues/issues.service.js";
 import { InvitationSender } from "../invitations/invitation-sender.js";
-import { invitationRecordOf, listed } from "../invitations/invitations.service.js";
-import { withdrawInvitations, withdrawOffersTo } from "../invitations/pending.js";
+import { invitationRecordOf } from "../invitations/invitations.service.js";
+import { latestOnly, shown, unended } from "../invitations/listing.js";
+import { pending, withdrawInvitations, withdrawOffersTo } from "../invitations/pending.js";
 import { removedEmail } from "../lifecycle/removed-email.js";
 import { removedIfNoRole } from "../lifecycle/rules.js";
 
@@ -102,6 +104,12 @@ export class TeamService {
         include: {
           user: { select: { name: true, email: true, state: true } },
           venues: { select: { venueId: true } },
+          invitation: {
+            select: {
+              createdAt: true,
+              invitedBy: { select: { user: { select: { name: true } } } },
+            },
+          },
           handedTo: {
             where: { gotTsh: null },
             select: {
@@ -127,7 +135,9 @@ export class TeamService {
           email: m.user.email,
           role: m.role,
           venueIds: venues,
-          joinedAt: m.createdAt.toISOString(),
+          roleSince: m.roleSince.toISOString(),
+          invitedBy: m.invitation?.invitedBy?.user.name ?? null,
+          invitedOn: m.invitation?.createdAt.toISOString() ?? null,
           lastUsedAt: m.lastUsedAt?.toISOString() ?? null,
           state: m.user.state,
           manageable,
@@ -164,7 +174,7 @@ export class TeamService {
     }
     // A new invitation replaces a pending one only where the inviter could revoke that one.
     const earlier = await this.db.invitation.findMany({
-      where: { ...listed(), email: input.email, ...workspace(staff) },
+      where: { ...unended(), email: input.email, ...workspace(staff) },
       select: { role: true, venueIds: true },
     });
     if (earlier.some((i) => !outranks(staff.role, i.role) || !reachesAll(staff, i.venueIds))) {
@@ -180,7 +190,7 @@ export class TeamService {
     });
     const id = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
-        where: { ...listed(), email: input.email, ...workspace(staff) },
+        where: { ...unended(), email: input.email, ...workspace(staff) },
         data: { revokedAt: new Date() },
       });
       const created = await tx.invitation.create({
@@ -210,9 +220,9 @@ export class TeamService {
     return this.pendingInvitation(staff, id);
   }
 
-  /** Sends a pending invitation again, with a new link and 7 days. */
+  /** Sends a listed invitation again (waiting, expired or revoked), with a new link and 7 days. */
   async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
-    const current = await this.ownInvitation(staff, id);
+    const current = await this.ownInvitation(staff, id, shown());
     const sent = await this.sender.send(visitor, current.email, {
       team: await this.teamName(staff),
       role: current.role,
@@ -222,7 +232,11 @@ export class TeamService {
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
         where: { id },
-        data: { authInvitationId: sent.authInvitationId, expiresAt: sent.expiresAt },
+        data: {
+          authInvitationId: sent.authInvitationId,
+          expiresAt: sent.expiresAt,
+          revokedAt: null,
+        },
       });
       await this.audit.record(
         staff,
@@ -238,8 +252,9 @@ export class TeamService {
     return this.pendingInvitation(staff, id);
   }
 
+  /** Revokes a waiting invitation: its link stops working. */
   async revoke(staff: Principal, visitor: Visitor, id: string): Promise<void> {
-    const current = await this.ownInvitation(staff, id);
+    const current = await this.ownInvitation(staff, id, pending());
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({ where: { id }, data: { revokedAt: new Date() } });
       await this.audit.record(
@@ -256,7 +271,10 @@ export class TeamService {
     await this.sender.withdrawAll(visitor, [current.email]);
   }
 
-  /** Gives someone below the reader another role below the reader's, with its venues. */
+  /**
+   * Gives someone below the reader another role below the reader's, with its venues. It acts on their
+   * access, so it asks Confirm it's you first, as Remove does.
+   */
   async changeRole(
     staff: Principal,
     visitor: Visitor,
@@ -266,11 +284,17 @@ export class TeamService {
     const member = await this.manageable(staff, membershipId);
     if (!assignableRoles(staff.role).includes(input.role)) throw outranked();
     const venues = await this.venuesFor(staff, input.role, input.venueIds);
+    await requireConfirmed(this.db, staff.sessionId);
     const sameVenues =
       venues.length === member.venueIds.length && venues.every((v) => member.venueIds.includes(v));
     if (member.role === input.role && sameVenues) return;
     const withdrawn = await this.db.$transaction(async (tx) => {
-      await tx.membership.update({ where: { id: member.id }, data: { role: input.role } });
+      if (member.role !== input.role) {
+        await tx.membership.update({
+          where: { id: member.id },
+          data: { role: input.role, roleSince: new Date() },
+        });
+      }
       const offers = await withdrawOffersTo(tx, [member.userId], staff.businessId);
       await tx.membershipVenue.deleteMany({ where: { membershipId: member.id } });
       await tx.membershipVenue.createMany({
@@ -399,10 +423,13 @@ export class TeamService {
     return { id: member.id, userId: member.userId, role: member.role, venueIds: venues };
   }
 
-  /** A listed invitation in the reader's workspace, for a role below theirs, within their venues. */
-  private async ownInvitation(staff: Principal, id: string) {
+  /**
+   * An invitation in the reader's workspace that `rule` keeps (listed, to resend; waiting, to revoke), for
+   * a role below theirs, within their venues.
+   */
+  private async ownInvitation(staff: Principal, id: string, rule: Prisma.InvitationWhereInput) {
     const row = await this.db.invitation.findFirst({
-      where: { id, ...workspace(staff), ...listed() },
+      where: { id, ...workspace(staff), ...rule },
     });
     if (!row) throw notFound();
     if (!outranks(staff.role, row.role)) throw outranked();
@@ -412,11 +439,13 @@ export class TeamService {
 
   private async pendingInvitations(staff: Principal): Promise<InvitationRecord[]> {
     const rows = await this.db.invitation.findMany({
-      where: { ...listed(), ...workspace(staff) },
+      where: { ...shown(), ...workspace(staff) },
       include: { invitedBy: { include: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "desc" },
     });
-    return rows.filter((r) => reachesAll(staff, r.venueIds)).map(invitationRecordOf);
+    return (await latestOnly(this.db, rows))
+      .filter((r) => reachesAll(staff, r.venueIds))
+      .map(invitationRecordOf);
   }
 
   private async pendingInvitation(staff: Principal, id: string): Promise<InvitationRecord> {

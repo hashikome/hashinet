@@ -1,85 +1,46 @@
 "use client";
 
-import { type ReactNode, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/icons";
-import { CopyText, Pill } from "@/components/ui/ui";
+import { Pill } from "@/components/ui/ui";
 
-/** Where a person's line and their actions fit on one line, so the row stays flat. */
-const FLAT = "(min-width: 1024px)";
-
-const subscribe = (change: () => void) => {
-  const list = matchMedia(FLAT);
-  list.addEventListener("change", change);
-  return () => list.removeEventListener("change", change);
-};
-
-/** Whether rows stay flat at this width; the server draws them flat, as a computer shows them. */
-export const useFlatRows = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => matchMedia(FLAT).matches,
-    () => true,
-  );
+/** A section of an opened row: a plain heading over label and value. */
+export type FactColumn = { title: string; facts: [string, ReactNode][] };
 
 /**
  * One person in a people list (design-taste: "a people list is rows, never a table"): an initial, the
- * name, one quiet line under it (the role first, then the email), and its state marked once. Flat, with `aside` and the actions at
- * the right, where they fit on one line; elsewhere the row is a button that opens its details as label
- * beside value, then the actions. The list keeps one open at a time.
+ * name and one quiet line, its state marked once. The whole row opens, at every width: the account on
+ * the left, their place here on the right, then the actions flat under both, with no heading and no rule.
+ * The list keeps one open at a time.
  */
 export function PersonRow({
   id,
+  initial,
   name,
-  role,
-  email,
+  line,
   mark,
   aside,
-  facts,
+  columns,
   actions,
-  flat,
   open,
   onToggle,
 }: {
   id: string;
+  /** What the round mark shows: the name's first letter, or an address's. */
+  initial: string;
   name: string;
-  /** The role, with where it works; the line's first part. */
-  role: string;
-  email: string;
-  /** The row's state, marked once on it (Leaving, Deactivated); null for someone active. */
+  /** The one quiet line under the name. */
+  line: string;
+  /** The row's state, marked once on it (Leaving, Deactivated); null when it needs no mark. */
   mark: string | null;
-  /** What a flat row shows beside its actions, such as when they last worked. */
-  aside: string;
-  /** The open row's details beyond the role and email. */
-  facts: [string, ReactNode][];
+  /** What sits at the row's right before the chevron, such as when an invitation expires. */
+  aside: ReactNode;
+  columns: FactColumn[];
   actions: ReactNode;
-  flat: boolean;
   open: boolean;
   onToggle: () => void;
 }) {
-  const initial = (
-    <span className="avatar" aria-hidden="true">
-      {name.charAt(0).toUpperCase() || "?"}
-    </span>
-  );
-  if (flat) {
-    return (
-      <li className="person-row">
-        <div className="person-head">
-          {initial}
-          <span className="person-who">
-            <b>{name}</b>
-            <span className="sub">
-              {role} · <CopyText text={email} />
-            </span>
-          </span>
-          {mark ? <Pill>{mark}</Pill> : null}
-          <span className="person-aside muted">{aside}</span>
-          {actions}
-        </div>
-      </li>
-    );
-  }
-  const details = `person-${id}`;
+  const details = `row-${id}`;
   return (
     <li className={`person-row${open ? " open" : ""}`}>
       <button
@@ -89,36 +50,34 @@ export function PersonRow({
         aria-controls={details}
         onClick={onToggle}
       >
-        {initial}
+        <span className="avatar" aria-hidden="true">
+          {initial.toUpperCase() || "?"}
+        </span>
         <span className="person-who">
           <b>{name}</b>
-          <span className="sub">
-            {role} · {email}
-          </span>
+          <span className="sub">{line}</span>
         </span>
         {mark ? <Pill>{mark}</Pill> : null}
+        {aside}
         <Icon name="chevron" size={16} />
       </button>
       {open ? (
         <div className="person-open" id={details}>
-          <dl className="person-facts">
-            <div>
-              <dt>Role</dt>
-              <dd>{role}</dd>
-            </div>
-            <div>
-              <dt>Email</dt>
-              <dd>
-                <CopyText text={email} />
-              </dd>
-            </div>
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
+          <div className="person-cols">
+            {columns.map((c) => (
+              <section key={c.title}>
+                {c.title ? <h3>{c.title}</h3> : null}
+                <dl className="person-facts">
+                  {c.facts.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             ))}
-          </dl>
+          </div>
           {actions}
         </div>
       ) : null}

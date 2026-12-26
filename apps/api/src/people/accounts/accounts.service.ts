@@ -18,7 +18,7 @@ import {
 import { PrismaService } from "../../core/database/prisma.service.js";
 import { apiError } from "../../core/http/error-envelope.js";
 import { captureFailure } from "../../core/observability/telemetry.js";
-import { listed } from "../invitations/invitations.service.js";
+import { latestOnly, shown, stateOf } from "../invitations/listing.js";
 import { deactivateRefusal, soleHolders } from "../lifecycle/rules.js";
 
 const isVenueRole = (role: MembershipRole) => (VENUE_ROLES as readonly string[]).includes(role);
@@ -118,11 +118,11 @@ export class AccountsService {
     });
     const known = new Set(accounts.map((a) => a.email));
     const waiting = await this.db.invitation.findMany({
-      where: listed(),
+      where: shown(),
       orderBy: { createdAt: "desc" },
       include: { business: { select: { name: true } } },
     });
-    const invitations = waiting
+    const invitations = (await latestOnly(this.db, waiting))
       .filter((i) => !known.has(i.email))
       .map(
         (i): AccountInvitation => ({
@@ -131,8 +131,9 @@ export class AccountsService {
           scope: i.scope,
           role: i.role,
           business: i.business?.name ?? null,
-          state: i.expiresAt.getTime() > Date.now() ? "waiting" : "lapsed",
+          state: stateOf(i),
           expiresAt: i.expiresAt.toISOString(),
+          revokedAt: i.revokedAt?.toISOString() ?? null,
         }),
       );
     return { accounts, invitations };

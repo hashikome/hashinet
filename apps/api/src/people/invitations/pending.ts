@@ -1,6 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 
-/** An invitation that can still be accepted: not used, withdrawn or lapsed, nor to a closed business. */
+/** An invitation that can still be accepted: not used, revoked or expired, nor to a closed business. */
 export function pending(now = new Date()) {
   return {
     acceptedAt: null,

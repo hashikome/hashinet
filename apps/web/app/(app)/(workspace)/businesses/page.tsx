@@ -62,10 +62,11 @@ export default function BusinessesPage() {
       />
       {list.error ? <LoadFailed error={list.error} retry={list.reload} /> : null}
       {list.data?.invitations.length ? (
-        <Panel title={`Invited to start a business · ${list.data.invitations.length}`}>
+        <Panel title="Invited to start a business">
           <InvitationRows
             invitations={list.data.invitations}
             roleOf={() => "Owner of a new business"}
+            doesOf={() => "Starts their business on HashiNet: its venues, team and billing"}
             base="/api/invitations"
             mayAct={mayInvite}
             act={act}

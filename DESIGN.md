@@ -215,16 +215,20 @@ Radius is one tight scale: chips 4px, controls 6px, panels and dialogs 8px, pill
 - **Figures:** type, not tiles: a label over a value, with no tinted icon.
 - **Tables:** rules and alignment; no zebra, no header band, no uppercase headers.
 - **People lists are rows, never a table** (`components/people/person-row.tsx`, Team): an initial, the
-  name, one quiet line under it (the role and its venues, then the email). Flat from 1024px, with when
-  they last worked and the actions at the right; narrower, the row is a button that opens its details as
-  label beside value, then its actions, one open at a time, the buttons 44px tall on a phone.
+  name, one quiet line under it (the role and its venues, then the email). The whole row opens, at every
+  width, one at a time: the account on the left (Name, Email, Role "since {date}", Status, Audit log) and
+  their place here on the right (Venues, "Invited by {name}, on {date}", Last active), each under a plain
+  heading, then the actions flat under both, with no heading and no rule; buttons 44px tall on a phone.
+  Change role is a dialog of role cards, each saying what the role does, the current one checked.
   Its state is marked once, on the row; open, a Status field says it in words, never a pill.
 - **A list is filtered from one row above it, nothing between:** Search (its placeholder a hint, "Name
-  or email"), then a select per filter, each with a visible label; on a phone they stack full width.
-  The count is only under the page heading ("4 people · 1 invited", "1 of 5 people" while filtered);
-  Clear filters shows once a filter is set, and an empty result says no one matches, with Clear
-  filters. The filters are in the page's address. Team's Status starts on Active; invitations sit below
-  the list, under Pending invitations.
+  or email"), then a select per filter, each with a visible label; on a phone the search takes its own
+  row and the selects pair two to a row. The count is only under the page heading ("5 people · 1
+  invitation", "1 of 5 people" while filtered); Clear filters shows once a filter is set, at the end of
+  the row and only there, and an empty result says "Nothing matches these filters." The filters are in
+  the page's address. Team's Status starts on Active (then Leaving, Deactivated, Invitations, Everyone);
+  invitations sit below the list, under Invitations, as rows that open: "Expires {date}", or in red
+  "Expired {date}" or "Revoked {date}".
 - **Tabs too wide for the screen scroll sideways on one line** (`Tabs`, `LinkTabs`), with a fade on the
   edge where there is more and the current tab brought into view: never arrows, wrapping or a menu.
 - **A picture beside a name and a second line** (avatar, business logo, workspace) is exactly as tall

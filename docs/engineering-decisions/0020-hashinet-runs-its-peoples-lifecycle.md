@@ -4,7 +4,8 @@ Status: accepted, 17 December 2026, by the owner, for every Hashikome product (r
 session; workspace `plans/shared-identity/tasks/sign-in-service.md`, "Decided (Paul, 17 December 2026): each
 product runs its own people's lifecycle", 03c839a, revised the same day in 9126219). Widens
 [ADR-0014](0014-service-access-and-venue-lifecycle.md)'s archiving (5). Widened 23 December 2026: Verify
-identity's digits come from the last confirmed "I've paid" (6). To be built by
+identity's digits come from the last confirmed "I've paid" (6). Widened 26 December 2026: changing someone's
+role asks for Confirm it's you too (3). To be built by
 [build-in-slices](../exec-plans/active/build-in-slices.md) ("People's lifecycle"), after a prototype round.
 
 ## Context
@@ -37,6 +38,8 @@ let a platform admin end someone's access, and nothing undid either.
      data and records kept. Only the platform admin reactivates. It acts on someone else's access, so it
      asks for Confirm it's you. HashiNet has one admin, never deactivated or removed in the interface:
      the role moves only at the server, with `platform:transfer-admin` (owner, 18 December 2026).
+   - **Changing someone's role** acts on their access as removing does, so it asks for Confirm it's you
+     too; the new role takes effect straight away, as every request reads the role afresh.
    - **Removing someone's last role** ends their access the same way and schedules their deletion too
      (owner, 18 December 2026; workspace 5f15214). A HashiNet account exists only to work on HashiNet's team
      or in a business, so this holds for both: HashiNet's team removing a member, and a business's People

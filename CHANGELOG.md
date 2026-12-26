@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- People and Team rows open at every width: the account (Name, Email, Role "since {date}", Status, Audit
+  log) beside their place here (Venues, "Invited by {name}, on {date}", Last active), then the actions flat
+  below. Memberships record when their role began and the invitation they joined by (a migration, filled
+  from the audit log). Change role is a set of role cards saying what each does, "It takes effect straight
+  away", and asks Confirm it's you. Status adds Invitations; the count reads "5 people · 1 invitation".
+- Invitations open like people's rows and say "Expires", or in red "Expired" or "Revoked", with the date.
+  Expired and revoked ones stay listed 30 days, with Resend alone; Revoke asks first and takes only a
+  waiting one; one replaced by a later invitation isn't listed.
+- Accounts: a Status filter (Everyone first), no title inside the list, "Changed in the sign-in service"
+  under Email and "Reset in the sign-in service" under Signs in with, the actions flat with no heading,
+  and Sign out says just that.
+- The Audit log filters from a labelled row kept in the page's address, with Clear filters once one is
+  set; an opened event leads with its Event ID, and its session sits under Where from.
+- Short dates read "30 Sep 2026", never "Sept".
 - Costs filter from one row (Search, Month, Kind), kept in the page's address; the count and total sit
   under the heading and the Total row follows the filters.
 - A venue's and a business's pages have the name as the page heading, with Edit venue or the business's

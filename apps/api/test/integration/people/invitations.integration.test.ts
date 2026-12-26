@@ -87,12 +87,12 @@ describe("inviting a business", () => {
   });
 });
 
-describe("lapsed invitations", () => {
+describe("expired invitations", () => {
   test("stay listed 30 days to be sent again, then drop out; only a waiting one is accepted", async () => {
     const c = await staff();
     await c.request("POST", "/api/invitations/businesses", { email: "late@example.com" });
     const token = invitationTokenFor(api, "late@example.com");
-    const lapse = (daysAgo: number) =>
+    const expire = (daysAgo: number) =>
       t.db.invitation.updateMany({
         where: { email: "late@example.com" },
         data: { expiresAt: new Date(Date.now() - daysAgo * 86_400_000) },
@@ -104,9 +104,9 @@ describe("lapsed invitations", () => {
         }
       ).invitations.filter((i) => i.email === "late@example.com");
 
-    await lapse(2);
-    expect(await listed()).toMatchObject([{ state: "lapsed" }]);
-    // A lapsed invitation is never accepted, and nothing is spent trying.
+    await expire(2);
+    expect(await listed()).toMatchObject([{ state: "expired" }]);
+    // An expired invitation is never accepted, and nothing is spent trying.
     expect((await open(token)).status).toBe(404);
     const late = await browser(api).request("POST", "/api/auth/invitation/accept", {
       token,
@@ -115,15 +115,52 @@ describe("lapsed invitations", () => {
     expect(late.status).toBe(404);
 
     // Sent again: a new link, waiting for 7 days.
-    const [lapsed] = await listed();
-    const again = await c.request("POST", `/api/invitations/${lapsed?.id}/resend`);
+    const [expired] = await listed();
+    const again = await c.request("POST", `/api/invitations/${expired?.id}/resend`);
     expect(again.status).toBe(200);
     expect(await listed()).toMatchObject([{ state: "waiting" }]);
 
-    // Lapsed for more than 30 days: no longer listed, and not deleted.
-    await lapse(31);
+    // Expired more than 30 days ago: no longer listed, and not deleted.
+    await expire(31);
     expect(await listed()).toEqual([]);
     expect(await t.db.invitation.count({ where: { email: "late@example.com" } })).toBe(1);
+  });
+});
+
+describe("revoked invitations", () => {
+  test("stay listed 30 days with their date, to be sent again; only a waiting one is revoked", async () => {
+    const c = await staff();
+    const listed = async () =>
+      (
+        (await c.request("GET", "/api/invitations/businesses")).body as {
+          invitations: { id: string; email: string; state: string; revokedAt: string | null }[];
+        }
+      ).invitations.filter((i) => i.email === "gone@example.com");
+    await c.request("POST", "/api/invitations/businesses", { email: "gone@example.com" });
+    const [sent] = await listed();
+    expect((await c.request("DELETE", `/api/invitations/${sent?.id}`)).status).toBe(204);
+    const [revoked] = await listed();
+    expect(revoked).toMatchObject({ state: "revoked" });
+    expect(revoked?.revokedAt).not.toBeNull();
+    // Revoked already: it can't be revoked again, only sent again.
+    expect((await c.request("DELETE", `/api/invitations/${sent?.id}`)).status).toBe(404);
+    expect((await c.request("POST", `/api/invitations/${sent?.id}/resend`)).status).toBe(200);
+    expect(await listed()).toMatchObject([{ state: "waiting", revokedAt: null }]);
+
+    // Invited again after a revoke: the new one is listed, never a revoked twin beside it.
+    await c.request("DELETE", `/api/invitations/${sent?.id}`);
+    await c.request("POST", "/api/invitations/businesses", { email: "gone@example.com" });
+    expect(await listed()).toMatchObject([{ state: "waiting" }]);
+
+    // Revoked more than 30 days ago: no longer listed, and not deleted.
+    const [again] = await listed();
+    await c.request("DELETE", `/api/invitations/${again?.id}`);
+    await t.db.invitation.updateMany({
+      where: { email: "gone@example.com" },
+      data: { revokedAt: new Date(Date.now() - 31 * 86_400_000) },
+    });
+    expect(await listed()).toEqual([]);
+    expect(await t.db.invitation.count({ where: { email: "gone@example.com" } })).toBe(2);
   });
 });
 

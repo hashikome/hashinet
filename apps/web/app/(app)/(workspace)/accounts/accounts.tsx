@@ -8,13 +8,14 @@ import type {
   VerifyState,
 } from "@hashinet/types";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useStepUp } from "@/components/people/confirm-its-you";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icons";
 import { Button, Field, Head, Panel, useToast } from "@/components/ui/ui";
 import { ApiRequestError, api, messageOf } from "@/lib/api";
-import { longDate, when } from "@/lib/dates";
+import { longDate, shortDate, when } from "@/lib/dates";
 import { LoadFailed, useLoad } from "@/lib/load";
 import { ROLE_NAME } from "@/lib/nav";
 import { matchesSearch } from "@/lib/search";
@@ -84,26 +85,58 @@ const placesOf = (a: AccountRecord) =>
  * Accounts (prototype `accounts`): everyone who signs in to HashiNet, for its admin and managers to
  * find a person and see where they work and how they sign in. Each opens in place, its address in
  * the URL. A search also shows a waiting invitation to that address. HashiNet's own actions are here:
- * Sign out of HashiNet, Verify identity, and for the admin Deactivate and Reactivate (ADR-0020); changing
+ * Sign out, Verify identity, and for the admin Deactivate and Reactivate (ADR-0020); changing
  * the account itself is the sign-in service's.
  */
+/** Status starts on Everyone: Accounts is for finding any account. */
+type Status = "active" | "leaving" | "deactivated" | "removed" | "new";
+const STATUSES: [Status, string][] = [
+  ["active", "Active"],
+  ["leaving", "Leaving"],
+  ["deactivated", "Deactivated"],
+  ["removed", "Removed"],
+  ["new", "Not signed in yet"],
+];
+const statusOf = (a: AccountRecord): Status =>
+  a.state === "active" && a.lastActiveAt === null ? "new" : a.state;
+
 export function Accounts({ opened }: { opened: string | null }) {
   const toast = useToast();
-  const [search, setSearch] = useState("");
+  // The filters start from the page's address, so a reload or a shared link keeps them.
+  const params = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
+  const [status, setStatus] = useState<Status | "">(
+    STATUSES.find(([k]) => k === params.get("status"))?.[0] ?? "",
+  );
+  useEffect(() => {
+    const kept = new URLSearchParams(
+      Object.entries({ q: search.trim(), status }).filter(([, v]) => v !== ""),
+    );
+    window.history.replaceState(
+      null,
+      "",
+      kept.size ? `${window.location.pathname}?${kept}` : window.location.pathname,
+    );
+  }, [search, status]);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   const list = useLoad("accounts", () => api.get<AccountList>("/api/accounts"), []);
   const all = list.data?.accounts ?? [];
-  const accounts = all.filter((a) => matchesSearch(search, a.name, a.email, placesOf(a)));
-  const invitations = search.trim()
-    ? (list.data?.invitations ?? []).filter((i) => matchesSearch(search, i.email))
-    : [];
+  const accounts = all.filter(
+    (a) =>
+      (!status || statusOf(a) === status) && matchesSearch(search, a.name, a.email, placesOf(a)),
+  );
+  const invitations =
+    search.trim() && !status
+      ? (list.data?.invitations ?? []).filter((i) => matchesSearch(search, i.email))
+      : [];
+  const filtered = search.trim() !== "" || status !== "";
 
   const signOut = async (a: AccountRecord) => {
     try {
       await api.post(`/api/accounts/${a.id}/sign-out`, {});
       close();
-      toast(`${a.name} is signed out of HashiNet.`);
+      toast(`${a.name} is signed out.`);
     } catch (e) {
       toast(messageOf(e));
     }
@@ -144,7 +177,7 @@ export function Accounts({ opened }: { opened: string | null }) {
         title="Accounts"
         sub={
           list.data
-            ? `Everyone who signs in to HashiNet · ${all.length} ${all.length === 1 ? "account" : "accounts"}`
+            ? `Everyone who signs in to HashiNet · ${filtered ? `${accounts.length} of ` : ""}${all.length} ${all.length === 1 ? "account" : "accounts"}`
             : "Everyone who signs in to HashiNet"
         }
       />
@@ -164,9 +197,40 @@ export function Accounts({ opened }: { opened: string | null }) {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
+              <div className="field">
+                <label htmlFor="as">Status</label>
+                <select
+                  id="as"
+                  className="input"
+                  value={status}
+                  onChange={(e) =>
+                    setStatus(STATUSES.find(([k]) => k === e.target.value)?.[0] ?? "")
+                  }
+                >
+                  <option value="">Everyone</option>
+                  {STATUSES.map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {filtered ? (
+                <div className="audit-buttons">
+                  <Button
+                    className="ghost"
+                    onClick={() => {
+                      setSearch("");
+                      setStatus("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              ) : null}
             </form>
           </section>
-          <Panel title={`${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}>
+          <section className="panel">
             {accounts.length || invitations.length ? (
               <ul className="rows acct-rows">
                 {accounts.map((a) => (
@@ -177,14 +241,14 @@ export function Accounts({ opened }: { opened: string | null }) {
                 ))}
               </ul>
             ) : (
-              <p className="muted empty">Nobody matches this search.</p>
+              <p className="muted empty">Nothing matches these filters.</p>
             )}
-          </Panel>
+          </section>
         </>
       ) : null}
       {open?.kind === "sign-out" ? (
-        <Dialog label={`Sign ${open.a.name} out of HashiNet`} alert onClose={close}>
-          <h2>Sign {open.a.name} out of HashiNet</h2>
+        <Dialog label={`Sign ${open.a.name.split(" ")[0]} out?`} alert onClose={close}>
+          <h2>Sign {open.a.name.split(" ")[0]} out?</h2>
           <p className="muted">
             Every HashiNet session of {first(open.a)}&apos;s ends now, on every device. They can
             sign in again; their account and other products are untouched. It&apos;s in the audit
@@ -192,7 +256,7 @@ export function Accounts({ opened }: { opened: string | null }) {
           </p>
           <div className="dialog-actions">
             <Button kind="danger" onClick={() => signOut(open.a)}>
-              Sign out of HashiNet
+              Sign out
             </Button>
             <Button data-cancel onClick={close}>
               Cancel
@@ -301,7 +365,10 @@ function AccountRow({
               <h3>Account</h3>
               <dl className="acct-facts">
                 <Fact label="Name">{a.name}</Fact>
-                <Fact label="Email">{a.email}</Fact>
+                <Fact label="Email">
+                  {a.email}
+                  <span className="sub">Changed in the sign-in service</span>
+                </Fact>
                 <Fact label="Status">
                   {stateSaid(a) ?? "Active"}
                   {a.stateReason ? ` Reason: ${a.stateReason}` : ""}
@@ -310,7 +377,7 @@ function AccountRow({
                   {a.lastActiveAt ? when(a.lastActiveAt) : "No sign-in recorded"}
                 </Fact>
                 <Fact label="Audit log">
-                  <Link href={`/audit?about=${a.id}`}>
+                  <Link className="link" href={`/audit?about=${a.id}`}>
                     What HashiNet&apos;s team did to this account
                   </Link>
                 </Fact>
@@ -330,7 +397,10 @@ function AccountRow({
                       ))
                     : "None"}
                 </Fact>
-                <Fact label="Signs in with">{waysIn(a)}</Fact>
+                <Fact label="Signs in with">
+                  {waysIn(a)}
+                  <span className="sub">Reset in the sign-in service</span>
+                </Fact>
                 <Fact label="Passkeys">{a.passkeys ? String(a.passkeys) : "None"}</Fact>
                 <Fact label="Password">{a.password ? "Set" : "Not yet"}</Fact>
                 <Fact label="Authenticator app">{a.authenticator ? "On" : "Off"}</Fact>
@@ -353,7 +423,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-/** A waiting or lapsed invitation to an address with no account yet: where it's acted on. */
+/** A listed invitation to an address with no account yet: where it's acted on. */
 function InvitationRow({ i }: { i: AccountInvitation }) {
   const to =
     i.scope === "platform"
@@ -372,7 +442,16 @@ function InvitationRow({ i }: { i: AccountInvitation }) {
         <span>
           <b>{i.email}</b>
           <span className="sub">
-            Invited {to} · {i.state === "waiting" ? expiresIn(i.expiresAt) : "lapsed"} · {where}
+            Invited {to} ·{" "}
+            {i.state === "waiting" ? (
+              expiresIn(i.expiresAt)
+            ) : (
+              <span className="danger">
+                {i.state === "revoked" ? "Revoked" : "Expired"}{" "}
+                {shortDate(i.revokedAt ?? i.expiresAt)}
+              </span>
+            )}{" "}
+            · {where}
           </span>
         </span>
       </div>
@@ -411,12 +490,9 @@ function Actions({
   const deactivate = a.mayDeactivate || a.deactivateRefused !== null;
   return (
     <div className="acct-actions">
-      <h3>Actions</h3>
       {a.mayBeSignedOut || a.mayVerify || deactivate || a.mayReactivate ? (
         <div className="actions">
-          {a.mayBeSignedOut ? (
-            <Button onClick={() => onAct(a, "sign-out")}>Sign out of HashiNet</Button>
-          ) : null}
+          {a.mayBeSignedOut ? <Button onClick={() => onAct(a, "sign-out")}>Sign out</Button> : null}
           {a.mayVerify ? <Button onClick={() => onAct(a, "verify")}>Verify identity</Button> : null}
           {deactivate ? (
             <Button kind="danger" onClick={() => onAct(a, "deactivate")}>
@@ -432,9 +508,6 @@ function Actions({
       ) : null}
       {verify?.last ? <p className="muted small">{lastCheck(verify)}</p> : null}
       {why ? <p className="muted">{why}</p> : null}
-      <p className="muted">
-        Resetting a sign-in or changing an email is done in the sign-in service.
-      </p>
     </div>
   );
 }

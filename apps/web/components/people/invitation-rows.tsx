@@ -1,78 +1,152 @@
 "use client";
 
 import type { InvitationRecord } from "@hashinet/types";
+import { useState } from "react";
+import { PersonRow } from "@/components/people/person-row";
+import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/ui";
 import { api } from "@/lib/api";
-import { shortDate, when } from "@/lib/dates";
+import { shortDate } from "@/lib/dates";
+
+/** When it runs out, or ran out: "Expires 2 Jan 2027", or in red "Expired …" or "Revoked …". */
+function Ends({ inv }: { inv: InvitationRecord }) {
+  if (inv.state === "waiting") return <>Expires {shortDate(inv.expiresAt)}</>;
+  const [said, on] =
+    inv.state === "revoked"
+      ? ["Revoked", inv.revokedAt ?? inv.expiresAt]
+      : ["Expired", inv.expiresAt];
+  return (
+    <span className="danger">
+      {said} {shortDate(on)}
+    </span>
+  );
+}
 
 /**
  * Invitations where the person will belong (prototype `invitesPanel`): a new business's owner on
- * Businesses, staff on Team, a business's members on People. Each row as ntumie's pending ones: an
- * initial, the email, "role · sent … · expires …" or "lapsed …", then Resend and a red Revoke, or Send
- * again for one that lapsed (listed 30 days). Accepted and revoked invitations aren't listed.
+ * Businesses, staff on Team, a business's members on People. Rows that open like the people's: the
+ * email, the role under it, and at the right when it expires (or, in red, when it expired or was
+ * revoked). Opened: the role and what it does, when it was sent and by whom, its end; then Resend and
+ * Revoke, or Resend alone for one that expired or was revoked (listed 30 days from that day).
  */
 export function InvitationRows({
   invitations,
   roleOf,
+  doesOf,
   base,
   mayAct,
   act,
 }: {
   invitations: InvitationRecord[];
-  /** What the person is invited as, in words. */
+  /** What the person is invited as, in words, with where. */
   roleOf: (inv: InvitationRecord) => string;
+  /** What that role does. */
+  doesOf: (inv: InvitationRecord) => string;
   /** The invitations' routes: HashiNet's businesses, or a team's. */
   base: "/api/invitations" | "/api/team/invitations";
   mayAct: boolean;
   act: (what: () => Promise<unknown>, done: string) => Promise<void>;
 }) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<InvitationRecord | null>(null);
   return (
-    <ul className="rows inv-rows">
-      {invitations.map((inv) => {
-        const waiting = inv.state === "waiting";
-        return (
-          <li className="inv-row" key={inv.id}>
-            <span className="avatar" aria-hidden="true">
-              {inv.email[0]?.toUpperCase()}
-            </span>
-            <div>
-              <b>{inv.email}</b>
-              <span className="sub">
-                {roleOf(inv)} · sent {shortDate(inv.createdAt)}
-                {inv.invitedBy ? ` by ${inv.invitedBy}` : ""} ·{" "}
-                {waiting ? `expires ${when(inv.expiresAt)}` : `lapsed ${shortDate(inv.expiresAt)}`}
-              </span>
-            </div>
-            {mayAct ? (
-              <div className="actions row-actions">
-                <Button
-                  onClick={() =>
-                    act(
-                      () => api.post(`${base}/${inv.id}/resend`),
-                      `A new link is on its way to ${inv.email}.`,
-                    )
-                  }
-                >
-                  {waiting ? "Resend" : "Send again"}
-                </Button>
-                {waiting ? (
-                  <Button
-                    kind="danger"
-                    onClick={() =>
-                      act(
-                        () => api.delete(`${base}/${inv.id}`),
-                        "Invitation revoked. Its link no longer works.",
-                      )
-                    }
-                  >
-                    Revoke
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="rows person-rows">
+        {invitations.map((inv) => {
+          const waiting = inv.state === "waiting";
+          const ended =
+            inv.state === "revoked"
+              ? ["Revoked", inv.revokedAt ?? inv.expiresAt]
+              : [waiting ? "Expires" : "Expired", inv.expiresAt];
+          return (
+            <PersonRow
+              key={inv.id}
+              id={inv.id}
+              initial={inv.email.charAt(0)}
+              name={inv.email}
+              line={roleOf(inv)}
+              mark={null}
+              aside={
+                <span className="inv-when">
+                  <Ends inv={inv} />
+                </span>
+              }
+              columns={[
+                {
+                  title: "",
+                  facts: [
+                    [
+                      "Role",
+                      <>
+                        {roleOf(inv)}
+                        <span className="sub">{doesOf(inv)}</span>
+                      </>,
+                    ],
+                    [
+                      "Sent",
+                      `${shortDate(inv.createdAt)}${inv.invitedBy ? ` by ${inv.invitedBy}` : ""}`,
+                    ],
+                    [ended[0] ?? "Expires", shortDate(ended[1] ?? inv.expiresAt)],
+                  ],
+                },
+              ]}
+              actions={
+                mayAct ? (
+                  <div className="actions row-actions">
+                    <Button
+                      onClick={() =>
+                        act(
+                          () => api.post(`${base}/${inv.id}/resend`),
+                          `A new link is on its way to ${inv.email}.`,
+                        )
+                      }
+                    >
+                      Resend
+                    </Button>
+                    {waiting ? (
+                      <Button kind="danger" onClick={() => setRevoking(inv)}>
+                        Revoke
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null
+              }
+              open={opened === inv.id}
+              onToggle={() => setOpened(opened === inv.id ? null : inv.id)}
+            />
+          );
+        })}
+      </ul>
+      {revoking ? (
+        <Dialog
+          label={`Revoke the invitation to ${revoking.email}`}
+          alert
+          onClose={() => setRevoking(null)}
+        >
+          <h2>Revoke the invitation to {revoking.email}?</h2>
+          <p className="muted">
+            Its link stops working straight away. It stays here 30 days, to be sent again.
+          </p>
+          <div className="dialog-actions">
+            <Button
+              kind="danger"
+              onClick={async () => {
+                const inv = revoking;
+                setRevoking(null);
+                await act(
+                  () => api.delete(`${base}/${inv.id}`),
+                  `Invitation to ${inv.email} revoked.`,
+                );
+              }}
+            >
+              Revoke
+            </Button>
+            <Button data-cancel onClick={() => setRevoking(null)}>
+              Cancel
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
+    </>
   );
 }

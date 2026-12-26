@@ -3388,6 +3388,17 @@ fieldset.plain {
     height: 44px;
   }
 }
+/* The Audit log's Custom dates sit on a row of their own under the filters. */
+.audit-filters .au-dates {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.au-dl dd .sub {
+  display: block;
+}
+
 /* On a phone the search takes a row of its own and the selects pair two to a row, each keeping its label
    (design-taste: a list is filtered from a row above it). */
 @media (max-width: 600px) {
@@ -3396,8 +3407,13 @@ fieldset.plain {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  .audit-filters > .field.grow {
+  .audit-filters > .field.grow,
+  .audit-filters > .au-dates {
     grid-column: 1 / -1;
+  }
+  .audit-filters > .au-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .audit-filters .field,
   .audit-filters .field.grow {
@@ -4913,32 +4929,9 @@ body {
   object-fit: cover;
   flex: none;
 }
-/* A listed invitation (components/people/invitation-rows.tsx), as ntumie's: an initial, the email,
-   its role and dates, then its actions; on a phone the actions go under the text. */
-.inv-rows .inv-row {
-  justify-content: flex-start;
-}
-.inv-rows .inv-row > div:not(.actions) {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.inv-rows .inv-row .sub {
-  display: block;
-}
-@media (max-width: 600px) {
-  .inv-rows .inv-row {
-    flex-wrap: wrap;
-  }
-  .inv-rows .inv-row > .actions {
-    width: 100%;
-    padding-left: 44px;
-    justify-content: flex-start;
-  }
-}
-
-/* A people list (components/people/person-row.tsx): rows, never a table. Flat on a computer, its actions
-   at the right; narrower, the row is a button that opens its details, then its actions. */
+/* A people list (components/people/person-row.tsx), and the invitations beside it: rows, never a table.
+   The whole row opens, at every width: the account on the left, their place here on the right, then the
+   actions flat under both, with no heading and no rule. */
 .person-rows .person-row {
   display: block;
   padding: 0;
@@ -4958,8 +4951,8 @@ body {
 button.person-head {
   cursor: pointer;
 }
-button.person-head:hover b {
-  text-decoration: underline;
+button.person-head:hover {
+  background: var(--row-hover);
 }
 button.person-head:focus-visible {
   outline: 2px solid var(--ring);
@@ -4974,9 +4967,60 @@ button.person-head:focus-visible {
 .person-who .sub {
   display: block;
 }
-.person-aside {
+.inv-when {
   flex: none;
   font-size: 13px;
+  color: var(--muted-fg);
+}
+.person-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 4px 40px;
+}
+.person-cols h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.person-facts dd .sub {
+  display: block;
+}
+.person-facts dd .link {
+  font-size: inherit;
+  font-weight: 500;
+}
+/* Change role: the roles as choices, each with what it does; a label over them, never a box. */
+.role-choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.role-choices legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+/* Each role a card that says what it does; the chosen one outlined in the brand colour, as ntumie's. */
+.role-choices .check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.role-choices .check:has(input:checked) {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.role-choices .check input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+.role-choices .sub {
+  display: block;
 }
 .person-head > svg {
   flex: none;
@@ -5089,10 +5133,16 @@ a.acct-head:hover b {
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* The actions sit flat under the facts: no heading, no rule above them. */
 .acct-actions {
   margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
+}
+.acct-facts dd .sub {
+  display: block;
+}
+.acct-facts dd .link {
+  font-size: inherit;
+  font-weight: 500;
 }
 .acct-actions .actions {
   margin-bottom: 8px;
@@ -5106,37 +5156,10 @@ a.acct-head:hover b {
   }
 }
 
-/* The Audit log (audit/audit-log.tsx), the same in every product: one row of filters on the page
-   ground, days as headings, one sentence a row, details in place. */
-.panel:has(> .au-filters) {
-  background: none;
-  border: 0;
-  padding: 0;
-}
-.au-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-}
-.au-filters .input {
-  height: 34px;
-  padding: 0 10px;
-  font-size: 13.5px;
-  width: auto;
-}
-.au-filters .input.grow {
-  flex: 1 1 240px;
-  max-width: 360px;
-}
-.au-date {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--muted-fg);
-}
+/* The Audit log (audit/audit-log.tsx), the same in every product: the filter row every list has, days
+   as headings, one sentence a row, details in place. */
 .au-chip {
+  align-self: center;
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -5296,11 +5319,6 @@ a.acct-head:hover b {
 .au-changes th {
   color: var(--muted-fg);
   font-weight: 500;
-}
-.au-ref {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 @media (max-width: 800px) {
   .au-cols {

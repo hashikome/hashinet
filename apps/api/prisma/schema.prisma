@@ -395,23 +395,29 @@ model Business {
 /// scope per person (a unique index with NULLS NOT DISTINCT). Authorization is read only from
 /// the session's active membership.
 model Membership {
-  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId     String           @map("user_id") @db.Uuid
-  scope      MembershipScope
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String           @map("user_id") @db.Uuid
+  scope        MembershipScope
   /// Null exactly when the scope is the platform (CHECK).
-  businessId String?          @map("business_id") @db.Uuid
-  role       MembershipRole
-  status     MembershipStatus @default(active)
+  businessId   String?          @map("business_id") @db.Uuid
+  role         MembershipRole
+  status       MembershipStatus @default(active)
+  /// When they were given the role they hold: on joining, and again on each change of role.
+  roleSince    DateTime         @default(now()) @map("role_since") @db.Timestamptz(3)
+  /// The invitation they joined by, which says who invited them and when; null for whoever nobody
+  /// invited (the platform's first admin, the seed).
+  invitationId String?          @unique @map("invitation_id") @db.Uuid
   /// When a session last acted as this membership: a new session opens in the last one used.
-  lastUsedAt DateTime?        @map("last_used_at") @db.Timestamptz(3)
-  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime?        @map("last_used_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user                User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   business            Business?             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invitation          Invitation?           @relation("JoinedBy", fields: [invitationId], references: [id], onDelete: SetNull)
   venues              MembershipVenue[]
   sessions            Session[]
-  invitationsSent     Invitation[]
+  invitationsSent     Invitation[]          @relation("InvitedBy")
   issuesHeld          Issue[]               @relation("IssueHolder")
   issueEvents         IssueEvent[]          @relation("IssueActor")
   issueEventsTo       IssueEvent[]          @relation("IssueTo")
@@ -487,7 +493,8 @@ model Invitation {
   createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   business  Business?   @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  invitedBy Membership? @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedBy Membership? @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  joined    Membership? @relation("JoinedBy")
 
   @@index([email])
   @@index([businessId])

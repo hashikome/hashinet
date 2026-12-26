@@ -19,14 +19,14 @@ export const longDate = (d: Date | string) =>
     timeZone: ZONE,
   });
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 /** "13 Nov 2026". */
-export const shortDate = (d: Date | string) =>
-  new Date(d).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: ZONE,
-  });
+export const shortDate = (d: Date | string) => {
+  // Three letters for every month: en-GB writes September "Sept".
+  const [year, month, day] = new Date(d).toLocaleDateString("en-CA", { timeZone: ZONE }).split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+};
 
 /** "18:04". */
 export const clock = (d: Date | string) =>

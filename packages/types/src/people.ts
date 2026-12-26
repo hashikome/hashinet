@@ -107,10 +107,16 @@ export interface InvitationRecord {
   invitedBy: string | null;
   createdAt: Timestamp;
   expiresAt: Timestamp;
-  /** Waiting: its link works until `expiresAt`. Lapsed: it didn't, and is listed 30 days more to be
-   * sent again. Accepted and revoked invitations are never listed. */
-  state: "waiting" | "lapsed";
+  /** When it was revoked; null unless `state` is revoked. */
+  revokedAt: Timestamp | null;
+  /**
+   * Waiting: its link works until `expiresAt`, and it can be sent again or revoked. Expired or revoked:
+   * listed 30 days from that day, to be sent again. Accepted invitations are never listed.
+   */
+  state: InvitationState;
 }
+
+export type InvitationState = "waiting" | "expired" | "revoked";
 
 export interface InvitationList {
   invitations: InvitationRecord[];
@@ -143,7 +149,11 @@ export interface TeamMember {
   role: MembershipRole;
   /** The venues of a venue manager or venue operator; empty for a role over every venue. */
   venueIds: string[];
-  joinedAt: Timestamp;
+  /** When they were given the role they hold. */
+  roleSince: Timestamp;
+  /** Who invited them, and when it was sent; null for someone nobody invited. */
+  invitedBy: string | null;
+  invitedOn: Timestamp | null;
   /** When they last worked in this workspace; null if never yet. */
   lastUsedAt: Timestamp | null;
   /** Leaving or deactivated people keep their role until their account is deleted. */
@@ -273,8 +283,9 @@ export interface AccountInvitation {
   role: MembershipRole;
   /** The business it's to; null for HashiNet's team or a new business. */
   business: string | null;
-  state: "waiting" | "lapsed";
+  state: InvitationState;
   expiresAt: Timestamp;
+  revokedAt: Timestamp | null;
 }
 
 export interface AccountList {

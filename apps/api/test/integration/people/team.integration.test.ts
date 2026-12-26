@@ -25,7 +25,15 @@ async function staff(role: "admin" | "manager" | "operator", email = `${role}@ex
 }
 
 type Team = {
-  members: { membershipId: string; email: string; role: string; manageable: boolean }[];
+  members: {
+    membershipId: string;
+    email: string;
+    role: string;
+    manageable: boolean;
+    roleSince: string;
+    invitedBy: string | null;
+    invitedOn: string | null;
+  }[];
   invitations: { id: string; email: string; role: string }[];
   assignable: string[];
 };
@@ -175,6 +183,11 @@ describe("HashiNet's team", () => {
       ["admin@example.com", "admin", false],
       ["asha@example.com", "manager", true],
     ]);
+    // Who invited her, and when it was sent; nobody invited the admin.
+    const [admin, joined] = listed.members;
+    expect(admin).toMatchObject({ invitedBy: null, invitedOn: null });
+    expect(joined).toMatchObject({ invitedBy: "admin" });
+    expect(joined?.invitedOn).not.toBeNull();
   });
 
   test("nobody gives, changes or removes a role at or above their own", async () => {
@@ -221,8 +234,23 @@ describe("HashiNet's team", () => {
     await platformMember(t.db, { email: "hamisi@example.com", name: "Hamisi", role: "operator" });
     const hamisi = browser(api);
     await enrollAuthenticatorFor(api, hamisi, "hamisi@example.com");
-    const id = (await team(c)).members.find((m) => m.email === "hamisi@example.com")?.membershipId;
+    const before = (await team(c)).members.find((m) => m.email === "hamisi@example.com");
+    const id = before?.membershipId;
+    // It acts on their access: a stale Confirm it's you is asked again, and nothing changes.
+    const session = await t.db.session.findFirstOrThrow({
+      where: { user: { email: "admin@example.com" } },
+      orderBy: { createdAt: "desc" },
+    });
+    await t.db.session.update({ where: { id: session.id }, data: { changesUntil: new Date(0) } });
+    expect((await c.request("PUT", `/api/team/${id}`, { role: "manager" })).status).toBe(410);
+    await t.db.session.update({
+      where: { id: session.id },
+      data: { changesUntil: new Date(Date.now() + 600_000) },
+    });
     expect((await c.request("PUT", `/api/team/${id}`, { role: "manager" })).status).toBe(204);
+    // The role dates from the change.
+    const after = (await team(c)).members.find((m) => m.email === "hamisi@example.com");
+    expect(Date.parse(after?.roleSince ?? "")).toBeGreaterThan(Date.parse(before?.roleSince ?? ""));
     expect((await hamisi.request("GET", "/api/me")).body).toMatchObject({
       active: { role: "manager" },
     });

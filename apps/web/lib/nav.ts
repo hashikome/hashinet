@@ -30,6 +30,19 @@ export const ROLE_NAME: Record<MembershipRole, string> = {
   venue_operator: "Venue operator",
 };
 
+/** What each role does, said once for Invite someone, Change role and an invitation opened. */
+export const ROLE_DOES: Record<MembershipRole, string> = {
+  admin: "Runs HashiNet",
+  manager: "Runs businesses' onboarding and routers",
+  operator: "Installs routers at the setups handed to them",
+  owner: "Owns the business",
+  business_manager: "Runs every venue: its team, packages and payments",
+  accountant:
+    "Keeps the books: sales, expenses, cash and reports, every venue; changes nothing else",
+  venue_manager: "Runs the venues you choose: their team and their day",
+  venue_operator: "Sells at the counter of the venues you choose",
+};
+
 /** What the way back to `homeOf` is called. */
 export const homeLabelOf = (me: Me) => (homeOf(me) === "/issues" ? "Issues" : "Overview");
 

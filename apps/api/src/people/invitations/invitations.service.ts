@@ -15,6 +15,7 @@ import { BillingSettings, feeTermsColumns } from "../../platform/billing/billing
 import { OnboardingService } from "../../platform/onboarding/onboarding.service.js";
 import { keptByInvitation } from "../lifecycle/rules.js";
 import { InvitationSender } from "./invitation-sender.js";
+import { latestOnly, shown, stateOf, unended } from "./listing.js";
 import { pending } from "./pending.js";
 
 const line = (max: number) => oneLine(max).min(1, "is required");
@@ -92,14 +93,14 @@ export class InvitationsService {
     private readonly billing: BillingSettings,
   ) {}
 
-  /** The invitations to start a business still listed (waiting, or lately lapsed), newest first. */
+  /** The invitations to start a business a list shows (waiting, or lately ended), newest first. */
   async listedBusinesses(): Promise<InvitationRecord[]> {
     const rows = await this.db.invitation.findMany({
-      where: { ...listed(), scope: "business", role: "owner", businessId: null },
+      where: { ...shown(), ...NEW_BUSINESS },
       include: { invitedBy: { include: { user: { select: { name: true } } } } },
       orderBy: { createdAt: "desc" },
     });
-    return rows.map(invitationRecordOf);
+    return (await latestOnly(this.db, rows)).map(invitationRecordOf);
   }
 
   /** Invites someone to start a business. A listed invitation to the same email is replaced. */
@@ -116,7 +117,7 @@ export class InvitationsService {
     });
     const row = await this.db.$transaction(async (tx) => {
       await tx.invitation.updateMany({
-        where: { ...listed(), email, scope: "business", role: "owner", businessId: null },
+        where: { ...unended(), email, ...NEW_BUSINESS },
         data: { revokedAt: new Date() },
       });
       const created = await tx.invitation.create({
@@ -146,11 +147,10 @@ export class InvitationsService {
     return record;
   }
 
-  /** Sends a pending invitation again, with a new link and 7 days. */
+  /** Sends a listed invitation again (waiting, expired or revoked), with a new link and 7 days. */
   async resend(staff: Principal, visitor: Visitor, id: string): Promise<InvitationRecord> {
-    // Waiting, or lapsed in the last 30 days: sending it again gives it a new link and 7 days.
     const current = await this.db.invitation.findFirst({
-      where: { id, ...listed(), ...NEW_BUSINESS },
+      where: { id, ...shown(), ...NEW_BUSINESS },
     });
     if (!current) throw invitationGone();
     const sent = await this.sender.send(visitor, current.email, {
@@ -162,7 +162,11 @@ export class InvitationsService {
     await this.db.$transaction(async (tx) => {
       await tx.invitation.update({
         where: { id },
-        data: { authInvitationId: sent.authInvitationId, expiresAt: sent.expiresAt },
+        data: {
+          authInvitationId: sent.authInvitationId,
+          expiresAt: sent.expiresAt,
+          revokedAt: null,
+        },
       });
       await this.audit.record(
         staff,
@@ -180,11 +184,12 @@ export class InvitationsService {
     return record;
   }
 
+  /** Revokes a waiting invitation: its link stops working. */
   async revoke(staff: Principal, visitor: Visitor, id: string): Promise<void> {
     const row = await this.db.invitation.findUnique({ where: { id }, select: { email: true } });
     await this.db.$transaction(async (tx) => {
       const revoked = await tx.invitation.updateMany({
-        where: { id, ...listed(), ...NEW_BUSINESS },
+        where: { id, ...pending(), ...NEW_BUSINESS },
         data: { revokedAt: new Date() },
       });
       if (revoked.count === 0) throw invitationGone();
@@ -204,7 +209,7 @@ export class InvitationsService {
 
   /**
    * The pending invitation auth's ID names, once auth has checked its link. One HashiNet withdrew,
-   * or that lapsed here, is gone even where auth's link still answers.
+   * or that expired here, is gone even where auth's link still answers.
    */
   async ofAuth(authInvitationId: string) {
     const row = await this.db.invitation.findFirst({
@@ -275,12 +280,13 @@ export class InvitationsService {
     const where = { userId: user.id, scope: invitation.scope, businessId: invitation.businessId };
     // One membership per person in a workspace: someone removed earlier is given it back.
     const existing = await tx.membership.findFirst({ where });
+    const joined = { role: invitation.role, roleSince: now, invitationId: invitation.id };
     const membership = existing
       ? await tx.membership.update({
           where: { id: existing.id },
-          data: { role: invitation.role, status: "active" },
+          data: { ...joined, status: "active" },
         })
-      : await tx.membership.create({ data: { ...where, role: invitation.role } });
+      : await tx.membership.create({ data: { ...where, ...joined } });
     const venues =
       invitation.businessId === null
         ? []
@@ -353,7 +359,13 @@ export class InvitationsService {
     }
 
     const membership = await tx.membership.create({
-      data: { userId: user.id, scope: "business", businessId: business.id, role: "owner" },
+      data: {
+        userId: user.id,
+        scope: "business",
+        businessId: business.id,
+        role: "owner",
+        invitationId,
+      },
     });
     const actor = {
       membershipId: membership.id,
@@ -428,6 +440,7 @@ export function invitationRecordOf(row: {
   invitedBy: { user: { name: string } } | null;
   createdAt: Date;
   expiresAt: Date;
+  revokedAt: Date | null;
 }): InvitationRecord {
   return {
     id: row.id,
@@ -439,21 +452,7 @@ export function invitationRecordOf(row: {
     invitedBy: row.invitedBy?.user.name ?? null,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
-    state: row.expiresAt.getTime() > Date.now() ? "waiting" : "lapsed",
-  };
-}
-
-/** How long a lapsed invitation stays listed, to be sent again (owner, 7 December 2026). */
-const LAPSED_DAYS = 30;
-
-/**
- * The invitations a list shows: waiting, or lapsed in the last 30 days, so they can be sent again.
- * Accepted and revoked ones drop out; none is ever deleted. Only a waiting one can be accepted.
- */
-export function listed(now = new Date()) {
-  return {
-    acceptedAt: null,
-    revokedAt: null,
-    expiresAt: { gt: new Date(now.getTime() - LAPSED_DAYS * 86_400_000) },
+    revokedAt: row.revokedAt?.toISOString() ?? null,
+    state: stateOf(row),
   };
 }

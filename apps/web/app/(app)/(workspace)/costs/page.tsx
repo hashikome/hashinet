@@ -144,10 +144,7 @@ export default function CostsPage() {
               total={[<b key="t">Total</b>, "", "", "", <b key="a">{tsh(data.totalTsh)}</b>]}
             />
           ) : data.recorded ? (
-            <div className="empty">
-              <p className="muted">No costs match these filters.</p>
-              <Button onClick={clear}>Clear filters</Button>
-            </div>
+            <p className="muted empty">Nothing matches these filters.</p>
           ) : (
             <p className="muted empty">No costs yet.</p>
           )}
