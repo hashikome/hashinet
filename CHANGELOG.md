@@ -412,9 +412,9 @@
 
 - The sign-in page's footer has Contact support beside Send feedback.
 
-- Support is reached at support@shikometechnology.com, on the sign-in, the help page and the
-  authenticator reset; support@hashikome.com retires, and `@hashikome.com` addresses stay internal
-  (Paul, 7 December 2026).
+- Support is reached at support@hashinet.app, on the sign-in, the help page and the authenticator
+  reset, and HashiNet's emails reply there; support@hashikome.com retires, and `@hashikome.com`
+  addresses stay internal.
 
 - The Dokploy-era release leftovers are gone: `deploy/release.json` keeps only what the deploy agent
   reads (images, inputs, allowed inputs, the two manifests and the migration's service and command;

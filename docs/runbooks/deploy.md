@@ -40,7 +40,7 @@ it runs and how the platform is operated are kept privately by the platform, not
   the key.
 - Email through Resend, with HashiNet's own Docker secret, from `EMAIL_FROM` (`HashiNet
   <hashinet@notify.hashikome.com>`, a named sender on the verified domain) with replies to
-  `HASHINET_SUPPORT_INBOX` (`support@shikometechnology.com`); both are required inputs. Sign-in emails
+  `HASHINET_SUPPORT_INBOX` (`support@hashinet.app`); both are required inputs. Sign-in emails
   (invitations, resets, codes) come from auth's mailer, from the same sender and reply address.
 - Monitors on `/api/health` and `/join`.
 

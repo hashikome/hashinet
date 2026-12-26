@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export const SUPPORT_EMAIL = "support@shikometechnology.com";
+export const SUPPORT_EMAIL = "support@hashinet.app";
 
 /** The signed-out frame: the form on the night itself, with no card, and the ember's ring beside it. */
 export function AuthFrame({ children }: { children: ReactNode }) {
