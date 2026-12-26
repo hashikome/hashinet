@@ -1482,12 +1482,16 @@ pre.csv {
     line-height: 1.5;
   }
 }
+/* A one-task page outside the app (sign-in, an invitation, a page opened from an email): its buttons and
+   fields are 44px tall at every width, with 8px corners, as auth's sign-in. */
 .input.big {
-  height: 42px;
+  height: 44px;
+  border-radius: 8px;
   font-size: 15px;
 }
 .btn.big {
-  height: 42px;
+  height: 44px;
+  border-radius: 8px;
   width: 100%;
   font-size: 14.5px;
 }
